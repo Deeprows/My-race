@@ -1,0 +1,36 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+// Kenney Car Kit + City Kit Industrial (CC0). Files live in public/models/ and public/models/ind/.
+// Missing files are skipped and the built-in procedural art is used instead.
+const S = 1.7; // Kenney units -> metres for cars
+const CARS = { sport: ['sedan-sports', 'hatchback-sports', 'race'], sedan: ['sedan', 'taxi'], suv: ['suv', 'suv-luxury', 'van'], bus: ['delivery', 'garbage-truck', 'firetruck'], truck: ['truck', 'truck-flat'] };
+const PROPS = { 'building-a': 10, 'building-b': 10, 'building-c': 10, 'building-e': 10, 'building-f': 10, 'building-g': 10, 'building-l': 10, 'building-m': 10, 'chimney-large': 10, 'water-tower': 10, 'shipping-container-a': 4, 'shipping-container-b': 4, windmill: 10 };
+const FLIP = new URLSearchParams(location.search).has('flip'); // use if cars drive backwards
+const loader = new GLTFLoader(), cars = {}, props = {};
+const url = p => `${import.meta.env.BASE_URL}models/${p}.glb`;
+const get = async (store, key, path) => { try { store[key] = (await loader.loadAsync(url(path))).scene; } catch { /* missing file */ } };
+export const loadModels = () => Promise.all([
+  ...Object.values(CARS).flat().map(n => get(cars, n, n)),
+  ...Object.keys(PROPS).map(n => get(props, n, 'ind/' + n))
+]);
+function normalise(src, scale, rotY) {
+  const m = src.clone(true), root = new THREE.Group(), box = new THREE.Box3(), wrap = new THREE.Group();
+  m.rotation.y = rotY; root.add(m); root.scale.setScalar(scale); root.updateMatrixWorld(true); box.setFromObject(root);
+  root.position.set(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2);
+  wrap.add(root); wrap.userData.size = box.getSize(new THREE.Vector3()); return { m, wrap };
+}
+export function modelCar(type, color) {
+  const names = CARS[type].filter(n => cars[n]); if (!names.length) return null;
+  const { m, wrap } = normalise(cars[names[Math.abs(color) % names.length]], S, FLIP ? 0 : Math.PI), wheels = [];
+  m.traverse(o => {
+    if (o.isMesh) o.castShadow = true;
+    if (/^wheel-(front|back)-(left|right)$/.test(o.name)) { o.userData.r = 0.3 * S; o.userData.dir = FLIP ? 1 : -1; wheels.push(o); }
+  });
+  wrap.userData.wheels = wheels; wrap.userData.half = wrap.userData.size.z / 2; return wrap;
+}
+export const propList = () => Object.keys(props);
+export function modelProp(name) {
+  if (!props[name]) return null;
+  const { m, wrap } = normalise(props[name], PROPS[name], Math.floor(Math.random() * 4) * (Math.PI / 2));
+  m.traverse(o => { if (o.isMesh) o.castShadow = true; }); return wrap;
+}

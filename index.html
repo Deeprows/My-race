@@ -1,0 +1,54 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Highway Rush 3D</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#000;font:800 16px system-ui,sans-serif;color:#fff;user-select:none;-webkit-user-select:none;touch-action:none}
+#app,canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+[hidden]{display:none!important}
+.hud{position:fixed;pointer-events:none;text-shadow:0 2px 4px #000}
+.pill{background:rgba(0,0,0,.5);padding:6px 12px;border-radius:8px;margin-bottom:6px;font-variant-numeric:tabular-nums}
+#tl{top:max(12px,env(safe-area-inset-top));left:12px}
+#tr{top:max(12px,env(safe-area-inset-top));right:12px;text-align:right}
+#pos{top:12px;left:50%;transform:translateX(-50%);font-size:22px}
+#spd{bottom:14px;left:50%;transform:translateX(-50%);font-size:26px}
+#count{top:32%;left:50%;transform:translateX(-50%);font-size:96px;font-style:italic}
+button{font:inherit;color:#fff;border:0;border-radius:10px;padding:12px 18px;background:#ff6a00;touch-action:manipulation}
+button:disabled{opacity:.4}
+#pbtn{pointer-events:auto;margin-bottom:8px;padding:8px 14px;background:rgba(0,0,0,.55)}
+#wheel{position:fixed;left:16px;bottom:16px;width:130px;height:130px;touch-action:none}
+#wheel svg{width:100%;height:100%;pointer-events:none}
+#pedals{position:fixed;right:16px;bottom:16px;display:flex;gap:14px;align-items:flex-end}
+.pedal{width:78px;background:repeating-linear-gradient(#c9ccd0 0 8px,#3a3d42 8px 12px);border:3px solid #8b9096;touch-action:none;padding:0}
+#brake{height:70px}#gas{height:140px}
+.ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(8,10,14,.72)}
+.panel{width:min(360px,90vw);display:grid;gap:10px;text-align:center}
+.panel h1{margin:0;font-size:40px;font-style:italic;letter-spacing:-1px}
+.panel input{font:inherit;padding:12px;border-radius:10px;border:2px solid #555;background:#111;color:#fff;text-align:center;text-transform:uppercase}
+.row{display:flex;gap:8px}.row>*{flex:1;min-width:0}
+.sec{background:#2a2f38}
+#msg,#estats,#res{font-weight:600;opacity:.9;white-space:pre-line}
+#ad{z-index:9;font-size:22px}
+</style></head><body>
+<div id="app"></div>
+<div id="hud" hidden>
+  <div class="hud" id="tl"><button id="pbtn">❚❚</button><div class="pill">Overtakes <span id="over">0</span></div><div class="pill">Crashes <span id="crash">0/5</span></div></div>
+  <div class="hud" id="tr"><div class="pill">🪙 <span id="coins">0</span></div><div class="pill"><span id="time">00:00</span></div><div class="pill"><span id="dist">0.00</span> / 3 KM</div></div>
+  <div class="hud pill" id="pos"></div><div class="hud" id="spd"><span id="kmh">0</span> km/h</div><div class="hud" id="count"></div>
+  <div id="wheel"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="none" stroke="#e53935" stroke-width="12"/><circle cx="50" cy="50" r="46" fill="none" stroke="#111" stroke-width="3"/><path d="M10 50h80M50 50v40" stroke="#111" stroke-width="9"/><circle cx="50" cy="50" r="13" fill="#222" stroke="#e53935" stroke-width="3"/></svg></div>
+  <div id="pedals"><button class="pedal" id="brake"></button><button class="pedal" id="gas"></button></div>
+</div>
+<div class="ov" id="menu"><div class="panel">
+  <h1>HIGHWAY RUSH</h1>
+  <button id="theme" class="sec">Scene: Desert</button>
+  <button id="solo">Race solo</button>
+  <button id="host" class="sec">Host a room</button>
+  <div class="row"><input id="code" maxlength="4" placeholder="CODE"><button id="join" class="sec">Join</button></div>
+  <button id="go" hidden>Start race</button>
+  <div id="msg">Steer with the wheel, or arrow keys / WASD.</div>
+</div></div>
+<div class="ov" id="pause" hidden><div class="panel"><h1>Paused</h1><button id="resume">Resume</button><button id="quit" class="sec">Quit</button></div></div>
+<div class="ov" id="end" hidden><div class="panel"><h1 id="etitle"></h1><div id="estats"></div><div id="res"></div>
+  <button id="ad2x">Watch ad: double cash</button><button id="retry">Race again</button><button id="menu2" class="sec">Menu</button></div></div>
+<div class="ov" id="ad" hidden></div>
+<script type="module" src="/src/main.js"></script>
+</body></html>
