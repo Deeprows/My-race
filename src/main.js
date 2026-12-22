@@ -15,6 +15,9 @@ const COLORS = [0xd01818, 0x1f6fe0, 0x20a040, 0xf2c200, 0xeeeeee, 0x222222, 0xff
 const AI_NAMES = ['NOVA', 'BLAZE', 'VORTEX', 'APEX', 'TITAN', 'FALCON', 'SHADOW', 'PHANTOM', 'ROCKET', 'STORM'];
 let save; try { save = JSON.parse(localStorage.getItem('dr_save')) || { cash: 0 }; } catch { save = { cash: 0 }; }
 const persist = () => { try { localStorage.setItem('dr_save', JSON.stringify(save)); } catch {} };
+save.races ||= 0; save.wins ||= 0; save.bestTime ||= 0;
+save.over ||= 0; save.distance ||= 0;
+
 
 // ---------- renderer, sky, light ----------
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -201,7 +204,7 @@ function end(kind) {
   G.mode = 'end';
   $('#end').classList.toggle('victory', kind === 'finish');
   G.cash = G.coins * 10 + G.over * 5 + (kind === 'finish' ? 200 : 0);
-  save.cash += G.cash; persist();
+  save.cash += G.cash; save.races = (save.races||0)+1; if (kind === 'finish') save.wins = (save.wins||0)+1; save.over = (save.over||0)+G.over; save.distance = (save.distance||0)+Math.min(GOAL,Math.max(0,-G.car.z)); persist();
   if (kind === 'finish' && net.active) { G.fin[net.id] = G.T; net.send({ t: 'fin', id: net.id, time: G.T }); }
   $('#etitle').textContent = kind === 'finish' ? (G.ai && Object.entries(G.fin).filter(([name]) => name !== net.id).every(([, time]) => time >= G.T) ? '🏆 YOU ARE THE CHAMPION!' : '🏁 FINISH LINE!') : 'RACE OVER';
   $('#estats').textContent = `Time ${fmt(G.T)}\nCoins ${G.coins}   Overtakes ${G.over}\nRival hits ${G.hits}\nCash +${G.cash}  (total ${save.cash})`;
@@ -250,6 +253,27 @@ let last = performance.now();
 renderer.setAnimationLoop(now => { const dt = Math.min((now - last) / 1000, 0.05); last = now; if (G.mode !== 'paused') update(dt); renderer.render(scene, camera); });
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; });
 
+
+const DEMO_DRIVERS = [
+  {name:'NITRO KING',avatar:'👑',points:9840,wins:42,races:58,rate:72},
+  {name:'APEX HUNTER',avatar:'⚡',points:9210,wins:37,races:54,rate:69},
+  {name:'TURBO ACE',avatar:'🏎️',points:8870,wins:33,races:49,rate:67},
+  {name:'ROAD PHANTOM',avatar:'👻',points:8420,wins:29,races:51,rate:57},
+  {name:'BLAZE 77',avatar:'🔥',points:7960,wins:26,races:46,rate:57},
+  {name:'DRIFT MASTER',avatar:'🛞',points:7510,wins:24,races:45,rate:53},
+  {name:'NOVA SPEED',avatar:'🌟',points:7180,wins:21,races:43,rate:49},
+  {name:'SHADOW X',avatar:'🌑',points:6840,wins:19,races:40,rate:48},
+  {name:'REDLINE',avatar:'🚦',points:6420,wins:17,races:38,rate:45},
+  {name:'STORM RIDER',avatar:'🌪️',points:5980,wins:15,races:36,rate:42},
+  {name:'YOU',avatar:'🏁',points:Math.max(120,save.wins*240+save.races*45+save.over*2),wins:save.wins,races:save.races,rate:save.races?Math.round(save.wins/save.races*100):0,me:true}
+];
+function renderLeaderboard(){
+  const ranked=[...DEMO_DRIVERS].sort((a,b)=>b.points-a.points);
+  const top=ranked.slice(0,3), podiumOrder=[top[1],top[0],top[2]];
+  $('#lbPodium').innerHTML=podiumOrder.map((p,i)=>`<div class="lb-pod ${i===1?'first':''}"><div class="lb-medal">${i===1?'🥇':i===0?'🥈':'🥉'}</div><div class="lb-name">${p.avatar} ${p.name}</div><div class="lb-points">${p.points.toLocaleString()} PTS</div><div class="lb-rank">${i===1?'1ST PLACE':i===0?'2ND PLACE':'3RD PLACE'}</div></div>`).join('');
+  $('#lbTable').innerHTML='<div class="lb-row header"><span>#</span><span>DRIVER</span><span>POINTS</span><span>WINS</span><span>WIN RATE</span></div>'+ranked.map((p,i)=>`<div class="lb-row ${p.me?'me':''}"><span class="lb-muted">${String(i+1).padStart(2,'0')}</span><span class="lb-player"><span class="lb-avatar">${p.avatar}</span><span>${p.name}${p.me?' · YOU':''}</span></span><span class="lb-score">${p.points.toLocaleString()}</span><span>${p.wins}</span><span class="lb-muted">${p.rate}%</span></div>`).join('');
+}
+
 // ---------- menu, pause, end, rewarded ad ----------
 function lockLandscape() { try { const p = screen.orientation?.lock?.('landscape'); p?.catch?.(() => {}); } catch {} }
 function showRewardedAd() { // placeholder: replace with an AdMob rewarded ad (see README)
@@ -258,11 +282,13 @@ function showRewardedAd() { // placeholder: replace with an AdMob rewarded ad (s
 let pick = 'desert';
 const THEMES = ['desert', 'city', 'industrial'];
 $('#theme').onclick = () => { pick = THEMES[(THEMES.indexOf(pick) + 1) % 3]; $('#theme').textContent = 'Scene: ' + pick[0].toUpperCase() + pick.slice(1); };
+$('#leaderboardBtn').onclick = () => { renderLeaderboard(); $('#leaderboard').hidden = false; };
+$('#lbClose').onclick = () => { $('#leaderboard').hidden = true; };
 $('#solo').onclick = () => { initAudio(); lockLandscape(); begin(Date.now() & 0xffffff, ['me'], pick, true); };
 $('#host').onclick = async () => { initAudio(); lockLandscape(); try { say('Creating room...'); room = await net.createHost(); say(`Room code: ${room}. Share it with friends.\nPlayers: 1/4`); $('#go').hidden = false; } catch (e) { say('Could not create room: ' + (e.message || e.type)); } };
 $('#join').onclick = async () => { initAudio(); lockLandscape(); try { say('Joining...'); await net.join($('#code').value); say('Connected. Waiting for the host to start...'); } catch (e) { say('Could not join: ' + (e.message || e.type)); } };
 $('#go').onclick = () => { const seed = Date.now() & 0xffffff, ids = net.ids(); net.send({ t: 'start', seed, ids, theme: pick }); begin(seed, ids, pick); };
-$('#retry').onclick = () => { const seed = Date.now() & 0xffffff, ids = net.active ? net.ids() : ['me']; if (net.active) net.send({ t: 'start', seed, ids, theme }); begin(seed, ids, theme, G.ai); };
+$('#retry').onclick = () => { const seed = Date.now() & 0xffffff, ids = net.active ? net.ids() : ['me']; if (net.active) net.send({ t: 'start', seed, ids, theme: pick }); begin(seed, ids, pick, G.ai); };
 $('#ad2x').onclick = async () => { $('#ad2x').disabled = true; if (await showRewardedAd()) { save.cash += G.cash; persist(); $('#estats').textContent += `\nBonus +${G.cash} (total ${save.cash})`; G.cash *= 2; } };
 $('#pbtn').onclick = () => { if (G.mode === 'race') { $('#pause').hidden = false; if (!net.active) G.mode = 'paused'; } };
 $('#resume').onclick = () => { $('#pause').hidden = true; if (G.mode === 'paused') G.mode = 'race'; };
