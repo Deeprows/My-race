@@ -95,9 +95,16 @@ const net = new Net({
 });
 function dropRemote(id) { const r = remote.get(id); if (r) { scene.remove(r.mesh); remote.delete(id); } }
 function renderResults() {
-  $('#res').textContent = net.active ? Object.entries(G.fin).sort((a, b) => a[1] - b[1]).map(([id, t], i) => `${i + 1}. ${id === net.id ? 'You' : 'Player'}  ${fmt(t)}`).join('\n') : '';
+  const rows = Object.entries(G.fin).map(([id, time]) => ({
+    name: id === net.id ? 'YOU' : (['NOVA', 'BLAZE', 'VORTEX'].includes(id) ? id : 'PLAYER'),
+    time
+  }));
+  if (G.ai || G.mode === 'end') {
+    if (!rows.some(r => r.name === 'YOU')) rows.push({ name: 'YOU', time: G.T });
+  }
+  $('#res').textContent = rows.sort((a, b) => a.time - b.time)
+    .map((r, i) => `${String(i + 1).padStart(2, '0')}  ${r.name.padEnd(8)}  ${fmt(r.time)}`).join('\\n');
 }
-
 // ---------- input ----------
 const keys = {}, touch = { gas: false, brake: false, steer: null };
 addEventListener('keydown', e => (keys[e.code] = true)); addEventListener('keyup', e => (keys[e.code] = false));
@@ -136,18 +143,26 @@ function drive(dt) {
     const z = tz(t);
     if (t.dir < 0 && !t.passed && z > c.z + 3) { t.passed = true; G.over++; }
     if (G.cool <= 0 && Math.abs(z - c.z) < t.len / 2 + 2.2 && Math.abs(t.x - c.x) < 2.2) {
-      t.x = clamp(t.x + Math.sign(t.x - c.x || 1) * 2.8, -8.5, 8.5);
-      c.v = Math.max(c.v * 0.92, t.v * 0.72); c.x = clamp(c.x + Math.sign(c.x - t.x || 1) * 0.35, -9, 9);
-      G.hits++; G.cool = 0.45; G.shake = 0.45;
+      G.cool = 0.7;
+      if (t.dir > 0) {
+        G.crashes++; c.v *= 0.48; c.x = clamp(c.x + (c.x <= t.x ? -1 : 1) * 1.1, -9, 9); G.shake = 1.15;
+      } else {
+        t.x = clamp(t.x + Math.sign(t.x - c.x || 1) * 3.2, -8.5, 8.5);
+        c.v = Math.max(c.v * 0.9, t.v * 0.68); G.hits++; G.shake = 0.55;
+      }
     }
   }
   for (const b of bots) {
-    if (b.finishTime !== null) continue; b.hit = Math.max(0, b.hit - dt); b.v += (b.targetV - b.v) * Math.min(1, dt * 0.22); b.z -= b.v * dt; b.x += Math.sin(G.T * 0.9 + b.phase) * 0.65 * dt;
+    if (b.finishTime !== null) continue;
+    b.hit = Math.max(0, b.hit - dt); b.v += (b.targetV - b.v) * Math.min(1, dt * 0.22); b.z -= b.v * dt;
+    b.x += Math.sin(G.T * 0.9 + b.phase) * 0.65 * dt;
     if (Math.abs(b.z - c.z) < 4.6 && Math.abs(b.x - c.x) < 2.5 && b.hit <= 0) {
-      const side = Math.sign(b.x - c.x) || (c.x < 0 ? 1 : -1); b.x = clamp(b.x + side * 3.4, -8.7, 8.7); b.v = Math.max(18, b.v * 0.72); b.hit = 1.0; c.v *= 0.92; G.hits++; G.over++; G.shake = 0.8;
+      const side = Math.sign(b.x - c.x) || (c.x < 0 ? 1 : -1);
+      b.x = clamp(b.x + side * 3.4, -8.7, 8.7); b.v = Math.max(18, b.v * 0.72); b.hit = 1.0;
+      c.v *= 0.92; G.hits++; G.over++; G.shake = 0.8;
     }
     if (b.z > c.z + 24 && !b.passed) { b.passed = true; G.over++; }
-    if (b.z > c.z + 120) { b.z = c.z - 180 - Math.random() * 80; b.x = [-6,-2,2,6][(Math.random()*4)|0]; b.v = 34 + Math.random()*12; b.passed = false; }
+    if (-b.z >= GOAL) { b.finishTime = G.T; G.fin[b.name] = G.T; renderResults(); }
   }
   for (const k of coinList) if (!k.got && Math.abs(k.z - c.z) < 2 && Math.abs(k.x - c.x) < 1.6) { k.got = true; G.coins++; k.mesh && (k.mesh.visible = false); }
   if (G.crashes >= MAX_CRASH) end('wrecked'); else if (-c.z >= GOAL) end('finish');
@@ -157,7 +172,7 @@ function end(kind) {
   G.cash = G.coins * 10 + G.over * 5 + (kind === 'finish' ? 200 : 0);
   save.cash += G.cash; persist();
   if (kind === 'finish' && net.active) { G.fin[net.id] = G.T; net.send({ t: 'fin', id: net.id, time: G.T }); }
-  $('#etitle').textContent = kind === 'finish' ? (G.ai && bots.some(b => b.finishTime !== null && b.finishTime < G.T) ? 'Race complete · podium missed' : 'Race complete') : 'Wrecked';
+  $('#etitle').textContent = kind === 'finish' ? 'Race complete' : 'Wrecked';
   $('#estats').textContent = `Time ${fmt(G.T)}\nCoins ${G.coins}   Overtakes ${G.over}\nRival hits ${G.hits}\nCash +${G.cash}  (total ${save.cash})`;
   $('#ad2x').disabled = false; $('#retry').hidden = net.active && !net.host;
   renderResults(); $('#end').hidden = false;
