@@ -46,6 +46,32 @@ function buildTiles(th) {
   tiles = Array.from({ length: TILES }, (_, i) => { const t = makeTile(th); t.position.z = TILE - i * TILE; scene.add(t); fillHill(t); return t; });
 }
 buildTiles('desert');
+
+// Finish-line gantry: a visible overhead checkered banner and trackside pylons.
+const finishGate = new THREE.Group();
+const gateRed = new THREE.MeshStandardMaterial({ color: 0xf04b22, metalness: 0.35, roughness: 0.45 });
+const gateDark = new THREE.MeshStandardMaterial({ color: 0x111923, metalness: 0.25, roughness: 0.55 });
+const gateWhite = new THREE.MeshStandardMaterial({ color: 0xf4f5f6, roughness: 0.65 });
+for (const x of [-9.2, 9.2]) {
+  const post = new THREE.Mesh(new THREE.BoxGeometry(0.65, 7.2, 0.65), gateRed);
+  post.position.set(x, 3.6, -GOAL); post.castShadow = true; finishGate.add(post);
+  const foot = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.35, 1.5), gateDark);
+  foot.position.set(x, 0.18, -GOAL); finishGate.add(foot);
+}
+const header = new THREE.Mesh(new THREE.BoxGeometry(19.2, 1.8, 0.7), gateDark);
+header.position.set(0, 7.0, -GOAL); header.castShadow = true; finishGate.add(header);
+const bannerCanvas = document.createElement('canvas'); bannerCanvas.width = 1024; bannerCanvas.height = 128;
+const bannerCtx = bannerCanvas.getContext('2d');
+for (let y = 0; y < 4; y++) for (let x = 0; x < 32; x++) {
+  bannerCtx.fillStyle = (x + y) % 2 ? '#f5f5f5' : '#151a22';
+  bannerCtx.fillRect(x * 32, y * 32, 32, 32);
+}
+const bannerTex = new THREE.CanvasTexture(bannerCanvas); bannerTex.colorSpace = THREE.SRGBColorSpace;
+const banner = new THREE.Mesh(new THREE.PlaneGeometry(18.8, 1.55), new THREE.MeshBasicMaterial({ map: bannerTex }));
+banner.position.set(0, 7.0, -GOAL - 0.38); finishGate.add(banner);
+const finishText = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.55, 0.18), new THREE.MeshBasicMaterial({ color: 0xff7b2d }));
+finishText.position.set(0, 5.75, -GOAL); finishGate.add(finishText);
+scene.add(finishGate);
 const coinGeo = new THREE.CylinderGeometry(0.5, 0.5, 0.12, 20).rotateX(Math.PI / 2);
 const coinMat = new THREE.MeshStandardMaterial({ color: 0xffc400, metalness: 1, roughness: 0.3, emissive: 0x553300 });
 
@@ -173,7 +199,7 @@ function end(kind) {
   G.cash = G.coins * 10 + G.over * 5 + (kind === 'finish' ? 200 : 0);
   save.cash += G.cash; persist();
   if (kind === 'finish' && net.active) { G.fin[net.id] = G.T; net.send({ t: 'fin', id: net.id, time: G.T }); }
-  $('#etitle').textContent = kind === 'finish' ? 'Race complete' : 'Wrecked';
+  $('#etitle').textContent = kind === 'finish' ? (G.ai && Object.entries(G.fin).filter(([name]) => name !== net.id).every(([, time]) => time >= G.T) ? '🏆 YOU ARE THE CHAMPION!' : '🏁 FINISH LINE!') : 'RACE OVER';
   $('#estats').textContent = `Time ${fmt(G.T)}\nCoins ${G.coins}   Overtakes ${G.over}\nRival hits ${G.hits}\nCash +${G.cash}  (total ${save.cash})`;
   $('#ad2x').disabled = false; $('#retry').hidden = net.active && !net.host;
   renderResults(); $('#end').hidden = false;
