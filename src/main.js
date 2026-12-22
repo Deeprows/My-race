@@ -66,6 +66,9 @@ for (let y = 0; y < 4; y++) for (let x = 0; x < 32; x++) {
   bannerCtx.fillStyle = (x + y) % 2 ? '#f5f5f5' : '#151a22';
   bannerCtx.fillRect(x * 32, y * 32, 32, 32);
 }
+bannerCtx.fillStyle = '#f04b22'; bannerCtx.fillRect(384, 20, 256, 88);
+bannerCtx.fillStyle = '#ffffff'; bannerCtx.font = '900 54px Arial'; bannerCtx.textAlign = 'center'; bannerCtx.textBaseline = 'middle';
+bannerCtx.fillText('FINISH', 512, 65);
 const bannerTex = new THREE.CanvasTexture(bannerCanvas); bannerTex.colorSpace = THREE.SRGBColorSpace;
 const banner = new THREE.Mesh(new THREE.PlaneGeometry(18.8, 1.55), new THREE.MeshBasicMaterial({ map: bannerTex }));
 banner.position.set(0, 7.0, -GOAL - 0.38); finishGate.add(banner);
