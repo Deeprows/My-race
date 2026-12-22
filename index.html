@@ -82,6 +82,30 @@ button.sec{background:rgba(255,255,255,.075);box-shadow:none;border-color:var(--
  #menu #msg{grid-column:1;grid-row:5;justify-self:start;text-align:left}
  #menu .menu-foot{grid-column:1;grid-row:6;font-size:9px}
 }
+
+/* Simulated leaderboard */
+#menu #leaderboardBtn{border-radius:8px;text-align:left;background:linear-gradient(135deg,#242f43,#111a29);border:1px solid #ffb15b66}
+#leaderboard{z-index:15;background:rgba(2,6,12,.88);backdrop-filter:blur(16px)}
+#leaderboard .panel{width:min(900px,96vw);max-height:92vh;gap:14px;text-align:left;padding:clamp(16px,3vw,28px)}
+.lb-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.lb-head h2{margin:0;font-size:clamp(25px,4vw,38px);font-style:italic;letter-spacing:-.04em}
+.lb-tag{font-size:10px;letter-spacing:.18em;color:#ffbd72;border:1px solid #ffbd7255;border-radius:20px;padding:7px 10px}
+.lb-podium{display:grid;grid-template-columns:1fr 1.12fr 1fr;gap:9px;align-items:end;margin:8px 0}
+.lb-pod{background:linear-gradient(160deg,#26344a,#101927);border:1px solid #ffffff17;border-radius:15px;padding:13px 8px;text-align:center;min-width:0}
+.lb-pod.first{padding-top:20px;padding-bottom:20px;border-color:#ffc15a99;background:linear-gradient(160deg,#594322,#171d28);box-shadow:0 0 30px #ffb34a1c}
+.lb-medal{font-size:25px}.lb-name{font-weight:900;font-size:clamp(11px,2vw,15px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lb-points{font-size:11px;color:#b8c4d4;margin-top:5px}.lb-rank{font-size:10px;color:#ffbd72;letter-spacing:.16em;margin-top:6px}
+.lb-table{display:grid;gap:6px}
+.lb-row{display:grid;grid-template-columns:34px minmax(100px,1.5fr) .8fr .7fr .8fr;gap:8px;align-items:center;padding:10px 12px;border-radius:11px;background:#ffffff08;border:1px solid #ffffff0d;font-size:12px}
+.lb-row.header{background:transparent;border:0;color:#7f8da2;font-size:9px;letter-spacing:.13em;padding:2px 12px}
+.lb-row.me{border-color:#ff9b4d88;background:linear-gradient(90deg,#ff85231c,#ffffff08)}
+.lb-avatar{width:27px;height:27px;border-radius:9px;display:inline-grid;place-items:center;background:#26364b;margin-right:7px;font-size:13px}
+.lb-player{display:flex;align-items:center;min-width:0}
+.lb-player span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lb-muted{color:#a6b2c2}.lb-score{font-variant-numeric:tabular-nums;font-weight:900}
+.lb-note{font-size:10px;color:#8997aa;text-align:center}
+@media(max-width:520px){.lb-row{grid-template-columns:27px minmax(80px,1.3fr) .7fr .65fr .7fr;gap:4px;padding:9px 6px;font-size:10px}.lb-avatar{width:23px;height:23px;margin-right:4px}.lb-row.header{font-size:8px;padding:2px 6px}}
+
 </style>
 </head>
 <body>
@@ -101,12 +125,21 @@ button.sec{background:rgba(255,255,255,.075);box-shadow:none;border-color:var(--
   <div class="menu-grid">
     <button id="solo">🏁 &nbsp; START RACE <span style="float:right">→</span></button>
     <button id="theme" class="sec">SCENE: DESERT</button>
+    <button id="leaderboardBtn" class="sec">🏆 &nbsp; LEADERBOARD</button>
     <button id="host" class="sec">＋ &nbsp; CREATE ROOM</button>
     <div class="row"><input id="code" maxlength="4" placeholder="ROOM CODE" aria-label="Room code"><button id="join" class="sec">JOIN</button></div>
   </div>
   <button id="go" hidden>START MULTIPLAYER RACE →</button>
   <div id="msg">3 COMPUTER RIVALS · 3 KM SPRINT · ONE WINNER</div>
   <div class="menu-foot"><span>LANDSCAPE RACING</span><span>WASD / ARROWS · TOUCH CONTROLS</span></div>
+</div></div>
+<div class="ov" id="leaderboard" hidden><div class="panel">
+  <div class="lb-head"><div><div class="brandline">HIGHWAY RUSH / DRIVER RANKINGS</div><h2>THE LEADERBOARD</h2></div><span class="lb-tag">✦ DEMO SEASON</span></div>
+  <p class="subtitle">A preview of the worldwide rankings. Sample drivers are simulated until online accounts are connected.</p>
+  <div id="lbPodium" class="lb-podium"></div>
+  <div class="lb-table" id="lbTable"></div>
+  <div class="lb-note">DEMO DATA · Your local race results update your driver profile on this device.</div>
+  <button id="lbClose" class="sec">BACK TO GARAGE</button>
 </div></div>
 <div class="ov" id="pause" hidden><div class="panel"><div class="brandline">RACE PAUSED</div><h1>Take a breather</h1><button id="resume">Resume Race</button><button id="quit" class="sec">Main Menu</button></div></div>
 <div class="ov" id="end" hidden><div class="panel"><div class="brandline">RACE RESULTS</div><h1 id="etitle"></h1><div id="estats"></div><div id="res"></div>
