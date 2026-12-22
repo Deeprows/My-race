@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { modelCar, modelProp, propList } from './models.js';
+import { modelProp, propList } from './models.js';
+import { realCar } from './realcar.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 export const TILE = 100;
 export const CAR_LEN = { sport: 4.6, sedan: 4.6, suv: 4.8, bus: 5.8, truck: 5.0 };
@@ -173,10 +174,9 @@ export function makeCar(color, hero = false, type = 'sport') {
   const g = new THREE.Group(); g.userData.wheels = []; g.userData.len = CAR_LEN[type];
   const add = (geo, mat, x, y, z, cast = true) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = cast; g.add(m); return m; };
   const sh = new THREE.Mesh(new THREE.PlaneGeometry(3, CAR_LEN[type] + 1.6), shadowMat); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.03; g.add(sh);
-  const mc = modelCar(type, color);
-  if (mc) {
-    g.add(mc); g.userData.wheels = mc.userData.wheels;
-    if (hero) { g.userData.fz = mc.userData.half + 0.1; g.userData.fl = [-0.45, 0.45].map(x => { const f = new THREE.Mesh(flameGeo, flameMat); f.rotation.x = Math.PI / 2; f.position.set(x, 0.45, g.userData.fz + 0.7); g.add(f); return f; }); }
+  if (type !== 'bus' && type !== 'truck') {
+    realCar(g, type, color);
+    if (hero) { g.userData.fz = 2.4; g.userData.fl = [-0.45, 0.45].map(x => { const f = new THREE.Mesh(flameGeo, flameMat); f.rotation.x = Math.PI / 2; f.position.set(x, 0.45, 3.1); g.add(f); return f; }); }
     return g;
   }
   if (type === 'bus' || type === 'truck') return bigVehicle(g, type, color, add);
