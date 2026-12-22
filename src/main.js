@@ -12,6 +12,7 @@ const rng = seed => { let s = seed >>> 0; return () => (s = (s * 1664525 + 10139
 const ROAD_W = 16, LANES = [-6, -2, 2, 6], LANE_V = [22, 28, 34, 40];
 const TILES = 10, GOAL = 3000, MAXV = 75, MAX_CRASH = 5;
 const COLORS = [0xd01818, 0x1f6fe0, 0x20a040, 0xf2c200, 0xeeeeee, 0x222222, 0xff7a00, 0x18b5d6];
+const AI_NAMES = ['NOVA', 'BLAZE', 'VORTEX', 'APEX', 'TITAN', 'FALCON', 'SHADOW', 'PHANTOM', 'ROCKET', 'STORM'];
 let save; try { save = JSON.parse(localStorage.getItem('dr_save')) || { cash: 0 }; } catch { save = { cash: 0 }; }
 const persist = () => { try { localStorage.setItem('dr_save', JSON.stringify(save)); } catch {} };
 
@@ -74,7 +75,7 @@ function begin(seed, ids, th = 'desert', vsComputer = false) {
   Object.assign(G, { T: 0, cd: 3, coins: 0, over: 0, crashes: 0, hits: 0, ai: vsComputer, cool: 0, shake: 0, fin: {}, mode: 'count' });
   Object.assign(G.car, { x: LANES[G.idx % 4], z: 0, v: 0, st: 0 });
   setPlayer(G.idx);
-  if (G.ai) for (let i = 0; i < 3; i++) { const lane = [ -6, 2, 6 ][i]; const mesh = makeCar(COLORS[(i + 2) % COLORS.length], false, 'sport'); scene.add(mesh); bots.push({ mesh, name: ['NOVA','BLAZE','VORTEX'][i], x: lane, z: G.car.z - 34 - i * 18, v: 47 + i * 4, targetV: 49 + i * 5, phase: i * 2.1, hit: 0, passed: false, finishTime: null }); }
+  if (G.ai) for (let i = 0; i < 10; i++) { const lane = LANES[(i + 1) % LANES.length]; const mesh = makeCar(COLORS[(i + 2) % COLORS.length], false, 'sport'); scene.add(mesh); bots.push({ mesh, name: AI_NAMES[i], x: lane, z: G.car.z - 34 - i * 16, v: 43 + (i % 5) * 3.2, targetV: 47 + (i % 5) * 3.8, phase: i * 1.37, hit: 0, passed: false, finishTime: null }); }
   for (const s of ['#menu', '#end', '#pause']) $(s).hidden = true;
   $('#hud').hidden = false;
 }
@@ -96,7 +97,7 @@ const net = new Net({
 function dropRemote(id) { const r = remote.get(id); if (r) { scene.remove(r.mesh); remote.delete(id); } }
 function renderResults() {
   const rows = Object.entries(G.fin).map(([id, time]) => ({
-    name: id === net.id ? 'YOU' : (['NOVA', 'BLAZE', 'VORTEX'].includes(id) ? id : 'PLAYER'),
+    name: id === net.id ? 'YOU' : (AI_NAMES.includes(id) ? id : 'PLAYER'),
     time, dnf: false
   }));
   if (G.ai) {
