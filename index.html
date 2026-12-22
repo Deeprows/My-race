@@ -47,6 +47,41 @@ button.sec{background:rgba(255,255,255,.075);box-shadow:none;border-color:var(--
 #rotate .phone{font-size:56px;display:block;margin-bottom:12px}
 @media (orientation:portrait) and (max-width:900px){#rotate{display:flex}}
 @media (max-height:430px){.panel{gap:8px;padding:14px 22px}.panel h1{font-size:34px}.subtitle{font-size:11px}button{padding:10px 14px}}
+
+/* Modern racing launcher */
+#menu{justify-content:flex-start;align-items:stretch;padding:0;background:linear-gradient(90deg,rgba(3,7,13,.96) 0%,rgba(4,9,17,.82) 48%,rgba(4,9,17,.35) 100%)}
+#menu .panel{width:100%;max-width:none;max-height:none;height:100%;overflow:hidden;border:0;border-radius:0;box-shadow:none;backdrop-filter:none;background:transparent;padding:clamp(24px,5vw,72px);display:grid;grid-template-columns:minmax(320px, .9fr) minmax(300px,1.1fr);grid-template-rows:auto 1fr auto;gap:20px;text-align:left;align-items:center}
+#menu .brandline{grid-column:1/-1;align-self:start;font-size:10px;letter-spacing:.42em;color:#ffb15b}
+#menu .hero-copy{grid-column:1;grid-row:2;align-self:center;max-width:600px}
+#menu h1{font-size:clamp(54px,8.6vw,112px);line-height:.82;letter-spacing:-.085em;text-shadow:0 10px 45px #000}
+#menu .subtitle{font-size:12px;letter-spacing:.22em;line-height:1.8;margin-top:22px;color:#c3ccd8}
+#menu .menu-art{grid-column:2;grid-row:2;min-height:300px;height:100%;position:relative;display:flex;align-items:center;justify-content:center}
+#menu .car-silhouette{font-size:clamp(110px,22vw,280px);line-height:1;filter:drop-shadow(0 28px 26px #000b);transform:rotate(-8deg);opacity:.9}
+#menu .art-ring{position:absolute;width:min(34vw,420px);aspect-ratio:1;border:1px solid #ffffff26;border-radius:50%;box-shadow:0 0 0 35px #ffffff08,0 0 0 70px #ffffff05}
+#menu .art-label{position:absolute;bottom:8%;right:8%;font-size:10px;letter-spacing:.32em;color:#ffb15b}
+#menu .menu-grid{grid-column:1;grid-row:3;display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:570px}
+#menu #solo{grid-column:1/-1;font-size:16px;letter-spacing:.04em;padding:18px 22px;border-radius:8px;text-align:left}
+#menu #theme,#menu #host,#menu #join{border-radius:8px;text-align:left;background:#ffffff0d;border:1px solid #ffffff25}
+#menu .row{display:flex;gap:7px}
+#menu .row input{border-radius:8px;text-align:left}
+#menu #go{grid-column:1;grid-row:3;justify-self:start;align-self:end;margin-bottom:0}
+#menu #msg{grid-column:2;grid-row:3;align-self:end;justify-self:end;text-align:right;color:#d4dbe4;font-size:12px;max-width:350px}
+#menu .menu-foot{grid-column:1/-1;grid-row:4;border-top:1px solid #ffffff24;padding-top:14px;letter-spacing:.15em}
+#menu button{box-shadow:0 12px 35px #ff641d20}
+#menu button.sec{box-shadow:none}
+@media(max-width:760px){
+ #menu .panel{padding:22px;grid-template-columns:1fr;grid-template-rows:auto auto auto auto;gap:12px;overflow:auto}
+ #menu .brandline{grid-column:1;grid-row:1}
+ #menu .hero-copy{grid-column:1;grid-row:2}
+ #menu h1{font-size:clamp(48px,13vw,76px)}
+ #menu .subtitle{margin-top:12px;font-size:10px}
+ #menu .menu-art{grid-column:1;grid-row:3;min-height:90px;height:90px;overflow:hidden}
+ #menu .car-silhouette{font-size:110px}
+ #menu .art-ring{width:120px}
+ #menu .menu-grid{grid-column:1;grid-row:4}
+ #menu #msg{grid-column:1;grid-row:5;justify-self:start;text-align:left}
+ #menu .menu-foot{grid-column:1;grid-row:6;font-size:9px}
+}
 </style>
 </head>
 <body>
@@ -60,17 +95,17 @@ button.sec{background:rgba(255,255,255,.075);box-shadow:none;border-color:var(--
   <div id="pedals"><button class="pedal" id="brake" aria-label="Brake"></button><button class="pedal" id="gas" aria-label="Accelerate"></button></div>
 </div>
 <div class="ov" id="menu"><div class="panel">
-  <div class="brandline">DEEPROWS STUDIOS PRESENTS</div>
-  <h1>HIGHWAY RUSH</h1>
-  <p class="subtitle">OWN THE ROAD · OUTDRIVE THE TRAFFIC · TAKE THE LEAD</p>
+  <div class="brandline">DEEPROWS STUDIOS <span style="color:#fff8">/</span> ARCADE RACING</div>
+  <div class="hero-copy"><h1>HIGHWAY<br><span style="color:#ff792d">RUSH.</span></h1><p class="subtitle">NO BRAKES. NO MERCY. JUST THE FINISH LINE.<br>Challenge the rivals. Own every overtake.</p></div>
+  <div class="menu-art" aria-hidden="true"><div class="art-ring"></div><div class="car-silhouette">🏎️</div><div class="art-label">3 KM / FULL THROTTLE</div></div>
   <div class="menu-grid">
-    <button id="solo">🏁 &nbsp; Race vs Computer</button>
-    <button id="theme" class="sec">🌵 &nbsp; Scene: Desert</button>
-    <button id="host" class="sec">＋ &nbsp; Create Multiplayer Room</button>
-    <div class="row"><input id="code" maxlength="4" placeholder="ROOM CODE" aria-label="Room code"><button id="join" class="sec">Join Room</button></div>
+    <button id="solo">🏁 &nbsp; START RACE <span style="float:right">→</span></button>
+    <button id="theme" class="sec">SCENE: DESERT</button>
+    <button id="host" class="sec">＋ &nbsp; CREATE ROOM</button>
+    <div class="row"><input id="code" maxlength="4" placeholder="ROOM CODE" aria-label="Room code"><button id="join" class="sec">JOIN</button></div>
   </div>
-  <button id="go" hidden>Start race</button>
-  <div id="msg">3 AI rivals · 3 KM sprint · Push rivals aside and claim the road.</div>
+  <button id="go" hidden>START MULTIPLAYER RACE →</button>
+  <div id="msg">3 COMPUTER RIVALS · 3 KM SPRINT · ONE WINNER</div>
   <div class="menu-foot"><span>LANDSCAPE RACING</span><span>WASD / ARROWS · TOUCH CONTROLS</span></div>
 </div></div>
 <div class="ov" id="pause" hidden><div class="panel"><div class="brandline">RACE PAUSED</div><h1>Take a breather</h1><button id="resume">Resume Race</button><button id="quit" class="sec">Main Menu</button></div></div>
