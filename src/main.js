@@ -199,6 +199,7 @@ function drive(dt) {
 }
 function end(kind) {
   G.mode = 'end';
+  $('#end').classList.toggle('victory', kind === 'finish');
   G.cash = G.coins * 10 + G.over * 5 + (kind === 'finish' ? 200 : 0);
   save.cash += G.cash; persist();
   if (kind === 'finish' && net.active) { G.fin[net.id] = G.T; net.send({ t: 'fin', id: net.id, time: G.T }); }
