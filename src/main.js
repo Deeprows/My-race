@@ -49,9 +49,9 @@ const coinGeo = new THREE.CylinderGeometry(0.5, 0.5, 0.12, 20).rotateX(Math.PI /
 const coinMat = new THREE.MeshStandardMaterial({ color: 0xffc400, metalness: 1, roughness: 0.3, emissive: 0x553300 });
 
 // ---------- world & state ----------
-let traffic = [], coinList = [], player, room = '';
+let traffic = [], coinList = [], bots = [], player, room = '';
 const remote = new Map();
-const G = { mode: 'menu', T: 0, cd: 0, car: { x: 2, z: 0, v: 0, st: 0 }, coins: 0, over: 0, crashes: 0, cool: 0, shake: 0, fin: {}, ids: [], idx: 0, send: 0, cash: 0 };
+const G = { mode: 'menu', T: 0, cd: 0, car: { x: 2, z: 0, v: 0, st: 0 }, coins: 0, over: 0, crashes: 0, hits: 0, ai: false, cool: 0, shake: 0, fin: {}, ids: [], idx: 0, send: 0, cash: 0 };
 function buildWorld(seed) {
   const r = rng(seed);
   for (const o of [...traffic, ...coinList]) o.mesh && scene.remove(o.mesh);
@@ -65,14 +65,16 @@ function setPlayer(idx) { if (player) scene.remove(player); player = makeCar(COL
 buildWorld(7); setPlayer(0);
 loadModels().then(() => setPlayer(G.idx));
 
-function begin(seed, ids, th = 'desert') {
+function begin(seed, ids, th = 'desert', vsComputer = false) {
   if (th !== theme) buildTiles(th);
   buildWorld(seed);
+  for (const b of bots) scene.remove(b.mesh); bots = [];
   for (const id of [...remote.keys()]) dropRemote(id);
   G.ids = [...ids].sort(); G.idx = Math.max(0, G.ids.indexOf(net.id));
-  Object.assign(G, { T: 0, cd: 3, coins: 0, over: 0, crashes: 0, cool: 0, shake: 0, fin: {}, mode: 'count' });
+  Object.assign(G, { T: 0, cd: 3, coins: 0, over: 0, crashes: 0, hits: 0, ai: vsComputer, cool: 0, shake: 0, fin: {}, mode: 'count' });
   Object.assign(G.car, { x: LANES[G.idx % 4], z: 0, v: 0, st: 0 });
   setPlayer(G.idx);
+  if (G.ai) for (let i = 0; i < 3; i++) { const lane = [ -6, 2, 6 ][i]; const mesh = makeCar(COLORS[(i + 2) % COLORS.length], false, 'sport'); scene.add(mesh); bots.push({ mesh, x: lane, z: G.car.z - 48 - i * 28, v: 35 + i * 3, phase: i * 2.1, hit: 0, passed: false }); }
   for (const s of ['#menu', '#end', '#pause']) $(s).hidden = true;
   $('#hud').hidden = false;
 }
@@ -134,9 +136,18 @@ function drive(dt) {
     const z = tz(t);
     if (!t.passed && z > c.z + 3) { t.passed = true; G.over++; }
     if (G.cool <= 0 && Math.abs(z - c.z) < t.len / 2 + 2.2 && Math.abs(t.x - c.x) < 2.2) {
-      c.v = Math.min(c.v, t.v * 0.6); c.x = clamp(c.x + Math.sign(c.x - t.x || 1) * 1.5, -9, 9);
-      G.crashes++; G.cool = 1.2; G.shake = 1;
+      t.x = clamp(t.x + Math.sign(t.x - c.x || 1) * 2.8, -8.5, 8.5);
+      c.v = Math.max(c.v * 0.92, t.v * 0.72); c.x = clamp(c.x + Math.sign(c.x - t.x || 1) * 0.35, -9, 9);
+      G.hits++; G.cool = 0.45; G.shake = 0.45;
     }
+  }
+  for (const b of bots) {
+    b.hit = Math.max(0, b.hit - dt); b.z -= b.v * dt; b.x += Math.sin(G.T * 0.9 + b.phase) * 0.65 * dt;
+    if (Math.abs(b.z - c.z) < 4.6 && Math.abs(b.x - c.x) < 2.5 && b.hit <= 0) {
+      const side = Math.sign(b.x - c.x) || (c.x < 0 ? 1 : -1); b.x = clamp(b.x + side * 3.4, -8.7, 8.7); b.v = Math.max(18, b.v * 0.72); b.hit = 1.0; c.v *= 0.92; G.hits++; G.over++; G.shake = 0.8;
+    }
+    if (b.z > c.z + 24 && !b.passed) { b.passed = true; G.over++; }
+    if (b.z > c.z + 120) { b.z = c.z - 180 - Math.random() * 80; b.x = [-6,-2,2,6][(Math.random()*4)|0]; b.v = 34 + Math.random()*12; b.passed = false; }
   }
   for (const k of coinList) if (!k.got && Math.abs(k.z - c.z) < 2 && Math.abs(k.x - c.x) < 1.6) { k.got = true; G.coins++; k.mesh && (k.mesh.visible = false); }
   if (G.crashes >= MAX_CRASH) end('wrecked'); else if (-c.z >= GOAL) end('finish');
@@ -147,7 +158,7 @@ function end(kind) {
   save.cash += G.cash; persist();
   if (kind === 'finish' && net.active) { G.fin[net.id] = G.T; net.send({ t: 'fin', id: net.id, time: G.T }); }
   $('#etitle').textContent = kind === 'finish' ? 'Race complete' : 'Wrecked';
-  $('#estats').textContent = `Time ${fmt(G.T)}\nCoins ${G.coins}   Overtakes ${G.over}\nCash +${G.cash}  (total ${save.cash})`;
+  $('#estats').textContent = `Time ${fmt(G.T)}\nCoins ${G.coins}   Overtakes ${G.over}\nRival hits ${G.hits}\nCash +${G.cash}  (total ${save.cash})`;
   $('#ad2x').disabled = false; $('#retry').hidden = net.active && !net.host;
   renderResults(); $('#end').hidden = false;
 }
@@ -162,6 +173,7 @@ function update(dt) {
     if (vis && !t.mesh) { t.mesh = makeCar(t.col, false, t.type); scene.add(t.mesh); }
     if (t.mesh) { t.mesh.visible = vis; t.mesh.position.set(t.x, 0, z); }
   }
+  for (const b of bots) { b.mesh.visible = b.z < c.z + 35 && b.z > c.z - 420; b.mesh.position.set(b.x, 0, b.z); b.mesh.rotation.y = Math.sin(G.T + b.phase) * 0.025; spinCar(b.mesh, b.v, dt); }
   for (const k of coinList) {
     const vis = !k.got && k.z < c.z + 10 && k.z > c.z - 300;
     if (vis && !k.mesh) { k.mesh = new THREE.Mesh(coinGeo, coinMat); k.mesh.position.set(k.x, 1, k.z); scene.add(k.mesh); }
@@ -193,15 +205,16 @@ renderer.setAnimationLoop(now => { const dt = Math.min((now - last) / 1000, 0.05
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; });
 
 // ---------- menu, pause, end, rewarded ad ----------
+function lockLandscape() { try { const p = screen.orientation?.lock?.('landscape'); p?.catch?.(() => {}); } catch {} }
 function showRewardedAd() { // placeholder: replace with an AdMob rewarded ad (see README)
   return new Promise(res => { const o = $('#ad'); let n = 3; o.hidden = false; const tick = () => { o.textContent = `Ad placeholder... ${n}s`; if (n-- <= 0) { o.hidden = true; res(true); } else setTimeout(tick, 1000); }; tick(); });
 }
 let pick = 'desert';
 const THEMES = ['desert', 'city', 'industrial'];
 $('#theme').onclick = () => { pick = THEMES[(THEMES.indexOf(pick) + 1) % 3]; $('#theme').textContent = 'Scene: ' + pick[0].toUpperCase() + pick.slice(1); };
-$('#solo').onclick = () => { initAudio(); begin(Date.now() & 0xffffff, ['me'], pick); };
-$('#host').onclick = async () => { initAudio(); try { say('Creating room...'); room = await net.createHost(); say(`Room code: ${room}. Share it with friends.\nPlayers: 1/4`); $('#go').hidden = false; } catch (e) { say('Could not create room: ' + (e.message || e.type)); } };
-$('#join').onclick = async () => { initAudio(); try { say('Joining...'); await net.join($('#code').value); say('Connected. Waiting for the host to start...'); } catch (e) { say('Could not join: ' + (e.message || e.type)); } };
+$('#solo').onclick = () => { initAudio(); lockLandscape(); begin(Date.now() & 0xffffff, ['me'], pick, true); };
+$('#host').onclick = async () => { initAudio(); lockLandscape(); try { say('Creating room...'); room = await net.createHost(); say(`Room code: ${room}. Share it with friends.\nPlayers: 1/4`); $('#go').hidden = false; } catch (e) { say('Could not create room: ' + (e.message || e.type)); } };
+$('#join').onclick = async () => { initAudio(); lockLandscape(); try { say('Joining...'); await net.join($('#code').value); say('Connected. Waiting for the host to start...'); } catch (e) { say('Could not join: ' + (e.message || e.type)); } };
 $('#go').onclick = () => { const seed = Date.now() & 0xffffff, ids = net.ids(); net.send({ t: 'start', seed, ids, theme: pick }); begin(seed, ids, pick); };
 $('#retry').onclick = () => { const seed = Date.now() & 0xffffff, ids = net.active ? net.ids() : ['me']; if (net.active) net.send({ t: 'start', seed, ids, theme }); begin(seed, ids, theme); };
 $('#ad2x').onclick = async () => { $('#ad2x').disabled = true; if (await showRewardedAd()) { save.cash += G.cash; persist(); $('#estats').textContent += `\nBonus +${G.cash} (total ${save.cash})`; G.cash *= 2; } };
