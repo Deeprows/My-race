@@ -97,15 +97,15 @@ function dropRemote(id) { const r = remote.get(id); if (r) { scene.remove(r.mesh
 function renderResults() {
   const rows = Object.entries(G.fin).map(([id, time]) => ({
     name: id === net.id ? 'YOU' : (['NOVA', 'BLAZE', 'VORTEX'].includes(id) ? id : 'PLAYER'),
-    time
+    time, dnf: false
   }));
-  if (G.ai || G.mode === 'end') {
-    if (!rows.some(r => r.name === 'YOU')) rows.push({ name: 'YOU', time: G.T });
+  if (G.ai) {
+    for (const bot of bots) if (bot.finishTime === null && !rows.some(r => r.name === bot.name)) rows.push({ name: bot.name, time: Infinity, dnf: true });
   }
+  if ((G.ai || G.mode === 'end') && !rows.some(r => r.name === 'YOU')) rows.push({ name: 'YOU', time: G.T, dnf: false });
   $('#res').textContent = rows.sort((a, b) => a.time - b.time)
-    .map((r, i) => `${String(i + 1).padStart(2, '0')}  ${r.name.padEnd(8)}  ${fmt(r.time)}`).join('\\n');
-}
-// ---------- input ----------
+    .map((r, i) => `${String(i + 1).padStart(2, '0')}  ${r.name.padEnd(8)}  ${r.dnf ? 'DNF' : fmt(r.time)}`).join('\n');
+}// ---------- input ----------
 const keys = {}, touch = { gas: false, brake: false, steer: null };
 addEventListener('keydown', e => (keys[e.code] = true)); addEventListener('keyup', e => (keys[e.code] = false));
 const held = (el, k) => { el.addEventListener('pointerdown', e => { e.preventDefault(); touch[k] = true; }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(ev, () => (touch[k] = false)); };
