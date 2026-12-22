@@ -1,54 +1,82 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8">
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Highway Rush 3D</title>
+<meta name="theme-color" content="#080d16">
+<title>Highway Rush — 3D Street Racing</title>
 <style>
-html,body{margin:0;height:100%;overflow:hidden;background:#000;font:800 16px system-ui,sans-serif;color:#fff;user-select:none;-webkit-user-select:none;touch-action:none}
+:root{color-scheme:dark;--orange:#ff6b19;--gold:#ffc15a;--panel:rgba(10,16,27,.94);--line:rgba(255,255,255,.12)}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#05080d;color:#fff;font:700 15px Inter,system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
 #app,canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 [hidden]{display:none!important}
-.hud{position:fixed;pointer-events:none;text-shadow:0 2px 4px #000}
-.pill{background:rgba(0,0,0,.5);padding:6px 12px;border-radius:8px;margin-bottom:6px;font-variant-numeric:tabular-nums}
+button,input{font:inherit}
+button{color:#fff;border:1px solid rgba(255,255,255,.12);border-radius:13px;padding:13px 18px;background:linear-gradient(135deg,#ff7a25,#e84b12);box-shadow:0 8px 24px rgba(255,89,20,.18);touch-action:manipulation;cursor:pointer;transition:transform .15s,filter .15s}
+button:active{transform:scale(.97);filter:brightness(1.15)}
+button:disabled{opacity:.4}
+button.sec{background:rgba(255,255,255,.075);box-shadow:none;border-color:var(--line)}
+.hud{position:fixed;pointer-events:none;text-shadow:0 2px 5px #000}
+.pill{background:rgba(5,10,18,.72);border:1px solid rgba(255,255,255,.12);backdrop-filter:blur(10px);padding:7px 12px;border-radius:10px;margin-bottom:7px;font-variant-numeric:tabular-nums}
 #tl{top:max(12px,env(safe-area-inset-top));left:12px}
 #tr{top:max(12px,env(safe-area-inset-top));right:12px;text-align:right}
 #pos{top:12px;left:50%;transform:translateX(-50%);font-size:22px}
-#spd{bottom:14px;left:50%;transform:translateX(-50%);font-size:26px}
-#count{top:32%;left:50%;transform:translateX(-50%);font-size:96px;font-style:italic}
-button{font:inherit;color:#fff;border:0;border-radius:10px;padding:12px 18px;background:#ff6a00;touch-action:manipulation}
-button:disabled{opacity:.4}
-#pbtn{pointer-events:auto;margin-bottom:8px;padding:8px 14px;background:rgba(0,0,0,.55)}
-#wheel{position:fixed;left:16px;bottom:16px;width:130px;height:130px;touch-action:none}
+#spd{bottom:14px;left:50%;transform:translateX(-50%);font-size:26px;background:rgba(5,10,18,.62);padding:7px 16px;border-radius:14px}
+#count{top:30%;left:50%;transform:translateX(-50%);font-size:clamp(64px,13vw,112px);font-style:italic;font-weight:1000;color:var(--gold);text-shadow:0 5px 30px #000}
+#pbtn{pointer-events:auto;margin-bottom:8px;padding:8px 14px;background:rgba(0,0,0,.65);box-shadow:none}
+#wheel{position:fixed;left:max(16px,env(safe-area-inset-left));bottom:max(16px,env(safe-area-inset-bottom));width:clamp(86px,17vh,130px);height:clamp(86px,17vh,130px);touch-action:none}
 #wheel svg{width:100%;height:100%;pointer-events:none}
-#pedals{position:fixed;right:16px;bottom:16px;display:flex;gap:14px;align-items:flex-end}
-.pedal{width:78px;background:repeating-linear-gradient(#c9ccd0 0 8px,#3a3d42 8px 12px);border:3px solid #8b9096;touch-action:none;padding:0}
-#brake{height:70px}#gas{height:140px}
-.ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(8,10,14,.72)}
-.panel{width:min(360px,90vw);display:grid;gap:10px;text-align:center}
-.panel h1{margin:0;font-size:40px;font-style:italic;letter-spacing:-1px}
-.panel input{font:inherit;padding:12px;border-radius:10px;border:2px solid #555;background:#111;color:#fff;text-align:center;text-transform:uppercase}
+#pedals{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));display:flex;gap:14px;align-items:flex-end}
+.pedal{width:clamp(58px,9vw,78px);background:repeating-linear-gradient(#c9ccd0 0 8px,#3a3d42 8px 12px);border:3px solid #8b9096;touch-action:none;padding:0;box-shadow:0 5px 15px #0008}
+#brake{height:clamp(58px,11vh,76px)}#gas{height:clamp(100px,21vh,142px)}
+.ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:18px;background:linear-gradient(120deg,rgba(3,7,14,.9),rgba(7,13,22,.72))}
+.panel{width:min(680px,94vw);max-height:94vh;overflow:auto;display:grid;gap:12px;text-align:center;padding:clamp(18px,4vw,34px);border:1px solid rgba(255,255,255,.14);border-radius:25px;background:linear-gradient(145deg,rgba(17,27,43,.97),rgba(7,12,21,.97));box-shadow:0 28px 90px #0009;backdrop-filter:blur(20px)}
+.brandline{font-size:11px;letter-spacing:.35em;color:var(--gold);font-weight:900}
+.panel h1{margin:0;font-size:clamp(34px,6vw,58px);line-height:1;font-style:italic;font-weight:1000;letter-spacing:-.06em}
+.subtitle{margin:0;color:#aeb9ca;font-size:13px;font-weight:600;letter-spacing:.04em}
+.menu-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#solo{grid-column:1/-1;font-size:18px;padding:17px}
+#theme{font-size:13px}
+.panel input{min-width:0;font:inherit;padding:13px;border-radius:12px;border:1px solid #ffffff2b;background:#070d17;color:#fff;text-align:center;text-transform:uppercase}
 .row{display:flex;gap:8px}.row>*{flex:1;min-width:0}
-.sec{background:#2a2f38}
-#msg,#estats,#res{font-weight:600;opacity:.9;white-space:pre-line}
+.menu-foot{display:flex;justify-content:space-between;gap:10px;align-items:center;color:#8491a5;font-size:11px;font-weight:600}
+#msg,#estats,#res{font-weight:600;color:#dce4ef;white-space:pre-line;line-height:1.55}
 #ad{z-index:9;font-size:22px}
-</style></head><body>
+#rotate{display:none;position:fixed;inset:0;z-index:30;background:#070b12;align-items:center;justify-content:center;text-align:center;padding:28px}
+#rotate .rotate-card{max-width:320px}
+#rotate .phone{font-size:56px;display:block;margin-bottom:12px}
+@media (orientation:portrait) and (max-width:900px){#rotate{display:flex}}
+@media (max-height:430px){.panel{gap:8px;padding:14px 22px}.panel h1{font-size:34px}.subtitle{font-size:11px}button{padding:10px 14px}}
+</style>
+</head>
+<body>
 <div id="app"></div>
+<div id="rotate"><div class="rotate-card"><span class="phone">↻</span><h2>Turn your device sideways</h2><p>Highway Rush is built for widescreen racing. Rotate to landscape to continue.</p></div></div>
 <div id="hud" hidden>
-  <div class="hud" id="tl"><button id="pbtn">❚❚</button><div class="pill">Overtakes <span id="over">0</span></div><div class="pill">Crashes <span id="crash">0/5</span></div></div>
+  <div class="hud" id="tl"><button id="pbtn">Ⅱ</button><div class="pill">Overtakes <span id="over">0</span></div><div class="pill">Rival hits <span id="crash">0/5</span></div></div>
   <div class="hud" id="tr"><div class="pill">🪙 <span id="coins">0</span></div><div class="pill"><span id="time">00:00</span></div><div class="pill"><span id="dist">0.00</span> / 3 KM</div></div>
   <div class="hud pill" id="pos"></div><div class="hud" id="spd"><span id="kmh">0</span> km/h</div><div class="hud" id="count"></div>
-  <div id="wheel"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="none" stroke="#e53935" stroke-width="12"/><circle cx="50" cy="50" r="46" fill="none" stroke="#111" stroke-width="3"/><path d="M10 50h80M50 50v40" stroke="#111" stroke-width="9"/><circle cx="50" cy="50" r="13" fill="#222" stroke="#e53935" stroke-width="3"/></svg></div>
-  <div id="pedals"><button class="pedal" id="brake"></button><button class="pedal" id="gas"></button></div>
+  <div id="wheel"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="none" stroke="#e85a24" stroke-width="12"/><circle cx="50" cy="50" r="46" fill="none" stroke="#111" stroke-width="3"/><path d="M10 50h80M50 50v40" stroke="#111" stroke-width="9"/><circle cx="50" cy="50" r="13" fill="#222" stroke="#e85a24" stroke-width="3"/></svg></div>
+  <div id="pedals"><button class="pedal" id="brake" aria-label="Brake"></button><button class="pedal" id="gas" aria-label="Accelerate"></button></div>
 </div>
 <div class="ov" id="menu"><div class="panel">
+  <div class="brandline">DEEPROWS STUDIOS PRESENTS</div>
   <h1>HIGHWAY RUSH</h1>
-  <button id="theme" class="sec">Scene: Desert</button>
-  <button id="solo">Race solo</button>
-  <button id="host" class="sec">Host a room</button>
-  <div class="row"><input id="code" maxlength="4" placeholder="CODE"><button id="join" class="sec">Join</button></div>
+  <p class="subtitle">OWN THE ROAD · OUTDRIVE THE TRAFFIC · TAKE THE LEAD</p>
+  <div class="menu-grid">
+    <button id="solo">🏁 &nbsp; Race vs Computer</button>
+    <button id="theme" class="sec">🌵 &nbsp; Scene: Desert</button>
+    <button id="host" class="sec">＋ &nbsp; Create Multiplayer Room</button>
+    <div class="row"><input id="code" maxlength="4" placeholder="ROOM CODE" aria-label="Room code"><button id="join" class="sec">Join Room</button></div>
+  </div>
   <button id="go" hidden>Start race</button>
-  <div id="msg">Steer with the wheel, or arrow keys / WASD.</div>
+  <div id="msg">3 AI rivals · 3 KM sprint · Push rivals aside and claim the road.</div>
+  <div class="menu-foot"><span>LANDSCAPE RACING</span><span>WASD / ARROWS · TOUCH CONTROLS</span></div>
 </div></div>
-<div class="ov" id="pause" hidden><div class="panel"><h1>Paused</h1><button id="resume">Resume</button><button id="quit" class="sec">Quit</button></div></div>
-<div class="ov" id="end" hidden><div class="panel"><h1 id="etitle"></h1><div id="estats"></div><div id="res"></div>
-  <button id="ad2x">Watch ad: double cash</button><button id="retry">Race again</button><button id="menu2" class="sec">Menu</button></div></div>
+<div class="ov" id="pause" hidden><div class="panel"><div class="brandline">RACE PAUSED</div><h1>Take a breather</h1><button id="resume">Resume Race</button><button id="quit" class="sec">Main Menu</button></div></div>
+<div class="ov" id="end" hidden><div class="panel"><div class="brandline">RACE RESULTS</div><h1 id="etitle"></h1><div id="estats"></div><div id="res"></div>
+  <button id="ad2x">Double your cash</button><button id="retry">Race again</button><button id="menu2" class="sec">Main Menu</button></div></div>
 <div class="ov" id="ad" hidden></div>
 <script type="module" src="/src/main.js"></script>
-</body></html>
+</body>
+</html>
