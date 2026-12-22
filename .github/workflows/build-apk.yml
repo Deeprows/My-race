@@ -62,7 +62,8 @@ jobs:
         run: |
           npx cap init "Highway Rush" com.deeprows.highwayrush --web-dir dist
           npx cap add android
-          sed -i '0,/<activity /s//<activity android:screenOrientation="landscape" android:configChanges="orientation|screenSize|keyboardHidden" /' android/app/src/main/AndroidManifest.xml
+          sed -i 's/android:name=".MainActivity"/android:name=".MainActivity" android:screenOrientation="sensorLandscape"/' android/app/src/main/AndroidManifest.xml
+          grep -q 'android:screenOrientation="sensorLandscape"' android/app/src/main/AndroidManifest.xml
           cat > android/app/src/main/java/com/deeprows/highwayrush/MainActivity.java <<'EOF'
           package com.deeprows.highwayrush;
 
