@@ -57,10 +57,10 @@ function buildWorld(seed) {
   for (const o of [...traffic, ...coinList]) o.mesh && scene.remove(o.mesh);
   traffic = []; coinList = [];
   for (let l = 0; l < 4; l++) for (let z = -100 - r() * 60; z > -GOAL - 400; z -= 60 + r() * 160)
-    { const k = r(), type = l < 2 && k < 0.08 ? 'bus' : l < 2 && k < 0.16 ? 'truck' : k < 0.5 ? 'sport' : k < 0.75 ? 'sedan' : 'suv'; traffic.push({ x: LANES[l], v: LANE_V[l], z0: z, type, len: CAR_LEN[type], col: COLORS[(r() * COLORS.length) | 0], mesh: null, passed: false }); }
+    { const k = r(), type = l < 2 && k < 0.08 ? 'bus' : l < 2 && k < 0.16 ? 'truck' : k < 0.5 ? 'sport' : k < 0.75 ? 'sedan' : 'suv'; traffic.push({ x: LANES[l], v: LANE_V[l], z0: z, type, len: CAR_LEN[type], dir: l < 2 ? 1 : -1, col: COLORS[(r() * COLORS.length) | 0], mesh: null, passed: false }); }
   for (let z = -60; z > -GOAL - 100; z -= 25 + r() * 35) coinList.push({ x: LANES[(r() * 4) | 0], z, mesh: null, got: false });
 }
-const tz = t => t.z0 - t.v * G.T; // traffic is a pure function of race time, so every player sees the same cars
+const tz = t => t.z0 + t.dir * t.v * G.T; // traffic is a pure function of race time, so every player sees the same cars
 function setPlayer(idx) { if (player) scene.remove(player); player = makeCar(COLORS[idx % COLORS.length], true, 'sport'); scene.add(player); }
 buildWorld(7); setPlayer(0);
 loadModels().then(() => setPlayer(G.idx));
@@ -74,7 +74,7 @@ function begin(seed, ids, th = 'desert', vsComputer = false) {
   Object.assign(G, { T: 0, cd: 3, coins: 0, over: 0, crashes: 0, hits: 0, ai: vsComputer, cool: 0, shake: 0, fin: {}, mode: 'count' });
   Object.assign(G.car, { x: LANES[G.idx % 4], z: 0, v: 0, st: 0 });
   setPlayer(G.idx);
-  if (G.ai) for (let i = 0; i < 3; i++) { const lane = [ -6, 2, 6 ][i]; const mesh = makeCar(COLORS[(i + 2) % COLORS.length], false, 'sport'); scene.add(mesh); bots.push({ mesh, x: lane, z: G.car.z - 48 - i * 28, v: 35 + i * 3, phase: i * 2.1, hit: 0, passed: false }); }
+  if (G.ai) for (let i = 0; i < 3; i++) { const lane = [ -6, 2, 6 ][i]; const mesh = makeCar(COLORS[(i + 2) % COLORS.length], false, 'sport'); scene.add(mesh); bots.push({ mesh, name: ['NOVA','BLAZE','VORTEX'][i], x: lane, z: G.car.z - 34 - i * 18, v: 47 + i * 4, targetV: 49 + i * 5, phase: i * 2.1, hit: 0, passed: false, finishTime: null }); }
   for (const s of ['#menu', '#end', '#pause']) $(s).hidden = true;
   $('#hud').hidden = false;
 }
@@ -134,7 +134,7 @@ function drive(dt) {
   c.z -= c.v * dt;
   for (const t of traffic) {
     const z = tz(t);
-    if (!t.passed && z > c.z + 3) { t.passed = true; G.over++; }
+    if (t.dir < 0 && !t.passed && z > c.z + 3) { t.passed = true; G.over++; }
     if (G.cool <= 0 && Math.abs(z - c.z) < t.len / 2 + 2.2 && Math.abs(t.x - c.x) < 2.2) {
       t.x = clamp(t.x + Math.sign(t.x - c.x || 1) * 2.8, -8.5, 8.5);
       c.v = Math.max(c.v * 0.92, t.v * 0.72); c.x = clamp(c.x + Math.sign(c.x - t.x || 1) * 0.35, -9, 9);
@@ -142,7 +142,7 @@ function drive(dt) {
     }
   }
   for (const b of bots) {
-    b.hit = Math.max(0, b.hit - dt); b.z -= b.v * dt; b.x += Math.sin(G.T * 0.9 + b.phase) * 0.65 * dt;
+    if (b.finishTime !== null) continue; b.hit = Math.max(0, b.hit - dt); b.v += (b.targetV - b.v) * Math.min(1, dt * 0.22); b.z -= b.v * dt; b.x += Math.sin(G.T * 0.9 + b.phase) * 0.65 * dt;
     if (Math.abs(b.z - c.z) < 4.6 && Math.abs(b.x - c.x) < 2.5 && b.hit <= 0) {
       const side = Math.sign(b.x - c.x) || (c.x < 0 ? 1 : -1); b.x = clamp(b.x + side * 3.4, -8.7, 8.7); b.v = Math.max(18, b.v * 0.72); b.hit = 1.0; c.v *= 0.92; G.hits++; G.over++; G.shake = 0.8;
     }
@@ -157,7 +157,7 @@ function end(kind) {
   G.cash = G.coins * 10 + G.over * 5 + (kind === 'finish' ? 200 : 0);
   save.cash += G.cash; persist();
   if (kind === 'finish' && net.active) { G.fin[net.id] = G.T; net.send({ t: 'fin', id: net.id, time: G.T }); }
-  $('#etitle').textContent = kind === 'finish' ? 'Race complete' : 'Wrecked';
+  $('#etitle').textContent = kind === 'finish' ? (G.ai && bots.some(b => b.finishTime !== null && b.finishTime < G.T) ? 'Race complete · podium missed' : 'Race complete') : 'Wrecked';
   $('#estats').textContent = `Time ${fmt(G.T)}\nCoins ${G.coins}   Overtakes ${G.over}\nRival hits ${G.hits}\nCash +${G.cash}  (total ${save.cash})`;
   $('#ad2x').disabled = false; $('#retry').hidden = net.active && !net.host;
   renderResults(); $('#end').hidden = false;
@@ -197,7 +197,7 @@ function update(dt) {
   dl.position.set(c.x + sun.x * 60, sun.y * 60, c.z + sun.z * 60); dl.target.position.set(c.x, 0, c.z);
   if (osc) { osc.frequency.value = 45 + c.v * 3.5; vol.gain.value = G.mode === 'race' ? 0.04 : 0; }
   $('#coins').textContent = G.coins; $('#time').textContent = fmt(G.T); $('#dist').textContent = (-c.z / 1000).toFixed(2);
-  $('#over').textContent = G.over; $('#crash').textContent = G.hits; $('#kmh').textContent = Math.round(c.v * 3.6);
+  $('#over').textContent = G.over; $('#crash').textContent = `${G.crashes}/${MAX_CRASH}`; $('#kmh').textContent = Math.round(c.v * 3.6);
   $('#pos').textContent = remote.size ? `P${1 + [...remote.values()].filter(r => r.z < c.z).length}/${remote.size + 1}` : '';
 }
 let last = performance.now();
