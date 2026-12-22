@@ -93,6 +93,31 @@ button.sec{background:rgba(255,255,255,.075);box-shadow:none;border-color:var(--
   :root{--vw:1dvh;--vh:1dvw}
   body{position:fixed;top:0;left:100dvw;width:100dvh;height:100dvw;transform:rotate(90deg);transform-origin:0 0}
 }
+#car{grid-column:1/-1}
+#garage{justify-content:flex-start;background:linear-gradient(90deg,#070b12ee,#070b1200 55%)}
+#garage .panel{width:min(300px,42%);margin:0;text-align:left;gap:8px;padding:14px}
+#garage h2{margin:0}
+.stat{display:grid;grid-template-columns:80px 1fr;align-items:center;font-size:12px}
+.stat b{height:7px;border-radius:4px;background:#ffc83d}
+#lights{position:fixed;top:12%;left:50%;transform:translateX(-50%);display:flex;gap:14px;padding:10px 14px;background:#0b0f16;border-radius:40px}
+#lights i{width:26px;height:26px;border-radius:50%;background:#2a3140}
+#lights i.red{background:#ff3b30;box-shadow:0 0 18px #ff3b30}
+#lights i.green{background:#35e06a;box-shadow:0 0 18px #35e06a}
+#fx{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:12}
+#fx i{position:absolute;top:-16px;width:8px;height:14px;animation:fall 3s linear infinite both}
+@keyframes fall{to{translate:0 calc(100 * var(--vh) + 40px);rotate:720deg}}
+#podium{display:flex;align-items:flex-end;justify-content:center;gap:6px}
+#podium div{width:30%;border-radius:8px 8px 0 0;background:#26344a;font-size:12px;padding:6px 2px}
+#podium .p1{background:#ffc83d;color:#14100a}
+/* Compact results: two columns, buttons in one row */
+#end{padding:8px}
+#end .panel{width:min(560px,calc(92 * var(--vw)));grid-template-columns:repeat(6,1fr);gap:6px 8px;padding:12px 16px;border-radius:16px}
+#end .brandline{display:none}
+#end h1{grid-column:1/-1;font-size:24px;letter-spacing:0}
+#podium{grid-column:1/4;grid-row:span 2}
+#estats,#res{grid-column:4/-1;font-size:12px;line-height:1.4}
+#end button{grid-column:span 2;padding:9px 6px;font-size:12px;border-radius:8px}
+#end .panel:has(#retry[hidden]) button{grid-column:span 3}
 </style>
 </head>
 <body>
@@ -100,7 +125,7 @@ button.sec{background:rgba(255,255,255,.075);box-shadow:none;border-color:var(--
 <div id="hud" hidden>
   <div class="hud" id="tl"><button id="pbtn">Ⅱ</button><div class="pill">Overtakes <span id="over">0</span></div><div class="pill">Damage <span id="crash">0/5</span></div></div>
   <div class="hud" id="tr"><div class="pill">🪙 <span id="coins">0</span></div><div class="pill"><span id="time">00:00</span></div><div class="pill"><span id="dist">0.00</span> / 3 KM</div></div>
-  <div class="hud pill" id="pos"></div><div class="hud" id="spd"><span id="kmh">0</span> km/h</div><div class="hud" id="count"></div>
+  <div class="hud pill" id="pos"></div><div class="hud" id="spd"><span id="kmh">0</span> km/h</div><div class="hud" id="count"></div><div id="lights" hidden><i></i><i></i><i></i></div>
   <div id="wheel"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="none" stroke="#e85a24" stroke-width="12"/><circle cx="50" cy="50" r="46" fill="none" stroke="#111" stroke-width="3"/><path d="M10 50h80M50 50v40" stroke="#111" stroke-width="9"/><circle cx="50" cy="50" r="13" fill="#222" stroke="#e85a24" stroke-width="3"/></svg></div>
   <div id="pedals"><button class="pedal" id="brake" aria-label="Brake"></button><button class="pedal" id="gas" aria-label="Accelerate"></button></div>
 </div>
@@ -109,6 +134,7 @@ button.sec{background:rgba(255,255,255,.075);box-shadow:none;border-color:var(--
   <div class="lane" aria-hidden="true"></div>
   <button id="solo">START RACE</button>
   <div class="menu-grid">
+    <button id="car" class="sec">Car: Viper</button>
     <button id="theme" class="sec">Scene: Desert</button>
     <button id="leaderboardBtn" class="sec">Leaderboard</button>
     <button id="host" class="sec">Create room</button>
@@ -117,6 +143,12 @@ button.sec{background:rgba(255,255,255,.075);box-shadow:none;border-color:var(--
   <button id="go" hidden>Start multiplayer race</button>
   <div id="msg">3 km sprint against 3 computer rivals</div>
 </div></div>
+<div class="ov" id="garage" hidden><div class="panel">
+  <h2 id="carName"></h2><div id="carStats"></div>
+  <div class="row"><button id="prevCar" class="sec" aria-label="Previous car">‹</button><button id="nextCar" class="sec" aria-label="Next car">›</button></div>
+  <button id="carDone">Use this car</button>
+</div></div>
+<div id="fx"></div>
 <div class="ov" id="leaderboard" hidden><div class="panel">
   <div class="lb-head"><div><div class="brandline">HIGHWAY RUSH / DRIVER RANKINGS</div><h2>THE LEADERBOARD</h2></div><span class="lb-tag">✦ DEMO SEASON</span></div>
   <p class="subtitle">A preview of the worldwide rankings. Sample drivers are simulated until online accounts are connected.</p>
@@ -126,7 +158,7 @@ button.sec{background:rgba(255,255,255,.075);box-shadow:none;border-color:var(--
   <button id="lbClose" class="sec">BACK TO GARAGE</button>
 </div></div>
 <div class="ov" id="pause" hidden><div class="panel"><div class="brandline">RACE PAUSED</div><h1>Take a breather</h1><button id="resume">Resume Race</button><button id="quit" class="sec">Main Menu</button></div></div>
-<div class="ov" id="end" hidden><div class="panel"><div class="brandline">RACE RESULTS</div><h1 id="etitle"></h1><div id="estats"></div><div id="res"></div>
+<div class="ov" id="end" hidden><div class="panel"><div class="brandline">RACE RESULTS</div><h1 id="etitle"></h1><div id="podium"></div><div id="estats"></div><div id="res"></div>
   <button id="ad2x">Double your cash</button><button id="retry">Race again</button><button id="menu2" class="sec">Main Menu</button></div></div>
 <div class="ov" id="ad" hidden></div>
 <script type="module" src="/src/main.js"></script>
