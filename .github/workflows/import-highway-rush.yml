@@ -1,16 +1,14 @@
 name: Import Highway Rush project
 on:
   push:
-    paths:
-      - ".github/workflows/import-highway-rush.yml"
+    branches: [main]
 permissions:
   contents: write
 jobs:
   import:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
       - name: Extract project files into repository root
         run: |
           set -euo pipefail
