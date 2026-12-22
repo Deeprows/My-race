@@ -1,0 +1,27 @@
+name: Import Highway Rush project
+on:
+  push:
+    paths:
+      - ".github/workflows/import-highway-rush.yml"
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Extract project files into repository root
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/highway-rush-import
+          unzip -q "My upload/highway-rush.zip" -d /tmp/highway-rush-import
+          test -d /tmp/highway-rush-import/highway-rush
+          rsync -a --exclude='.github/workflows/deploy.yml' /tmp/highway-rush-import/highway-rush/ ./
+          rm -f .github/workflows/import-highway-rush.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet && exit 0
+          git commit -m "Import Highway Rush game project"
+          git push
