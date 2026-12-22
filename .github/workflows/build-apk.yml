@@ -62,6 +62,7 @@ jobs:
         run: |
           npx cap init "Highway Rush" com.deeprows.highwayrush --web-dir dist
           npx cap add android
+          sed -i '0,/<activity /s//<activity android:screenOrientation="landscape" /' android/app/src/main/AndroidManifest.xml
           npx cap sync android
 
       - name: Build debug APK
