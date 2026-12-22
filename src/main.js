@@ -20,14 +20,16 @@ save.over ||= 0; save.distance ||= 0;
 
 
 // ---------- renderer, sky, light ----------
+const rotated = matchMedia('(orientation: portrait) and (pointer: coarse)'); // same query as the CSS
+const viewW = () => rotated.matches ? innerHeight : innerWidth, viewH = () => rotated.matches ? innerWidth : innerHeight;
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.setSize(innerWidth, innerHeight);
+renderer.setSize(viewW(), viewH());
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.55;
 $('#app').appendChild(renderer.domElement);
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, 0.1, 2500);
+const camera = new THREE.PerspectiveCamera(65, viewW() / viewH(), 0.1, 2500);
 scene.fog = new THREE.Fog(0xc9d6e3, 120, 700);
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
 scene.environmentIntensity = 0.5;
@@ -144,8 +146,8 @@ addEventListener('keydown', e => (keys[e.code] = true)); addEventListener('keyup
 const held = (el, k) => { el.addEventListener('pointerdown', e => { e.preventDefault(); touch[k] = true; }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(ev, () => (touch[k] = false)); };
 held($('#gas'), 'gas'); held($('#brake'), 'brake');
 const wheel = $('#wheel'); let sx = 0;
-wheel.addEventListener('pointerdown', e => { wheel.setPointerCapture(e.pointerId); sx = e.clientX; touch.steer = 0; });
-wheel.addEventListener('pointermove', e => { if (touch.steer === null) return; touch.steer = clamp((e.clientX - sx) / 50, -1, 1); wheel.style.transform = `rotate(${touch.steer * 100}deg)`; });
+wheel.addEventListener('pointerdown', e => { wheel.setPointerCapture(e.pointerId); sx = rotated.matches ? e.clientY : e.clientX; touch.steer = 0; });
+wheel.addEventListener('pointermove', e => { if (touch.steer === null) return; touch.steer = clamp(((rotated.matches ? e.clientY : e.clientX) - sx) / 50, -1, 1); wheel.style.transform = `rotate(${touch.steer * 100}deg)`; });
 for (const ev of ['pointerup', 'pointercancel']) wheel.addEventListener(ev, () => { touch.steer = null; wheel.style.transform = ''; });
 const readInput = () => ({
   gas: touch.gas || keys.ArrowUp || keys.KeyW, brake: touch.brake || keys.ArrowDown || keys.KeyS || keys.Space,
@@ -251,7 +253,7 @@ function update(dt) {
 }
 let last = performance.now();
 renderer.setAnimationLoop(now => { const dt = Math.min((now - last) / 1000, 0.05); last = now; if (G.mode !== 'paused') update(dt); renderer.render(scene, camera); });
-addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; });
+addEventListener('resize', () => { renderer.setSize(viewW(), viewH()); camera.aspect = viewW() / viewH(); });
 
 
 const DEMO_DRIVERS = [
@@ -275,7 +277,10 @@ function renderLeaderboard(){
 }
 
 // ---------- menu, pause, end, rewarded ad ----------
-function lockLandscape() { try { const p = screen.orientation?.lock?.('landscape'); p?.catch?.(() => {}); } catch {} }
+async function lockLandscape() { // browsers only allow the lock in fullscreen
+  try { if (matchMedia('(pointer: coarse)').matches && !document.fullscreenElement) await document.documentElement.requestFullscreen?.(); } catch {}
+  try { await screen.orientation?.lock?.('landscape'); } catch {}
+}
 function showRewardedAd() { // placeholder: replace with an AdMob rewarded ad (see README)
   return new Promise(res => { const o = $('#ad'); let n = 3; o.hidden = false; const tick = () => { o.textContent = `Ad placeholder... ${n}s`; if (n-- <= 0) { o.hidden = true; res(true); } else setTimeout(tick, 1000); }; tick(); });
 }
