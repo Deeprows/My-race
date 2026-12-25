@@ -35,7 +35,7 @@ const trackFrame = z => {
 const TILES = 10, GOAL = 3000, MAXV = 75, MAX_CRASH = 5;
 const COLORS = [0xd01818, 0x1f6fe0, 0x20a040, 0xf2c200, 0xeeeeee, 0x222222, 0xff7a00, 0x18b5d6];
 let save = current(); // the signed-in driver
-const DEFAULT_SETTINGS = { difficulty: 'normal', musicEnabled: true, musicVolume: 55, sfxEnabled: true, sfxVolume: 70, sensitivity: 100, vibrationEnabled: true };
+const DEFAULT_SETTINGS = { difficulty: 'normal', graphicsQuality: 'high', musicEnabled: true, musicVolume: 55, sfxEnabled: true, sfxVolume: 70, sensitivity: 100, vibrationEnabled: true };
 const settings = () => (save.settings ||= { ...DEFAULT_SETTINGS });
 settings();
 save.xp ||= 0; save.level ||= 1; save.drift ||= 0; save.achievements ||= [];
@@ -49,6 +49,14 @@ const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(viewW(), viewH());
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+function applyGraphicsQuality() {
+  const q = settings().graphicsQuality || 'high';
+  const ratio = q === 'low' ? 1 : q === 'medium' ? 1.35 : Math.min(devicePixelRatio, 2);
+  renderer.setPixelRatio(Math.min(ratio, devicePixelRatio || 1));
+  renderer.shadowMap.enabled = q !== 'low';
+  dl.shadow.mapSize.setScalar(q === 'high' ? 2048 : q === 'medium' ? 1024 : 512);
+  dl.shadow.needsUpdate = true;
+}
 renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1;
 $('#app').appendChild(renderer.domElement);
 const scene = new THREE.Scene();
@@ -830,6 +838,7 @@ $('#menu2').onclick = () => location.reload();
 function openSettings() {
   const s = settings();
   $('#difficulty').value = s.difficulty;
+  $('#graphicsQuality').value = s.graphicsQuality || 'high';
   $('#cameraSetting').value = String(save.cam || 0);
   $('#musicEnabled').checked = s.musicEnabled; $('#musicVolume').value = s.musicVolume; $('#musicValue').textContent = s.musicVolume + '%';
   $('#sfxEnabled').checked = s.sfxEnabled; $('#sfxVolume').value = s.sfxVolume; $('#sfxValue').textContent = s.sfxVolume + '%';
@@ -848,6 +857,7 @@ $('#careerBtn').onclick = openCareer;
 $('#careerClose').onclick = () => { $('#career').hidden = true; $('#menu').hidden = false; };
 $('#settingsBack').onclick = $('#settingsDone').onclick = () => { saveSettings(); $('#settings').hidden = true; $('#menu').hidden = false; showCamName(); };
 $('#difficulty').onchange = e => { settings().difficulty = e.target.value; saveSettings(); };
+$('#graphicsQuality').onchange = e => { settings().graphicsQuality = e.target.value; applyGraphicsQuality(); saveSettings(); };
 $('#cameraSetting').onchange = e => { save.cam = Number(e.target.value); showCamName(); persist(); };
 $('#musicEnabled').onchange = e => { settings().musicEnabled = e.target.checked; saveSettings(); };
 $('#musicVolume').oninput = e => { settings().musicVolume = Number(e.target.value); $('#musicValue').textContent = e.target.value + '%'; syncAudioSettings(); };
@@ -855,7 +865,8 @@ $('#sfxEnabled').onchange = e => { settings().sfxEnabled = e.target.checked; sav
 $('#sfxVolume').oninput = e => { settings().sfxVolume = Number(e.target.value); $('#sfxValue').textContent = e.target.value + '%'; saveSettings(); };
 $('#sensitivity').oninput = e => { settings().sensitivity = Number(e.target.value); $('#sensitivityValue').textContent = e.target.value + '%'; saveSettings(); };
 $('#vibrationEnabled').onchange = e => { settings().vibrationEnabled = e.target.checked; saveSettings(); };
-$('#settingsReset').onclick = () => { save.settings = { ...DEFAULT_SETTINGS }; openSettings(); saveSettings(); };
+$('#settingsReset').onclick = () => { save.settings = { ...DEFAULT_SETTINGS }; applyGraphicsQuality(); openSettings(); saveSettings(); };
+applyGraphicsQuality();
 
 const social = initSocial({
   onUser: () => { save = current(); showCarName(); setPlayer(0); showCamName(); },
