@@ -59,6 +59,9 @@ let weather = 'clear', timeOfDay = 'day';
 function applyConditions() {
   const night = timeOfDay === 'night', sunset = timeOfDay === 'sunset';
   const base = LOOK[theme] || LOOK.coast;
+  const skyAsset = skies[theme];
+  scene.background = night ? new THREE.Color(0x07101f) : sunset ? new THREE.Color(0x8b5260) : (skyAsset ? skyAsset.photo : null);
+  sky.visible = !night && !skyAsset; mountains.visible = !night && (theme === 'coast' || theme === 'desert');
   const fogHex = night ? 0x111a2b : sunset ? 0x6d5260 : base[0];
   scene.fog.color.setHex(weather === 'fog' ? (night ? 0x293142 : 0xb7c0c8) : weather === 'rain' ? (night ? 0x182332 : 0x9baebd) : fogHex);
   scene.fog.near = weather === 'fog' ? 35 : weather === 'rain' ? 65 : 120;
