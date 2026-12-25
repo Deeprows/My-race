@@ -216,10 +216,10 @@ button.lb-pod{padding:0;border:0;background:none;text-align:center;align-items:s
 
 /* speedway HUD */
 #spd{top:6px;bottom:auto;width:104px;height:104px;padding:0;border-radius:50%;box-sizing:border-box;border:3px solid #cfe6ff;box-shadow:0 0 16px #5fb4ff99;background:radial-gradient(circle,#101a30 0 60%,#0000 61%),repeating-conic-gradient(from 225deg,#fff 0 2deg,#101a30 2deg 27deg);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;font-size:10px;line-height:1.1}
-#spd #kmh{display:block;font:italic 900 24px sans-serif;color:#7fe0ff;margin-bottom:12px}
+#spd #kmh{display:block;font:italic 900 19px sans-serif;color:#7fe0ff;margin-bottom:12px}
 #spd::before{content:"";position:absolute;left:calc(50% - 2px);top:10px;width:4px;height:39px;border-radius:2px;background:#ff3b30;transform-origin:50% 100%;transform:rotate(var(--a,-135deg))}
 #spd #kmh{position:absolute;bottom:2px}
-#prog{top:118px}#warn{top:128px}#pos{top:156px}#lights{top:40%}#count{top:48%}
+#prog{top:118px}#warn{top:128px}#pos{top:clamp(132px,19vh,146px);font-size:18px;padding:5px 10px}#lights{top:40%}#count{top:48%}
 #pbtn{background:linear-gradient(#ffd23f,#f28c00);border:2px solid #fff;font-weight:900}
 .pedal{background:radial-gradient(circle,#c8241d 0 3px,#0000 4px) 0 0/18px 16px,linear-gradient(105deg,#fff,#aab2bd 55%,#e9edf2);background-origin:content-box;border:3px solid #7d858f;border-radius:14px}
 #wheel{filter:drop-shadow(0 4px 8px #0009) drop-shadow(0 0 2px #fff)}
@@ -231,15 +231,15 @@ button.lb-pod{padding:0;border:0;background:none;text-align:center;align-items:s
 #menu .lane{height:4px;width:120px;background:#ffb52e;transform:skewX(-30deg)}
 #menu button.sec,#menu input{background:#0f1a2ccc;border:0;border-left:3px solid #ffb52e;border-radius:3px;font-weight:800}
 #menu #solo{border-radius:3px;clip-path:polygon(0 0,100% 0,94% 100%,0 100%);text-align:left;padding-left:20px}
-#spec{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:16px;width:min(230px,calc(32 * var(--vw)));padding:12px 16px;background:#08101edd;border-top:3px solid #ffb52e;font-size:11px;font-weight:700;display:grid;gap:7px}
-#spec h3{margin:0;font:italic 900 22px sans-serif;text-transform:uppercase}
+#spec{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:12px;width:min(190px,calc(27 * var(--vw)));padding:9px 11px;background:#08101edd;border-top:3px solid #ffb52e;font-size:10px;font-weight:700;display:grid;gap:5px}
+#spec h3{margin:0;font:italic 900 18px sans-serif;text-transform:uppercase}
 #spec i{display:block;height:6px;margin-top:3px;background:#ffffff22;transform:skewX(-30deg)}
 #spec b{display:block;height:100%;background:linear-gradient(90deg,#ffb52e,#ff5a1f)}
 #chip{border-radius:4px}
 .ov:not(#menu) .panel{border-radius:6px;border:0;border-top:4px solid #ffb52e;background:linear-gradient(#111c30f5,#070d18f5);box-shadow:0 30px 80px #000c}
 .ov:not(#menu) button{border-radius:4px;font-weight:800}
 #garage{background:linear-gradient(90deg,#050a1400 30%,#050a14d0);justify-content:flex-end}
-#garage .panel{width:min(380px,calc(52 * var(--vw)))}
+#garage .panel{width:min(320px,calc(44 * var(--vw)));max-height:88vh;padding:8px 11px;gap:7px}
 </style>
 </head>
 <body>
