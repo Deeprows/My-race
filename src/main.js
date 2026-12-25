@@ -118,12 +118,12 @@ function begin(seed, ids, th = 'desert', vsComputer = false, duel = null) {
   Object.assign(G.car, { x: vsComputer ? LANES[2] : LANES[G.idx % 4], z: 0, v: 0, st: 0 });
   setPlayer(G.idx);
   if (duel) { // 1-on-1: the challenged driver starts beside you
-    const mesh = makeCar(duel.color, true, 'sport'); mesh.position.set(LANES[3], 0, 0); scene.add(mesh);
+    const mesh = makeCar(duel.color, false, 'sport'); // opponents use the same -Z-facing car geometry as traffic mesh.position.set(LANES[3], 0, 0); scene.add(mesh);
     if (duel.ghost) mesh.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity *= 0.5; o.castShadow = false; } });
     bots.push({ ...duel, mesh, x: LANES[3], lane: LANES[3], z: 0, v: 0, think: 0, hit: 0, finishTime: null });
   } else if (G.ai) { // 3 x 4 starting grid; you start on the back row
     const grid = [-14, -7, 0].flatMap(z => LANES.map(x => ({ x, z }))).filter(p => !(p.z === 0 && p.x === LANES[2]));
-    RIVALS.forEach((d, i) => { const { x, z } = grid[i], mesh = makeCar(d.color, true, 'sport'); mesh.position.set(x, 0, z); scene.add(mesh); bots.push({ ...d, mesh, x, lane: x, z, v: 0, think: Math.random() * 0.4, hit: 0, finishTime: null }); });
+    RIVALS.forEach((d, i) => { const { x, z } = grid[i], mesh = makeCar(d.color, false, 'sport'); mesh.position.set(x, 0, z); scene.add(mesh); bots.push({ ...d, mesh, x, lane: x, z, v: 0, think: Math.random() * 0.4, hit: 0, finishTime: null }); });
   }
   clearTimeout(endTimer); confetti(false); lastBeep = 0;
   for (const s of ['#garage', '#leaderboard', '#login', '#profile', '#chip']) $(s).hidden = true;
@@ -138,7 +138,7 @@ const net = new Net({
   msg: m => {
     if (m.t === 's') {
       let r = remote.get(m.id);
-      if (!r) { const mesh = makeCar(m.c, true, 'sport'); scene.add(mesh); r = { mesh, x: m.x, z: m.z }; remote.set(m.id, r); }
+      if (!r) { const mesh = makeCar(m.c, false, 'sport'); scene.add(mesh); r = { mesh, x: m.x, z: m.z }; remote.set(m.id, r); }
       Object.assign(r, { tx: m.x, tz: m.z, yaw: m.yaw, sp: m.sp, seen: performance.now() });
     } else if (m.t === 'start') begin(m.seed, m.ids, m.theme);
     else if (m.t === 'shot') { if (m.to === net.id && G.mode === 'race' && G.immune <= 0) { G.car.v *= 0.45; G.shake = 1.2; G.immune = 4; pop('YOU WERE HIT!'); beep(90, 0.4, 'sawtooth'); } }
