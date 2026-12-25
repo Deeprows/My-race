@@ -303,8 +303,10 @@ function begin(seed, ids, th = 'desert', vsComputer = false, duel = null) {
 // ---------- networking ----------
 const say = s => ($('#msg').textContent = s);
 const net = new Net({
+  error: e => say('Multiplayer: ' + (e?.message || 'connection issue')),
   peers: n => { if (net.host) say(`Room code: ${room}. Share it with friends.\nPlayers: ${n}/4`); },
   msg: m => {
+    if (!m || typeof m !== 'object' || typeof m.t !== 'string') return;
     if (m.t === 's') {
       let r = remote.get(m.id);
       if (!r) { const mesh = makeCar(m.c, false, 'sport'); addRaceNumber(mesh); scene.add(mesh); r = { mesh, x: m.x, z: m.z }; remote.set(m.id, r); }
