@@ -146,7 +146,7 @@ function buildStuntCourse(seed) {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.65, 10), new THREE.MeshStandardMaterial({ color: 0xff7925, metalness: 0.25, roughness: 0.55 }));
     mesh.position.set(x + f.x, f.y + 0.45, z); mesh.rotation.set(f.pitch - 0.16, f.yaw, 0); scene.add(mesh);
     const stripe = new THREE.Mesh(new THREE.BoxGeometry(5.25, 0.08, 1.1), new THREE.MeshBasicMaterial({ color: 0xffdf72 }));
-    stripe.position.set(x + f.x, f.y + 0.84, z - 3.8); stripe.rotation.set(f.pitch - 0.16, f.yaw, 0); mesh.add(stripe);
+    stripe.position.set(0, 0.35, -3.8); stripe.rotation.set(0, 0, 0); mesh.add(stripe);
     stuntRamps.push({ x, z, mesh, used: false });
   }
   for (const z of [-1050, -1880, -2650]) {
