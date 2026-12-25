@@ -10,23 +10,39 @@ export function makeCareerMap({ getSave, persist, start }) {
   const view = document.createElement('div'); view.className = 'ov'; view.hidden = true; view.id = 'careerMapView';
   document.body.appendChild(view);
   const pointsFor = place => [0,25,18,15,12,10,8,6,4,2,1,0][Math.max(1, Math.min(11, place))] || 0;
-  const open = () => {
+  // where each stop sits on the road, in % of the map
+  const SPOTS = [[11, 27], [35, 17], [60, 29], [84, 19], [85, 72], [61, 82], [36, 70], [12, 80]];
+  const ROAD = 'M2 34C6 28 8 27 11 27S27 17 35 17S51 29 60 29S76 19 84 19C101 19 101 72 85 72S70 82 61 82S45 70 36 70S20 80 12 80';
+  let picked = 0;
+  const unlocked = (stars, i) => i === 0 || !!stars[i - 1];
+  const starRow = n => [0, 1, 2].map(j => `<i class="${j < n ? 'on' : ''}">★</i>`).join('');
+  function render() {
     const data = getSave(), stars = (data.stars ||= {}), champ = (data.championship ||= { stages: {}, trophyClaimed: false });
     const total = Object.values(champ.stages).reduce((a,b) => a + b, 0), played = Object.keys(champ.stages).length;
-    const rank = total >= 140 ? 'ELITE' : total >= 90 ? 'PRO' : total >= 45 ? 'RISING' : 'ROOKIE';
+    const rank = total >= 140 ? 'Elite' : total >= 90 ? 'Pro' : total >= 45 ? 'Rising' : 'Rookie';
     const podiums = Object.values(champ.stages).filter(points => points >= 15).length;
     const claims = champ.sponsorClaims ||= [];
-    const contract = podiums >= 6 ? 2 : podiums >= 3 ? 1 : 0;
-    view.innerHTML = `<div class="panel"><div class="cm-head"><button class="sec" data-back>‹ Back</button><h2>Career map</h2><small>Stars: top 3, collect coins, no crashes</small></div><div class="cm-champ"><div><b>🏆 CAREER CHAMPIONSHIP</b><small>${rank} · ${played}/${STAGES.length} rounds completed</small></div><strong>${total} PTS</strong></div><div class="cm-sponsor"><div><b>✦ SPONSOR CONTRACT</b><small>${podiums}/3 podium finishes · ${claims.includes(1) ? 'First contract claimed' : 'Reward: 1,200 cash'}</small></div><strong>${podiums >= 3 ? '✓' : Math.min(podiums,3)+'/3'}</strong></div><div class="cm-sponsor"><div><b>★ ELITE SPONSOR</b><small>${podiums}/6 podium finishes · ${claims.includes(2) ? 'Reward claimed' : 'Reward: 2,500 cash'}</small></div><strong>${podiums >= 6 ? '✓' : Math.min(podiums,6)+'/6'}</strong></div><div class="cm-grid">${STAGES.map(([name, , weather, , need], i) => {
-      const locked = i > 0 && !stars[i - 1], n = bits(stars[i] || 0);
-      return `<button class="sec" data-i="${i}" ${locked ? 'disabled' : ''}><em>${locked ? '🔒' : i + 1}</em><b>${name}</b><small>${weather}, ${need} coins</small><span>${'★'.repeat(n)}${'☆'.repeat(3 - n)}</span></button>`;
-    }).join('')}</div></div>`;
-    view.hidden = false; document.querySelector('#menu').hidden = document.querySelector('#chip').hidden = true;
+    const [name, scene, weather, , need] = STAGES[picked], got = stars[picked] || 0, open = unlocked(stars, picked);
+    const sponsor = (title, goal, id, cash) => `<div class="cm-goal"><span>${title}<small>${claims.includes(id) ? 'Paid out' : `${cash} cash`}</small></span><b>${Math.min(podiums, goal)}/${goal}</b><i><u style="width:${Math.min(100, podiums / goal * 100)}%"></u></i></div>`;
+    const goal = (bit, text) => `<li class="${got & bit ? 'on' : ''}">${text}</li>`;
+    view.innerHTML = `<header class="bar"><button class="back" data-back>Back</button><h2>Career map</h2><span class="cm-points"><b>${total}</b> points, ${rank}</span></header>
+      <aside class="cm-side"><p>${played} of ${STAGES.length} rounds raced</p>${sponsor('Sponsor podiums', 3, 1, '1,200')}${sponsor('Elite podiums', 6, 2, '2,500')}</aside>
+      <div class="cm-map"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="edge" d="${ROAD}"/><path class="tar" d="${ROAD}"/><path class="line" d="${ROAD}"/></svg>${STAGES.map(([label], i) => `<button class="cm-stop ${unlocked(stars, i) ? '' : 'locked'} ${stars[i] ? 'done' : ''}" style="left:${SPOTS[i][0]}%;top:${SPOTS[i][1]}%" data-i="${i}" aria-pressed="${i === picked}"><em>${i + 1}</em><span>${label}</span><small>${unlocked(stars, i) ? starRow(bits(stars[i] || 0)) : 'Locked'}</small></button>`).join('')}</div>
+      <footer class="cm-brief"><div><h3>${name}</h3><p>${scene[0].toUpperCase() + scene.slice(1)}, ${weather} weather</p></div>
+        <ul>${goal(1, 'Finish top 3')}${goal(2, `Collect ${need} coins`)}${goal(4, 'No crashes')}</ul>
+        <button data-go ${open ? '' : 'disabled'}>${open ? 'Race' : `Finish round ${picked} in the top 3`}</button></footer>`;
+  }
+  const home = show => { document.querySelector('#menu').hidden = document.querySelector('#chip').hidden = !show; };
+  const open = () => {
+    const stars = getSave().stars || {};
+    picked = STAGES.findIndex((_, i) => !stars[i]); if (picked < 0) picked = STAGES.length - 1; // the next round to beat
+    render(); view.hidden = false; home(false);
   };
   view.onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.i !== undefined) { picked = +b.dataset.i; render(); view.querySelector(`[data-i="${picked}"]`).focus(); return; }
     view.hidden = true;
-    if (b.dataset.i === undefined) document.querySelector('#menu').hidden = document.querySelector('#chip').hidden = false; else start(+b.dataset.i, STAGES[b.dataset.i]);
+    if (b.hasAttribute('data-go')) start(picked, STAGES[picked]); else home(true);
   };
   // Stars count only on a top-3 finish; each new star pays 100 cash.
   const result = (i, done, place, coins, crashes) => {

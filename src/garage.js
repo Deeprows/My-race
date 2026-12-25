@@ -17,32 +17,46 @@ export function carStats(save, i = save.car) {
   return { ...base, max: base.max + lv.max * 3, acc: base.acc + lv.acc * 2, grip: base.grip + lv.grip * 0.07, nitro: lv.nitro };
 }
 
-export function initGarage({ getSave, persist, preview, onClose }) {
+export function initGarage({ getSave, persist, preview, thumb, onClose }) {
   let view = 0;
   function render() {
     const save = getSave(), k = carStats(save, view), lv = levels(save, view), mine = owned(save).includes(view);
-    $('#gCash').textContent = `🪙 ${save.cash}`;
-    $('#carName').textContent = k.name + (mine ? '' : ' 🔒');
+    $('#gCash').textContent = `🪙 ${save.cash.toLocaleString()}`;
+    $('#carName').textContent = k.name;
+    $('#carName').dataset.state = mine ? (save.car === view ? 'Your car' : 'Owned') : 'Locked';
     $('#carStats').innerHTML = PARTS.map(([key, name, , top]) => {
       const price = 400 * (lv[key] + 1), full = lv[key] >= MAX_LEVEL, value = key === 'nitro' ? lv.nitro / top : k[key] / top;
-      return `<div class="stat"><span>${name}</span><i><b style="width:${Math.max(4, value * 100)}%"></b></i><button data-part="${key}" ${!mine || full ? 'disabled' : ''}>${full ? 'MAX' : '+ ' + price}</button></div>`;
+      const shown = key === 'max' ? `${Math.round(k.max * 3.6)} <u>km/h</u>` : key === 'acc' ? `${k.acc} <u>m/s²</u>` : key === 'grip' ? `${k.grip.toFixed(2)} <u>grip</u>` : `${lv.nitro} <u>of ${MAX_LEVEL}</u>`;
+      return `<div class="stat"><span>${name}</span><strong>${shown}</strong><i><b style="width:${Math.min(100, Math.max(3, value * 100))}%"></b></i><button data-part="${key}" aria-label="${full ? name + ' fully upgraded' : `Upgrade ${name} for ${price} coins`}" ${!mine || full ? 'disabled' : ''}>${full ? 'Max' : '+ ' + price}</button></div>`;
     }).join('');
     const ownedPaints = (save.paintOwned ||= {})[view] ||= [0];
     const activePaint = (save.paint ||= {})[view] ?? 0;
     const paintHost = $('#garagePaint');
-    if (paintHost) paintHost.innerHTML = PAINTS.map((p,i) => `<button class="paint-swatch ${activePaint===i?'active':''}" data-paint="${i}" title="${p.name}" aria-label="${p.name}" style="--paint:${p.color===null?'#aab4c2':'#'+p.color.toString(16).padStart(6,'0')}">${ownedPaints.includes(i)?'✓': '🪙 '+p.price}</button>`).join('');
+    if (paintHost) paintHost.innerHTML = PAINTS.map((p,i) => `<button class="paint-swatch ${activePaint===i?'active':''}" data-paint="${i}" title="${p.name}" aria-label="${p.name}" style="--paint:${p.color===null?'#aab4c2':'#'+p.color.toString(16).padStart(6,'0')}">${activePaint===i?'✓':ownedPaints.includes(i)?'':p.price}</button>`).join('');
+    renderList(save);
     const buy = $('#carDone');
     const championUnlocked = view === 4 && (save.bossWins || 0) > 0;
-    buy.textContent = mine ? (save.car === view ? '✓ Selected · Done' : 'Use this car') : PRICE[view] === Infinity ? (championUnlocked ? 'Unlock Champion car' : '👑 Defeat the Boss') : `Buy for ${PRICE[view]}`;
+    buy.textContent = mine ? (save.car === view ? 'Done' : 'Use this car') : PRICE[view] === Infinity ? (championUnlocked ? 'Unlock Champion car' : 'Beat the Boss to unlock') : `Buy for ${PRICE[view]}`;
     buy.disabled = !mine && PRICE[view] === Infinity && !championUnlocked;
     const extraHost = $('#garageExtras');
-    if (extraHost) extraHost.innerHTML = EXTRAS.map(x => `<div class="g-extra"><span><b>${x.name}</b><small>${x.note}</small></span><button data-extra="${x.key}" ${save[x.key] ? 'disabled' : ''}>${save[x.key] ? 'UNLOCKED' : '🪙 ' + x.price}</button></div>`).join('');
+    if (extraHost) extraHost.innerHTML = EXTRAS.map(x => `<div class="g-extra"><span><b>${x.name}</b><small>${x.note}</small></span><button data-extra="${x.key}" ${save[x.key] ? 'disabled' : ''}>${save[x.key] ? 'Owned' : x.price}</button></div>`).join('');
     const need = mine ? Math.min(...PARTS.filter(([key]) => lv[key] < MAX_LEVEL).map(([key]) => 400 * (lv[key] + 1))) : PRICE[view];
     const cheapest = save.gun ? need : Math.min(need, GUN_PRICE);
     const short = Number.isFinite(cheapest) ? cheapest - save.cash : 0, offer = $('#gAd');
-    $('#gGun').textContent = save.gun ? '🔫 Gun ready ✓' : `🔫 Gun · ${GUN_PRICE}`; $('#gGun').disabled = !!save.gun;
+    $('#gGun').textContent = save.gun ? 'Owned' : GUN_PRICE; $('#gGun').disabled = !!save.gun;
     offer.hidden = short <= 0 || adsLeft(save) <= 0;
-    offer.textContent = `📺 ${short} short? Watch ad · +${AD_REWARD}`;
+    offer.textContent = `Watch ad for +${AD_REWARD}`;
+  }
+  // Every car, side by side. Thumbnails are rendered from the real 3D models.
+  function renderList(save) {
+    const list = $('#carList');
+    list.innerHTML = GARAGE.map((car, i) => {
+      const color = PAINTS[save.paint?.[i] ?? 0]?.color ?? car.color, src = thumb(car, color), mine = owned(save).includes(i);
+      const art = src ? `<img src="${src}" alt="">` : `<i style="background:#${color.toString(16).padStart(6, '0')}"></i>`;
+      return `<button data-car="${i}" class="${mine ? '' : 'locked'}" aria-pressed="${i === view}">${art}<span>${car.name}</span></button>`;
+    }).join('');
+    const on = list.children[view];
+    list.scrollLeft = on.offsetLeft - (list.clientWidth - on.offsetWidth) / 2;
   }
   const spend = cost => {
     const save = getSave();
@@ -51,6 +65,7 @@ export function initGarage({ getSave, persist, preview, onClose }) {
   };
   const browse = d => { view = (view + d + GARAGE.length) % GARAGE.length; preview(view); render(); };
   $('#prevCar').onclick = () => browse(-1); $('#nextCar').onclick = () => browse(1);
+  $('#carList').onclick = e => { const i = e.target.closest('[data-car]')?.dataset.car; if (i !== undefined) browse(i - view); };
   $('#garageExtras')?.addEventListener('click', e => {
     const key = e.target.closest('[data-extra]')?.dataset.extra, item = EXTRAS.find(x => x.key === key);
     if (!item || getSave()[key]) return;
@@ -92,5 +107,5 @@ export function initGarage({ getSave, persist, preview, onClose }) {
     const save = getSave();
     if (await showAd(save, AD_REWARD)) { save.cash += AD_REWARD; persist(); toast(`+${AD_REWARD} cash`); render(); }
   };
-  return { open() { view = getSave().car; preview(view); render(); } };
+  return { open() { view = getSave().car; preview(view); render(); }, refresh() { preview(view); render(); } };
 }

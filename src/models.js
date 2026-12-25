@@ -44,6 +44,16 @@ function normalise(src, scale, rotY) {
   root.position.set(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2);
   wrap.add(root); wrap.userData.size = box.getSize(new THREE.Vector3()); return { m, wrap };
 }
+// Each garage sports car has its own body (public/models/garage/, by vinish.dev, CC BY 4.0).
+// Champion keeps hero.glb. The SUVs and Volt use the built-in bodies.
+export const CAR_MODELS = {
+  Viper: 'sharp-yellow-wedge', Comet: 'pearl-electric-supercar', Blaze: 'orange-track-special',
+  Nightfall: 'violet-bubble-supercar', 'Phantom GT': 'green-modern-classic', 'Apex X': 'flowing-red-supercar'
+};
+// Loaded one at a time after the race assets, so these big files don't hold up the rest.
+export async function loadGarageCars(onLoad) {
+  for (const n of Object.values(CAR_MODELS)) { await get(cars, n, 'garage/' + n); if (cars[n]) onLoad(); }
+}
 export function modelCar(type, color) {
   const names = CARS[type].filter(n => cars[n]); if (!names.length) return null;
   const { m, wrap } = normalise(cars[names[Math.abs(color) % names.length]], S, FLIP ? 0 : Math.PI), wheels = [];

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { modelProp, propList, heroCar } from './models.js';
+import { modelProp, propList, heroCar, CAR_MODELS } from './models.js';
 import { grassMat as lawnMat } from './coast.js';
 import { realCar } from './realcar.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -178,12 +178,13 @@ function addWheel(g, x, z, r) {
   const t = new THREE.Mesh(p.tire, tyreMat), f = new THREE.Mesh(p.face[side], rimMat); f.position.x = (x > 0 ? 1 : -1) * 0.142; t.castShadow = true;
   w.add(t, f); g.add(w); g.userData.wheels.push(w);
 }
-export function makeCar(color, hero = false, type = 'sport', detailed = false) {
+export function makeCar(color, hero = false, type = 'sport', detailed = false, name = '') {
   const g = new THREE.Group(); g.userData.wheels = []; g.userData.len = CAR_LEN[type];
   const add = (geo, mat, x, y, z, cast = true) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = cast; g.add(m); return m; };
   const sh = new THREE.Mesh(new THREE.PlaneGeometry(3, CAR_LEN[type] + 1.6), shadowMat); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.03; g.add(sh);
   if (type !== 'bus' && type !== 'truck') {
-    const real = hero && type === 'sport' && heroCar(color, detailed ? 'hero' : 'rival'); // full detail for the player only
+    const own = CAR_MODELS[name]; // this car's own body, once it has loaded
+    const real = hero && type === 'sport' && ((own && heroCar(color, own)) || heroCar(color, detailed ? 'hero' : 'rival')); // full detail for the player only
     if (real) { g.add(real); g.userData.wheels = real.userData.wheels; } else realCar(g, type, color);
     if (hero) { g.userData.fz = 2.4; g.userData.fl = [-0.45, 0.45].map(x => { const f = new THREE.Mesh(flameGeo, flameMat); f.rotation.x = Math.PI / 2; f.position.set(x, 0.45, 3.1); g.add(f); return f; }); }
     return g;
