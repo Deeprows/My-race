@@ -23,6 +23,15 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const fmt = t => String((t / 60) | 0).padStart(2, '0') + ':' + String(t % 60 | 0).padStart(2, '0');
 const rng = seed => { let s = seed >>> 0; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; };
 const ROAD_W = 16, LANES = [-6, -2, 2, 6], LANE_V = [22, 28, 34, 40];
+// Shared track frame: a smooth canyon-style S-bend with rolling elevation.
+// Physics remains in track-local coordinates; every rendered object is mapped into this frame.
+const trackX = z => 18 * Math.sin(z / 520) + 5 * Math.sin(z / 230);
+const trackY = z => 5 * Math.sin(z / 310) + 2 * Math.sin(z / 150);
+const trackFrame = z => {
+  const dx = 18 / 520 * Math.cos(z / 520) + 5 / 230 * Math.cos(z / 230);
+  const dy = 5 / 310 * Math.cos(z / 310) + 2 / 150 * Math.cos(z / 150);
+  return { x: trackX(z), y: trackY(z), yaw: Math.atan(dx), pitch: -Math.atan(dy) };
+};
 const TILES = 10, GOAL = 3000, MAXV = 75, MAX_CRASH = 5;
 const COLORS = [0xd01818, 0x1f6fe0, 0x20a040, 0xf2c200, 0xeeeeee, 0x222222, 0xff7a00, 0x18b5d6];
 let save = current(); // the signed-in driver
@@ -603,28 +612,43 @@ function update(dt) {
   $('#fire').hidden = !save.gun; $('#fire').textContent = `🔫 ${G.ammo}`; $('#fire').classList.toggle('empty-gun', !G.ammo);
   finish.update(performance.now() / 1000, dt, -c.z > GOAL - 120 && G.mode !== 'menu');
   if (G.mode === 'menu') { G.T += dt; c.v = 30; c.z -= c.v * dt; }
-  for (const t of tiles) t.position.z -= Math.round((t.position.z - (c.z - TILE * 3.5)) / (TILE * TILES)) * TILE * TILES;
+  for (const t of tiles) {
+    t.position.z -= Math.round((t.position.z - (c.z - TILE * 3.5)) / (TILE * TILES)) * TILE * TILES;
+    const f = trackFrame(t.position.z);
+    t.position.x = f.x; t.position.y = f.y; t.rotation.set(f.pitch, f.yaw, 0);
+  }
   for (const t of traffic) {
     const z = tz(t), vis = !t.gone && z < c.z + 30 + t.len && z > c.z - 380;
     if (vis && !t.mesh) { t.mesh = trafficCar(t); scene.add(t.mesh); }
-    if (t.mesh) { t.mesh.visible = vis; t.mesh.position.set(t.x, 0, z); }
+    if (t.mesh) {
+      t.mesh.visible = vis;
+      const f = trackFrame(z); t.mesh.position.set(t.x + f.x, f.y, z);
+      t.mesh.rotation.y = f.yaw + (t.dir > 0 ? Math.PI : 0); t.mesh.rotation.x = f.pitch;
+    }
   }
-  for (const b of bots) { if (b.eliminated) continue; b.mesh.visible = b.z < c.z + 35 && b.z > c.z - 420; b.mesh.position.set(b.x, 0, b.z); b.mesh.rotation.y = (b.x - b.lane) * 0.05; spinCar(b.mesh, b.v, dt); }
+  for (const b of bots) {
+    if (b.eliminated) continue;
+    b.mesh.visible = b.z < c.z + 35 && b.z > c.z - 420;
+    const f = trackFrame(b.z); b.mesh.position.set(b.x + f.x, f.y, b.z);
+    b.mesh.rotation.set(f.pitch, f.yaw + (b.x - b.lane) * 0.05, 0); spinCar(b.mesh, b.v, dt);
+  }
   for (const k of coinList) {
     const vis = !k.got && k.z < c.z + 10 && k.z > c.z - 300;
-    if (vis && !k.mesh) { k.mesh = new THREE.Mesh(coinGeo, coinMat); k.mesh.position.set(k.x, 1, k.z); scene.add(k.mesh); }
-    if (k.mesh) { k.mesh.visible = vis; k.mesh.rotation.y = G.T * 3; }
+    if (vis && !k.mesh) { k.mesh = new THREE.Mesh(coinGeo, coinMat); scene.add(k.mesh); }
+    if (k.mesh) { const f = trackFrame(k.z); k.mesh.visible = vis; k.mesh.position.set(k.x + f.x, 1 + f.y, k.z); k.mesh.rotation.set(f.pitch, G.T * 3 + f.yaw, 0); }
   }
-  player.position.set(c.x, 0, c.z); G.punch += ((G.boost ? 15 : 0) - G.punch) * Math.min(1, dt * 6);
-  const yaw = -c.st * (G.sliding && G.mode === 'race' ? 0.55 : 0.18);
+  const playerFrame = trackFrame(c.z);
+  player.position.set(c.x + playerFrame.x, playerFrame.y, c.z); G.punch += ((G.boost ? 15 : 0) - G.punch) * Math.min(1, dt * 6);
+  const yaw = playerFrame.yaw - c.st * (G.sliding && G.mode === 'race' ? 0.55 : 0.18);
   player.rotation.y += (yaw - player.rotation.y) * Math.min(1, dt * 10);
+  player.rotation.x += (playerFrame.pitch - player.rotation.x) * Math.min(1, dt * 8);
   fx.update(dt, { car: c, boost: G.boost, sliding: G.sliding, racing: G.mode === 'race' }); spinCar(player, c.v, dt);
   if (G.boost && G.mode === 'race') player.userData.fl?.forEach(f => { f.scale.set(1.8, 3, 1.8); f.position.z = player.userData.fz + 1.8; }); else player.userData.fl?.forEach(f => f.scale.set(1, f.scale.y, 1));
   const now = performance.now();
   for (const [id, r] of remote) {
     if (now - r.seen > 4000) { dropRemote(id); continue; }
     const k = Math.min(1, dt * 10); r.x += (r.tx - r.x) * k; r.z += (r.tz - r.z) * k;
-    r.mesh.position.set(r.x, 0, r.z); r.mesh.rotation.y = r.yaw; spinCar(r.mesh, r.sp, dt);
+    const f = trackFrame(r.z); r.mesh.position.set(r.x + f.x, f.y, r.z); r.mesh.rotation.set(f.pitch, f.yaw + r.yaw, 0); spinCar(r.mesh, r.sp, dt);
   }
   if (net.active && (G.mode === 'race' || G.mode === 'count') && (G.send += dt) > 0.066) {
     G.send = 0; net.send({ t: 's', id: net.id, x: +c.x.toFixed(2), z: +c.z.toFixed(1), yaw: +player.rotation.y.toFixed(3), sp: Math.round(c.v), c: COLORS[G.idx % COLORS.length] });
@@ -635,8 +659,12 @@ function update(dt) {
   $('#driftHud').style.borderColor = slipstream ? '#55dfff' : '';
   const sh = G.shake; G.shake = Math.max(0, sh - dt * 2);
   updateCamera(c, sh);
+  const cameraFrame = trackFrame(c.z);
+  camera.position.x += cameraFrame.x; camera.position.y += cameraFrame.y;
+  camera.rotateY(cameraFrame.yaw); camera.rotateX(cameraFrame.pitch);
   sky.position.copy(camera.position); mountains.position.set(camera.position.x, 0, camera.position.z);
-  dl.position.set(c.x + sun.x * 60, sun.y * 60, c.z + sun.z * 60); dl.target.position.set(c.x, 0, c.z);
+  dl.position.set(c.x + cameraFrame.x + sun.x * 60, cameraFrame.y + sun.y * 60, c.z + sun.z * 60);
+  dl.target.position.set(c.x + cameraFrame.x, cameraFrame.y, c.z);
   sfx.engine(c.v, G.mode === 'race', G.boost, G.mode === 'race' && G.driftTime > 0);
   syncAudioSettings();
   if ($('#slipstreamHud')) { $('#slipstreamHud').hidden = !slipstream; }
