@@ -91,6 +91,12 @@ export function initSocial({ onUser, onDuel, onInvite }) {
   $('#eye').onclick = () => { $('#pin').type = $('#pin').type === 'password' ? 'text' : 'password'; };
 
   mode(creating);
-  if (signedIn()) home(); else show('login');
+  home();
+  if (!signedIn()) { // let the home screen appear first, then offer sign-in
+    let touched = false;
+    addEventListener('pointerdown', () => { touched = true; }, { once: true });
+    const offer = () => setTimeout(() => { if (!touched && !$('#menu').hidden) show('login'); }, 2500);
+    if (document.readyState === 'complete') offer(); else addEventListener('load', offer, { once: true });
+  }
   return { home }; // refreshes the cash on the driver card
 }
