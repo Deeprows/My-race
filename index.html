@@ -316,6 +316,13 @@ button.lb-pod{padding:0;border:0;background:none;text-align:center;align-items:s
  #settings .setting label,#settings .setting b{font-size:10px}
 }
 
+
+/* Career progression, race modes and drift feedback */
+#menu .race-mode{grid-column:1/-1;width:100%;height:40px;padding:0 12px;background:#0f1a2ccc;color:#fff;border:0;border-left:3px solid #ffb52e;border-radius:3px;font-weight:800}
+#driftHud{position:absolute;top:clamp(150px,23vh,180px);left:50%;transform:translateX(-50%);padding:8px 14px;background:#06152be8;border:1px solid #48c8ff;border-radius:999px;color:#8fe5ff;font-weight:900;font-size:clamp(11px,2vw,15px);letter-spacing:.06em;white-space:nowrap;z-index:8}
+.career-panel{width:min(560px,94vw);max-height:88vh;overflow:auto}#careerStats{display:grid;gap:12px}.career-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.career-grid>div{padding:12px;background:#ffffff0b;border:1px solid #ffffff1c;border-radius:10px;display:grid;gap:4px}.career-grid b{font-size:18px;color:#ffd16a}.career-grid small,#careerStats small{color:#aab7c9;font-size:11px}
+#careerStats h3{margin:8px 0 0;color:#ffd16a;font-size:12px;letter-spacing:.12em}#careerStats p{margin:0;font-size:13px;line-height:1.5}.career-progress{height:9px;background:#ffffff20;border-radius:9px;overflow:hidden}.career-progress i{display:block;height:100%;background:linear-gradient(90deg,#ffb52e,#43d5ff)}
 </style>
 </head>
 <body>
@@ -323,7 +330,7 @@ button.lb-pod{padding:0;border:0;background:none;text-align:center;align-items:s
 <div id="hud" hidden>
   <div class="hud" id="tl"><button id="pbtn">Ⅱ</button> <button id="cbtn" aria-label="Change camera">🎥 Chase</button><div class="pill">Overtakes <span id="over">0</span></div><div class="pill">Damage <span id="crash">0/5</span></div></div>
   <div class="hud" id="tr"><div class="pill">🪙 <span id="coins">0</span></div><div class="pill"><span id="time">00:00</span></div><div class="pill"><span id="dist">0.00</span> / 3 KM</div></div>
-  <div class="hud pill" id="pos"></div><div class="hud" id="prog"></div><div class="hud" id="warn" hidden>⚠ ONCOMING</div><div class="hud" id="pop"></div><div class="hud" id="spd"><span id="kmh">0</span> km/h</div><div class="hud" id="count"></div><div id="lights" hidden><i></i><i></i><i></i></div>
+  <div class="hud pill" id="pos"></div><div class="hud pill" id="driftHud" hidden></div><div class="hud" id="prog"></div><div class="hud" id="warn" hidden>⚠ ONCOMING</div><div class="hud" id="pop"></div><div class="hud" id="spd"><span id="kmh">0</span> km/h</div><div class="hud" id="count"></div><div id="lights" hidden><i></i><i></i><i></i></div>
   <div id="wheel"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="none" stroke="#2b2f36" stroke-width="12"/><circle cx="50" cy="50" r="46" fill="none" stroke="#111" stroke-width="3"/><path d="M10 50h80M50 50v40" stroke="#111" stroke-width="9"/><circle cx="50" cy="50" r="13" fill="#222" stroke="#e85a24" stroke-width="3"/></svg></div>
   <div id="pedals"><button id="fire" aria-label="Fire gun" hidden></button><button id="nitro" aria-label="Nitro">N₂O</button><button class="pedal" id="brake" aria-label="Brake"></button><button class="pedal" id="gas" aria-label="Accelerate"></button></div>
 </div>
@@ -331,11 +338,13 @@ button.lb-pod{padding:0;border:0;background:none;text-align:center;align-items:s
   <h1>Highway Rush</h1>
   <div class="lane" aria-hidden="true"></div>
   <button id="solo">START RACE</button>
+  <select id="raceMode" class="race-mode" aria-label="Race mode"><option value="grandprix">🏆 Grand Prix</option><option value="timetrial">⏱ Time Trial</option><option value="elimination">☠ Elimination</option></select>
   <div class="menu-grid">
     <button id="car" class="sec">Car: Viper</button>
     <button id="theme" class="sec">Scene: Coast</button>
     <button id="settingsBtn" class="sec">⚙ Settings</button>
     <button id="leaderboardBtn" class="sec">Leaderboard</button>
+    <button id="careerBtn" class="sec">🏅 Career & Challenges</button>
     <button id="host" class="sec">Create room</button>
     <div class="row"><input id="code" maxlength="4" placeholder="CODE" aria-label="Room code"><button id="join" class="sec">Join</button></div>
   </div>
@@ -406,6 +415,7 @@ button.lb-pod{padding:0;border:0;background:none;text-align:center;align-items:s
     <div id="pfHint"></div>
   </div>
 </div>
+<div class="ov" id="career" hidden><div class="panel career-panel"><div class="g-head"><button id="careerClose" class="sec">‹ Back</button><span class="lb-tag">DRIVER PROGRESSION</span></div><h2>Career & Challenges</h2><div id="careerStats"></div></div></div>
 <div class="ov" id="pause" hidden><div class="panel"><div class="brandline">RACE PAUSED</div><h1>Take a breather</h1><button id="resume">Resume Race</button><button id="quit" class="sec">Main Menu</button></div></div>
 <div class="ov" id="end" hidden><div class="panel"><div class="brandline">RACE RESULTS</div><h1 id="etitle"></h1><div id="podium"></div><div id="estats"></div><div id="res"></div>
   <button id="ad2x">Double your cash</button><button id="retry">Race again</button><button id="menu2" class="sec">Main Menu</button></div></div>
