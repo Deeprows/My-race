@@ -14,7 +14,7 @@ export function makeCareerMap({ getSave, persist, start }) {
     const data = getSave(), stars = (data.stars ||= {}), champ = (data.championship ||= { stages: {}, trophyClaimed: false });
     const total = Object.values(champ.stages).reduce((a,b) => a + b, 0), played = Object.keys(champ.stages).length;
     const rank = total >= 140 ? 'ELITE' : total >= 90 ? 'PRO' : total >= 45 ? 'RISING' : 'ROOKIE';
-    view.innerHTML = `<div class="panel"><div class="cm-head"><button class="sec" data-back>‹ Back</button><h2>Career map</h2><small>Stars: top 3, collect coins, no crashes</small></div><div class="cm-champ"><div><b>🏆 CAREER CHAMPIONSHIP</b><small>${rank} · ${played}/${STAGES.length} rounds completed</small></div><strong>${total} PTS</strong></div><div class="cm-grid">`${STAGES.map(([name, , weather, , need], i) => {
+    view.innerHTML = `<div class="panel"><div class="cm-head"><button class="sec" data-back>‹ Back</button><h2>Career map</h2><small>Stars: top 3, collect coins, no crashes</small></div><div class="cm-champ"><div><b>🏆 CAREER CHAMPIONSHIP</b><small>${rank} · ${played}/${STAGES.length} rounds completed</small></div><strong>${total} PTS</strong></div><div class="cm-grid">${STAGES.map(([name, , weather, , need], i) => {
       const locked = i > 0 && !stars[i - 1], n = bits(stars[i] || 0);
       return `<button class="sec" data-i="${i}" ${locked ? 'disabled' : ''}><em>${locked ? '🔒' : i + 1}</em><b>${name}</b><small>${weather}, ${need} coins</small><span>${'★'.repeat(n)}${'☆'.repeat(3 - n)}</span></button>`;
     }).join('')}</div></div>`;
@@ -35,7 +35,7 @@ export function makeCareerMap({ getSave, persist, start }) {
     let championshipPrize = '';
     if (Object.keys(champ.stages).length === STAGES.length && !champ.trophyClaimed) {
       champ.trophyClaimed = true; save.cash += 2500;
-      championshipPrize = '\\n🏆 CAREER CHAMPION! Season trophy and 2,500 bonus cash unlocked!';
+      championshipPrize = '\n🏆 CAREER CHAMPION! Season trophy and 2,500 bonus cash unlocked!';
     }
     if (place > 3) { persist(); return `${STAGES[i][0]}: +${earned} championship points · Total ${total} pts` + championshipPrize; }
     const stars = (save.stars ||= {}), got = 1 | (coins >= STAGES[i][4] ? 2 : 0) | (crashes === 0 ? 4 : 0);
@@ -44,7 +44,7 @@ export function makeCareerMap({ getSave, persist, start }) {
     const owned = (save.owned ||= [...new Set([0, save.car])]);
     if (i === STAGES.length - 1 && place === 1 && !owned.includes(4)) { owned.push(4); prize = '\n🏆 Champion car unlocked! Pick it in the Garage.'; }
     persist();
-    return prize + championshipPrize + `\\n${STAGES[i][0]}: +${earned} championship points · Total ${total} pts · ${'★'.repeat(bits(got))}${gained ? `  +${gained * 100} cash` : ''}`;
+    return prize + championshipPrize + `\n${STAGES[i][0]}: +${earned} championship points · Total ${total} pts · ${'★'.repeat(bits(got))}${gained ? `  +${gained * 100} cash` : ''}`;
   };
   return { open, result };
 }
