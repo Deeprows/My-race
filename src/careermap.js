@@ -11,10 +11,10 @@ export function makeCareerMap({ getSave, persist, start }) {
   document.body.appendChild(view);
   const open = () => {
     const stars = (getSave().stars ||= {});
-    view.innerHTML = `<div class="panel"><button class="sec" data-back>‹ Back</button><h2>Career map</h2><p>Stars: finish top 3, collect the coins, no crashes.</p>${STAGES.map(([name, , weather, , need], i) => {
+    view.innerHTML = `<div class="panel"><div class="cm-head"><button class="sec" data-back>‹ Back</button><h2>Career map</h2><small>Stars: top 3, collect coins, no crashes</small></div><div class="cm-grid">${STAGES.map(([name, , weather, , need], i) => {
       const locked = i > 0 && !stars[i - 1], n = bits(stars[i] || 0);
-      return `<button class="sec" data-i="${i}" ${locked ? 'disabled style="opacity:.4"' : ''}>${locked ? '🔒' : i + 1 + '.'} ${name} (${weather}, ${need} coins) ${'★'.repeat(n)}${'☆'.repeat(3 - n)}</button>`;
-    }).join('')}</div>`;
+      return `<button class="sec" data-i="${i}" ${locked ? 'disabled' : ''}><em>${locked ? '🔒' : i + 1}</em><b>${name}</b><small>${weather}, ${need} coins</small><span>${'★'.repeat(n)}${'☆'.repeat(3 - n)}</span></button>`;
+    }).join('')}</div></div>`;
     view.hidden = false; document.querySelector('#menu').hidden = document.querySelector('#chip').hidden = true;
   };
   view.onclick = e => {
