@@ -3,14 +3,25 @@ const PFX = 'dhw-';
 // Serverless room-code multiplayer over WebRTC. The host relays messages between guests (max 4 players).
 export class Net {
   constructor(on) { this.on = on; this.conns = new Map(); this.peer = null; this.host = false; }
-  get active() { return !!this.peer; }
+  get active() { return !!this.peer && !this.peer.destroyed; }
   get id() { return this.peer?.id; }
   ids() { return [this.id, ...this.conns.keys()]; }
   _open(id) {
     return new Promise((res, rej) => {
       const p = new Peer(id);
-      p.on('open', () => { this.peer = p; res(); });
-      p.on('error', e => { if (!this.peer) { p.destroy(); rej(e); } else this.on.error?.(e); });
+      let settled = false;
+      const fail = e => {
+        if (settled) { this.on.error?.(e); return; }
+        settled = true; p.destroy(); rej(e);
+      };
+      p.on('open', () => {
+        if (settled) return;
+        settled = true; this.peer = p;
+        p.on('error', e => this.on.error?.(e));
+        p.on('disconnected', () => this.on.error?.(new Error('Connection to multiplayer server was lost')));
+        res();
+      });
+      p.on('error', fail);
     });
   }
   async createHost() {
@@ -22,23 +33,61 @@ export class Net {
     throw new Error('No room code available');
   }
   async join(code) {
+    const room = String(code || '').trim().toUpperCase();
+    if (!/^[A-Z0-9]{4}$/.test(room)) throw new Error('Enter a valid 4-character room code');
     await this._open();
-    const c = this.peer.connect(PFX + code.trim().toUpperCase(), { serialization: 'json' });
-    await new Promise((res, rej) => {
-      c.on('open', res);
-      this.peer.on('error', e => rej(e.type === 'peer-unavailable' ? new Error('Room not found') : e));
-      setTimeout(() => rej(new Error('Timed out')), 9000);
-    });
-    this._wire(c);
+    const peer = this.peer, c = peer.connect(PFX + room, { serialization: 'json', reliable: true });
+    try {
+      await new Promise((res, rej) => {
+        let settled = false;
+        const finish = (err) => {
+          if (settled) return;
+          settled = true; clearTimeout(timer);
+          peer.off?.('error', onPeerError); c.off?.('error', onConnError);
+          err ? rej(err) : res();
+        };
+        const onPeerError = e => finish(e.type === 'peer-unavailable' ? new Error('Room not found. Check the code and try again.') : e);
+        const onConnError = e => finish(e);
+        const timer = setTimeout(() => finish(new Error('Connection timed out. Check your internet and room code.')), 10000);
+        c.on('open', () => finish());
+        c.on('error', onConnError);
+        peer.on('error', onPeerError);
+      });
+      this._wire(c);
+    } catch (e) {
+      c.close(); peer.destroy(); if (this.peer === peer) this.peer = null;
+      this.host = false; this.conns.clear();
+      throw e;
+    }
   }
   _wire(c) {
-    const reg = () => { if (this.conns.size >= 3) return c.close(); this.conns.set(c.peer, c); this.on.peers?.(this.conns.size + 1); };
+    const reg = () => {
+      if (this.conns.has(c.peer)) return;
+      if (this.conns.size >= 3) return c.close();
+      this.conns.set(c.peer, c); this.on.peers?.(this.conns.size + 1);
+    };
     c.open ? reg() : c.on('open', reg);
     c.on('data', d => {
-      if (this.host) for (const [id, o] of this.conns) if (id !== c.peer && o.open) o.send(d);
+      if (!d || typeof d !== 'object' || Array.isArray(d) || typeof d.t !== 'string') return;
+      if (this.host) for (const [id, o] of this.conns) if (id !== c.peer && o.open) {
+        try { o.send(d); } catch (e) { this.on.error?.(e); }
+      }
       this.on.msg?.(d);
     });
-    c.on('close', () => { if (this.conns.delete(c.peer)) { this.on.peers?.(this.conns.size + 1); this.on.leave?.(c.peer); } });
+    c.on('close', () => {
+      if (this.conns.delete(c.peer)) { this.on.peers?.(this.conns.size + 1); this.on.leave?.(c.peer); }
+    });
+    c.on('error', e => this.on.error?.(e));
   }
-  send(d) { for (const c of this.conns.values()) if (c.open) c.send(d); }
+  send(d) {
+    if (!d || typeof d !== 'object' || Array.isArray(d)) return;
+    for (const c of this.conns.values()) if (c.open) {
+      try { c.send(d); } catch (e) { this.on.error?.(e); }
+    }
+  }
+  close() {
+    for (const c of this.conns.values()) c.close();
+    this.conns.clear(); this.peer?.destroy(); this.peer = null; this.host = false;
+    this.on.peers?.(0);
+  }
 }
