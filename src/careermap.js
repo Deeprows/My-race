@@ -9,9 +9,12 @@ const bits = n => (n & 1) + ((n >> 1) & 1) + ((n >> 2) & 1);
 export function makeCareerMap({ getSave, persist, start }) {
   const view = document.createElement('div'); view.className = 'ov'; view.hidden = true; view.id = 'careerMapView';
   document.body.appendChild(view);
+  const pointsFor = place => [0,25,18,15,12,10,8,6,4,2,1,0][Math.max(1, Math.min(11, place))] || 0;
   const open = () => {
-    const stars = (getSave().stars ||= {});
-    view.innerHTML = `<div class="panel"><div class="cm-head"><button class="sec" data-back>‹ Back</button><h2>Career map</h2><small>Stars: top 3, collect coins, no crashes</small></div><div class="cm-grid">${STAGES.map(([name, , weather, , need], i) => {
+    const data = getSave(), stars = (data.stars ||= {}), champ = (data.championship ||= { stages: {}, trophyClaimed: false });
+    const total = Object.values(champ.stages).reduce((a,b) => a + b, 0), played = Object.keys(champ.stages).length;
+    const rank = total >= 140 ? 'ELITE' : total >= 90 ? 'PRO' : total >= 45 ? 'RISING' : 'ROOKIE';
+    view.innerHTML = `<div class="panel"><div class="cm-head"><button class="sec" data-back>‹ Back</button><h2>Career map</h2><small>Stars: top 3, collect coins, no crashes</small></div><div class="cm-champ"><div><b>🏆 CAREER CHAMPIONSHIP</b><small>${rank} · ${played}/${STAGES.length} rounds completed</small></div><strong>${total} PTS</strong></div><div class="cm-grid">`${STAGES.map(([name, , weather, , need], i) => {
       const locked = i > 0 && !stars[i - 1], n = bits(stars[i] || 0);
       return `<button class="sec" data-i="${i}" ${locked ? 'disabled' : ''}><em>${locked ? '🔒' : i + 1}</em><b>${name}</b><small>${weather}, ${need} coins</small><span>${'★'.repeat(n)}${'☆'.repeat(3 - n)}</span></button>`;
     }).join('')}</div></div>`;
@@ -24,14 +27,24 @@ export function makeCareerMap({ getSave, persist, start }) {
   };
   // Stars count only on a top-3 finish; each new star pays 100 cash.
   const result = (i, done, place, coins, crashes) => {
-    if (!done || place > 3) return `\n${STAGES[i][0]}: finish top 3 to earn stars`;
-    const save = getSave(), stars = (save.stars ||= {}), got = 1 | (coins >= STAGES[i][4] ? 2 : 0) | (crashes === 0 ? 4 : 0);
+    if (!done) return `\n${STAGES[i][0]}: finish the race to earn championship points`;
+    const save = getSave(), champ = (save.championship ||= { stages: {}, trophyClaimed: false });
+    const earned = pointsFor(place), previous = champ.stages[i] || 0;
+    if (earned > previous) champ.stages[i] = earned;
+    const total = Object.values(champ.stages).reduce((a,b) => a + b, 0);
+    let championshipPrize = '';
+    if (Object.keys(champ.stages).length === STAGES.length && !champ.trophyClaimed) {
+      champ.trophyClaimed = true; save.cash += 2500;
+      championshipPrize = '\\n🏆 CAREER CHAMPION! Season trophy and 2,500 bonus cash unlocked!';
+    }
+    if (place > 3) { persist(); return `${STAGES[i][0]}: +${earned} championship points · Total ${total} pts` + championshipPrize; }
+    const stars = (save.stars ||= {}), got = 1 | (coins >= STAGES[i][4] ? 2 : 0) | (crashes === 0 ? 4 : 0);
     const gained = bits(got & ~(stars[i] || 0)); stars[i] = (stars[i] || 0) | got; save.cash += gained * 100;
     let prize = '';
     const owned = (save.owned ||= [...new Set([0, save.car])]);
     if (i === STAGES.length - 1 && place === 1 && !owned.includes(4)) { owned.push(4); prize = '\n🏆 Champion car unlocked! Pick it in the Garage.'; }
     persist();
-    return prize + `\n${STAGES[i][0]}: ${'★'.repeat(bits(got))}${gained ? `  +${gained * 100} cash` : ''}`;
+    return prize + championshipPrize + `\\n${STAGES[i][0]}: +${earned} championship points · Total ${total} pts · ${'★'.repeat(bits(got))}${gained ? `  +${gained * 100} cash` : ''}`;
   };
   return { open, result };
 }
