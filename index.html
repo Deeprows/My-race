@@ -325,6 +325,22 @@ button.lb-pod{padding:0;border:0;background:none;text-align:center;align-items:s
 .career-grid>div{padding:12px;background:#ffffff0b;border:1px solid #ffffff1c;border-radius:10px;display:grid;gap:4px}.career-grid b{font-size:18px;color:#ffd16a}.career-grid small,#careerStats small{color:#aab7c9;font-size:11px}
 #careerStats h3{margin:8px 0 0;color:#ffd16a;font-size:12px;letter-spacing:.12em}#careerStats p{margin:0;font-size:13px;line-height:1.5}.career-progress{height:9px;background:#ffffff20;border-radius:9px;overflow:hidden}.career-progress i{display:block;height:100%;background:linear-gradient(90deg,#ffb52e,#43d5ff)}
 </style>
+<style>
+#menu .panel{width:calc(clamp(320px,calc(48 * var(--vw)),430px) + env(safe-area-inset-left))}
+#stats{display:flex;gap:6px}
+#stats div{flex:1;padding:4px 10px;background:#0b1424d9;border-radius:8px;border-bottom:2px solid #ffb52e}
+#stats b{display:block;font-size:15px;color:#ffd36b}#stats small{font-size:10px;color:#aebbd0}
+#menu .menu-grid{grid-template-columns:repeat(6,1fr)}
+#menu #car,#menu #theme,#menu #host{grid-column:span 3}
+#menu #settingsBtn,#menu #leaderboardBtn,#menu #careerBtn{grid-column:span 2;padding:0 4px}
+#menu .row{grid-column:span 3}
+#menu button.sec,#menu input,#menu .race-mode,#menu .condition-row select{border:1px solid #ffffff24;border-radius:10px;background:#101b2ee6}
+#menu #car,#menu #theme{border-color:#ffb52e99}
+#menu #solo{clip-path:none;border-radius:12px;background:linear-gradient(100deg,#ffd14a,#ff6b19);box-shadow:0 5px 0 #a83c00}
+#menu #solo:active{transform:translateY(4px);box-shadow:0 1px 0 #a83c00}
+#menu #msg:not(:empty){display:block!important}
+@media(max-height:520px){#stats div{display:flex;gap:5px;align-items:baseline;padding:2px 8px}#stats b{font-size:12px}}
+</style>
 </head>
 <body>
 <div id="app"></div>
@@ -338,6 +354,7 @@ button.lb-pod{padding:0;border:0;background:none;text-align:center;align-items:s
 <div class="ov" id="menu"><div id="spec"></div><div class="panel">
   <h1>Highway Rush</h1>
   <div class="lane" aria-hidden="true"></div>
+  <div id="stats"></div>
   <button id="solo">START RACE</button>
   <div class="condition-row"><select id="weather" aria-label="Weather"><option value="clear">☀ Clear weather</option><option value="rain">🌧 Rain</option><option value="fog">🌫 Fog</option></select><select id="timeOfDay" aria-label="Time of day"><option value="day">☀ Day</option><option value="sunset">🌇 Sunset</option><option value="night">🌙 Night</option></select></div>
   <select id="raceMode" class="race-mode" aria-label="Race mode"><option value="grandprix">🏆 Grand Prix</option><option value="timetrial">⏱ Time Trial</option><option value="elimination">☠ Elimination</option></select>
@@ -346,7 +363,7 @@ button.lb-pod{padding:0;border:0;background:none;text-align:center;align-items:s
     <button id="theme" class="sec">Scene: Coast</button>
     <button id="settingsBtn" class="sec">⚙ Settings</button>
     <button id="leaderboardBtn" class="sec">Leaderboard</button>
-    <button id="careerBtn" class="sec">🏅 Career & Challenges</button>
+    <button id="careerBtn" class="sec">🏅 Career</button>
     <button id="host" class="sec">Create room</button>
     <div class="row"><input id="code" maxlength="4" placeholder="CODE" aria-label="Room code"><button id="join" class="sec">Join</button></div>
   </div>
