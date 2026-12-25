@@ -93,7 +93,7 @@ button.sec{background:rgba(255,255,255,.075);box-shadow:none;border-color:var(--
 .lb-player{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.3}
 .lb-muted{color:#a6b2c2}.lb-score{font-weight:900}
 
-#nitro{width:62px;height:62px;padding:0;border-radius:50%;font-weight:900;border:3px solid #7fd4ff;touch-action:none;background:linear-gradient(to top,#1389ff var(--fill,30%),#0b1524cc var(--fill,30%))}
+#horn{width:48px;height:48px;padding:0;border-radius:50%;font-size:21px;background:#16243bdb;border:2px solid #ffffff55;touch-action:none}#nitro{width:62px;height:62px;padding:0;border-radius:50%;font-weight:900;border:3px solid #7fd4ff;touch-action:none;background:linear-gradient(to top,#1389ff var(--fill,30%),#0b1524cc var(--fill,30%))}
 #prog{top:54px;left:50%;transform:translateX(-50%);width:calc(34 * var(--vw));height:4px;border-radius:2px;background:#ffffff40}
 #prog:empty{display:none}
 #prog i{position:absolute;top:-2px;width:8px;height:8px;margin-left:-4px;border-radius:50%;background:#dfe6ef}
@@ -318,6 +318,7 @@ button.lb-pod{padding:0;border:0;background:none;text-align:center;align-items:s
 
 
 /* Career progression, race modes and drift feedback */
+#menu .condition-row{display:grid;grid-template-columns:1fr 1fr;gap:7px}#menu .condition-row select{min-width:0;width:100%;height:38px;padding:0 8px;border-radius:8px;background:#141c2acc;color:#fff;border:1px solid #ffffff2e;font-size:11px;font-weight:800}
 #menu .race-mode{grid-column:1/-1;width:100%;height:40px;padding:0 12px;background:#0f1a2ccc;color:#fff;border:0;border-left:3px solid #ffb52e;border-radius:3px;font-weight:800}
 #driftHud{position:absolute;top:clamp(150px,23vh,180px);left:50%;transform:translateX(-50%);padding:8px 14px;background:#06152be8;border:1px solid #48c8ff;border-radius:999px;color:#8fe5ff;font-weight:900;font-size:clamp(11px,2vw,15px);letter-spacing:.06em;white-space:nowrap;z-index:8}
 .career-panel{width:min(560px,94vw);max-height:88vh;overflow:auto}#careerStats{display:grid;gap:12px}.career-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
@@ -332,12 +333,13 @@ button.lb-pod{padding:0;border:0;background:none;text-align:center;align-items:s
   <div class="hud" id="tr"><div class="pill">🪙 <span id="coins">0</span></div><div class="pill"><span id="time">00:00</span></div><div class="pill"><span id="dist">0.00</span> / 3 KM</div></div>
   <div class="hud pill" id="pos"></div><div class="hud pill" id="driftHud" hidden></div><div class="hud" id="prog"></div><div class="hud" id="warn" hidden>⚠ ONCOMING</div><div class="hud" id="pop"></div><div class="hud" id="spd"><span id="kmh">0</span> km/h</div><div class="hud" id="count"></div><div id="lights" hidden><i></i><i></i><i></i></div>
   <div id="wheel"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="none" stroke="#2b2f36" stroke-width="12"/><circle cx="50" cy="50" r="46" fill="none" stroke="#111" stroke-width="3"/><path d="M10 50h80M50 50v40" stroke="#111" stroke-width="9"/><circle cx="50" cy="50" r="13" fill="#222" stroke="#e85a24" stroke-width="3"/></svg></div>
-  <div id="pedals"><button id="fire" aria-label="Fire gun" hidden></button><button id="nitro" aria-label="Nitro">N₂O</button><button class="pedal" id="brake" aria-label="Brake"></button><button class="pedal" id="gas" aria-label="Accelerate"></button></div>
+  <div id="pedals"><button id="fire" aria-label="Fire gun" hidden></button><button id="nitro" aria-label="Nitro">N₂O</button><button id="horn" aria-label="Horn">📣</button><button class="pedal" id="brake" aria-label="Brake"></button><button class="pedal" id="gas" aria-label="Accelerate"></button></div>
 </div>
 <div class="ov" id="menu"><div id="spec"></div><div class="panel">
   <h1>Highway Rush</h1>
   <div class="lane" aria-hidden="true"></div>
   <button id="solo">START RACE</button>
+  <div class="condition-row"><select id="weather" aria-label="Weather"><option value="clear">☀ Clear weather</option><option value="rain">🌧 Rain</option><option value="fog">🌫 Fog</option></select><select id="timeOfDay" aria-label="Time of day"><option value="day">☀ Day</option><option value="sunset">🌇 Sunset</option><option value="night">🌙 Night</option></select></div>
   <select id="raceMode" class="race-mode" aria-label="Race mode"><option value="grandprix">🏆 Grand Prix</option><option value="timetrial">⏱ Time Trial</option><option value="elimination">☠ Elimination</option></select>
   <div class="menu-grid">
     <button id="car" class="sec">Car: Viper</button>
