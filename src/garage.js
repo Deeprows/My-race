@@ -26,8 +26,9 @@ export function initGarage({ getSave, persist, preview, onClose }) {
       return `<div class="stat"><span>${name}</span><i><b style="width:${Math.max(4, value * 100)}%"></b></i><button data-part="${key}" ${!mine || full ? 'disabled' : ''}>${full ? 'MAX' : '+ ' + price}</button></div>`;
     }).join('');
     const buy = $('#carDone');
-    buy.textContent = mine ? (save.car === view ? '✓ Selected · Done' : 'Use this car') : PRICE[view] === Infinity ? '🏆 Win the Grand Final' : `Buy for ${PRICE[view]}`;
-    buy.disabled = !mine && PRICE[view] === Infinity;
+    const championUnlocked = view === 4 && (save.bossWins || 0) > 0;
+    buy.textContent = mine ? (save.car === view ? '✓ Selected · Done' : 'Use this car') : PRICE[view] === Infinity ? (championUnlocked ? 'Unlock Champion car' : '👑 Defeat the Boss') : `Buy for ${PRICE[view]}`;
+    buy.disabled = !mine && PRICE[view] === Infinity && !championUnlocked;
     const need = mine ? Math.min(...PARTS.filter(([key]) => lv[key] < MAX_LEVEL).map(([key]) => 400 * (lv[key] + 1))) : PRICE[view];
     const cheapest = save.gun ? need : Math.min(need, GUN_PRICE);
     const short = Number.isFinite(cheapest) ? cheapest - save.cash : 0, offer = $('#gAd');
@@ -50,7 +51,10 @@ export function initGarage({ getSave, persist, preview, onClose }) {
   $('#carDone').onclick = () => {
     const save = getSave();
     if (!owned(save).includes(view)) {
-      if (spend(PRICE[view])) { owned(save).push(view); save.car = view; persist(); toast('New car unlocked! 🎉'); render(); }
+      if (PRICE[view] === Infinity && view === 4 && (save.bossWins || 0) > 0) {
+        owned(save).push(view); save.car = view; persist(); toast('CHAMPION UNLOCKED · BOSS REWARD!'); render(); return;
+      }
+      if (Number.isFinite(PRICE[view]) && spend(PRICE[view])) { owned(save).push(view); save.car = view; persist(); toast('New car unlocked! 🎉'); render(); }
       return;
     }
     save.car = view; persist(); onClose();
