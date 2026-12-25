@@ -240,6 +240,22 @@ button.lb-pod{padding:0;border:0;background:none;text-align:center;align-items:s
 .ov:not(#menu) button{border-radius:4px;font-weight:800}
 #garage{background:linear-gradient(90deg,#050a1400 30%,#050a14d0);justify-content:flex-end}
 #garage .panel{width:min(320px,calc(44 * var(--vw)));max-height:88vh;padding:8px 11px;gap:7px}
+
+/* Settings page */
+#settings{z-index:18;background:radial-gradient(ellipse at 15% 0,#ff7a2538,transparent 55%),#070b12;overflow:auto}
+#settings .panel{width:min(560px,calc(94 * var(--vw)));max-height:94vh;text-align:left;gap:12px}
+#settings h2{margin:0;font-size:clamp(22px,5vw,30px);font-style:italic}
+.settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.setting{display:grid;gap:6px;padding:11px;border:1px solid #ffffff18;border-radius:12px;background:#ffffff08;min-width:0}
+.setting label,.setting b{font-size:12px;color:#dce4ef}
+.setting small{font-size:10px;color:#8997aa;font-weight:500}
+.setting select{width:100%;padding:10px;border-radius:9px;background:#070d17;color:#fff;border:1px solid #ffffff2b}
+.setting input[type=range]{width:100%;accent-color:#ffc83d}
+.setting .setting-check{display:flex;align-items:center;gap:8px}
+.setting input[type=checkbox]{accent-color:#ff8a1f;width:18px;height:18px}
+.settings-actions{display:flex;gap:8px}.settings-actions>*{flex:1}
+@media(max-width:520px){#settings .panel{padding:14px}.settings-grid{grid-template-columns:1fr 1fr}.setting{padding:8px}}
+
 </style>
 </head>
 <body>
@@ -258,12 +274,27 @@ button.lb-pod{padding:0;border:0;background:none;text-align:center;align-items:s
   <div class="menu-grid">
     <button id="car" class="sec">Car: Viper</button>
     <button id="theme" class="sec">Scene: Coast</button>
+    <button id="settingsBtn" class="sec">⚙ Settings</button>
     <button id="leaderboardBtn" class="sec">Leaderboard</button>
     <button id="host" class="sec">Create room</button>
     <div class="row"><input id="code" maxlength="4" placeholder="CODE" aria-label="Room code"><button id="join" class="sec">Join</button></div>
   </div>
   <button id="go" hidden>Start multiplayer race</button>
   <div id="msg">3 km sprint against 11 computer rivals <br><small>Car model: "V12 Grand Coupe" and "Mid-Engine Sports Coupe" by vinish.dev, CC BY 4.0</small></div>
+</div></div>
+<div class="ov" id="settings" hidden><div class="panel">
+  <div class="g-head"><button id="settingsBack" class="sec">‹ Back</button><span class="lb-tag">GAME OPTIONS</span></div>
+  <h2>Settings</h2><p class="subtitle">Tune the race to your style. Changes are saved on this device.</p>
+  <div class="settings-grid">
+    <div class="setting"><label for="difficulty">Difficulty</label><select id="difficulty"><option value="easy">Easy</option><option value="normal">Normal</option><option value="hard">Hard</option></select><small>Changes computer rival speed and acceleration.</small></div>
+    <div class="setting"><label for="cameraSetting">Default camera</label><select id="cameraSetting"><option value="0">Chase</option><option value="1">Driver</option><option value="2">Aerial</option><option value="3">Top</option></select><small>Starting camera view.</small></div>
+    <div class="setting"><label for="musicVolume">Music volume <b id="musicValue">55%</b></label><input id="musicVolume" type="range" min="0" max="100" step="1"><label class="setting-check"><input id="musicEnabled" type="checkbox"> Enable background music</label></div>
+    <div class="setting"><label for="sfxVolume">SFX volume <b id="sfxValue">70%</b></label><input id="sfxVolume" type="range" min="0" max="100" step="1"><label class="setting-check"><input id="sfxEnabled" type="checkbox"> Enable sound effects</label></div>
+    <div class="setting"><label for="sensitivity">Steering sensitivity <b id="sensitivityValue">100%</b></label><input id="sensitivity" type="range" min="50" max="150" step="5"><small>Adjusts keyboard and touch steering.</small></div>
+    <div class="setting"><label>Gameplay</label><label class="setting-check"><input id="vibrationEnabled" type="checkbox"> Vibration on supported devices</label><small>Uses device vibration for collisions.</small></div>
+  </div>
+  <div class="setting"><b>Race music</b><small>Place a legally obtained track at <code>/audio/race-music.mp3</code>. Music automatically lowers while racing and returns to your selected volume when paused.</small></div>
+  <div class="settings-actions"><button id="settingsReset" class="sec">Reset defaults</button><button id="settingsDone">Save settings</button></div>
 </div></div>
 <div class="ov" id="garage" hidden><div class="panel">
   <div class="g-head"><button id="gBack" class="sec">‹ Back</button><b id="gCash"></b></div>

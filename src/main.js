@@ -21,6 +21,9 @@ const ROAD_W = 16, LANES = [-6, -2, 2, 6], LANE_V = [22, 28, 34, 40];
 const TILES = 10, GOAL = 3000, MAXV = 75, MAX_CRASH = 5;
 const COLORS = [0xd01818, 0x1f6fe0, 0x20a040, 0xf2c200, 0xeeeeee, 0x222222, 0xff7a00, 0x18b5d6];
 let save = current(); // the signed-in driver
+const DEFAULT_SETTINGS = { difficulty: 'normal', musicEnabled: true, musicVolume: 55, sfxEnabled: true, sfxVolume: 70, sensitivity: 100, vibrationEnabled: true };
+const settings = () => (save.settings ||= { ...DEFAULT_SETTINGS });
+settings();
 const myCar = () => carStats(save); // includes upgrades
 
 
@@ -123,10 +126,11 @@ function begin(seed, ids, th = 'desert', vsComputer = false, duel = null) {
     bots.push({ ...duel, mesh, x: LANES[3], lane: LANES[3], z: 0, v: 0, think: 0, hit: 0, finishTime: null });
   } else if (G.ai) { // 3 x 4 starting grid; you start on the back row
     const grid = [-14, -7, 0].flatMap(z => LANES.map(x => ({ x, z }))).filter(p => !(p.z === 0 && p.x === LANES[2]));
-    RIVALS.forEach((d, i) => { const { x, z } = grid[i], mesh = makeCar(d.color, false, 'sport'); mesh.position.set(x, 0, z); scene.add(mesh); bots.push({ ...d, mesh, x, lane: x, z, v: 0, think: Math.random() * 0.4, hit: 0, finishTime: null }); });
+    const difficultyScale = ({ easy: 0.82, normal: 1, hard: 1.16 })[settings().difficulty] || 1;
+    RIVALS.forEach((d, i) => { const { x, z } = grid[i], mesh = makeCar(d.color, false, 'sport'); mesh.position.set(x, 0, z); scene.add(mesh); bots.push({ ...d, top: d.top * difficultyScale, acc: d.acc * difficultyScale, mesh, x, lane: x, z, v: 0, think: Math.random() * 0.4, hit: 0, finishTime: null }); });
   }
   clearTimeout(endTimer); confetti(false); lastBeep = 0;
-  for (const s of ['#garage', '#leaderboard', '#login', '#profile', '#chip']) $(s).hidden = true;
+  for (const s of ['#garage', '#leaderboard', '#login', '#profile', '#chip', '#settings']) $(s).hidden = true;
   for (const s of ['#menu', '#end', '#pause']) $(s).hidden = true;
   $('#hud').hidden = false;
 }
@@ -175,15 +179,23 @@ for (const ev of ['pointerup', 'pointercancel']) wheel.addEventListener(ev, () =
 const readInput = () => ({
   gas: touch.gas || keys.ArrowUp || keys.KeyW, brake: touch.brake || keys.ArrowDown || keys.KeyS || keys.Space,
   nitro: touch.nitro || keys.ShiftLeft || keys.ShiftRight || keys.KeyN,
-  steer: touch.steer ?? ((keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0))
+  steer: clamp((touch.steer ?? ((keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0))) * settings().sensitivity / 100, -1, 1)
 });
 
 // ---------- audio ----------
 let osc, vol, ac, lastBeep = 0, endTimer;
+const music = new Audio('/audio/race-music.mp3'); music.loop = true; music.preload = 'auto';
+function syncAudioSettings() {
+  const s = settings();
+  music.volume = clamp(s.musicVolume / 100 * ((G.mode === 'race' || G.mode === 'count') && $('#pause').hidden ? 0.35 : 1), 0, 1);
+  if (!s.musicEnabled || s.musicVolume <= 0) music.pause();
+  else if (ac && music.paused) music.play().catch(() => {});
+}
+function saveSettings() { save.settings = { ...settings() }; persist(); syncAudioSettings(); }
 function beep(freq, len = 0.18, type = 'square') {
-  if (!ac) return;
+  if (!ac || !settings().sfxEnabled || settings().sfxVolume <= 0) return;
   const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
-  o.type = type; o.frequency.value = freq; g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + len);
+  o.type = type; o.frequency.value = freq; g.gain.setValueAtTime(0.12 * settings().sfxVolume / 100, t); g.gain.exponentialRampToValueAtTime(0.001, t + len);
   o.connect(g).connect(ac.destination); o.start(t); o.stop(t + len);
 }
 function initAudio() {
@@ -192,6 +204,7 @@ function initAudio() {
   const f = ac.createBiquadFilter();
   osc = ac.createOscillator(); osc.type = 'sawtooth'; f.type = 'lowpass'; f.frequency.value = 700;
   vol = ac.createGain(); vol.gain.value = 0; osc.connect(f).connect(vol).connect(ac.destination); osc.start();
+  syncAudioSettings();
 }
 
 // ---------- game loop ----------
@@ -228,7 +241,7 @@ function drive(dt) {
     if (G.cool <= 0 && Math.abs(z - c.z) < t.len / 2 + 2.2 && Math.abs(t.x - c.x) < 2.2) {
       G.cool = 0.7;
       if (t.dir > 0) {
-        G.crashes++; c.v *= 0.48; c.x = clamp(c.x + (c.x <= t.x ? -1 : 1) * 1.1, -9, 9); G.shake = 1.15;
+        G.crashes++; if (settings().vibrationEnabled && navigator.vibrate) navigator.vibrate(120); c.v *= 0.48; c.x = clamp(c.x + (c.x <= t.x ? -1 : 1) * 1.1, -9, 9); G.shake = 1.15;
       } else {
         t.x = clamp(t.x + Math.sign(t.x - c.x || 1) * 3.2, -8.5, 8.5);
         c.v = Math.max(c.v * 0.9, t.v * 0.68); G.hits++; G.shake = 0.55;
@@ -375,7 +388,8 @@ function update(dt) {
   updateCamera(c, sh);
   sky.position.copy(camera.position); mountains.position.set(camera.position.x, 0, camera.position.z);
   dl.position.set(c.x + sun.x * 60, sun.y * 60, c.z + sun.z * 60); dl.target.position.set(c.x, 0, c.z);
-  if (osc) { osc.frequency.value = 45 + c.v * 3.5; vol.gain.value = G.mode === 'race' ? 0.04 : 0; }
+  if (osc) { osc.frequency.value = 45 + c.v * 3.5; vol.gain.value = G.mode === 'race' && settings().sfxEnabled ? 0.04 * settings().sfxVolume / 100 : 0; }
+  syncAudioSettings();
   $('#coins').textContent = G.coins; $('#time').textContent = fmt(G.T); $('#dist').textContent = (-c.z / 1000).toFixed(2);
   $('#over').textContent = G.over; $('#crash').textContent = `${G.crashes}/${MAX_CRASH}`; $('#kmh').textContent = Math.round(c.v * 3.6); $('#spd').style.setProperty('--a', clamp(c.v * 3.6 / 380, 0, 1) * 270 - 135 + 'deg');
   const others = [...remote.values(), ...bots];
@@ -431,9 +445,32 @@ $('#ad2x').onclick = async () => {
   if (await showAd(save, bonus)) { save.cash += bonus; persist(); $('#estats').textContent += `\nBonus +${bonus} (total ${save.cash})`; toast(`+${bonus} cash`); }
   else $('#ad2x').disabled = false;
 };
-$('#pbtn').onclick = () => { if (G.mode === 'race') { $('#pause').hidden = false; if (!net.active) G.mode = 'paused'; } };
-$('#resume').onclick = () => { $('#pause').hidden = true; if (G.mode === 'paused') G.mode = 'race'; };
+$('#pbtn').onclick = () => { if (G.mode === 'race') { $('#pause').hidden = false; if (!net.active) G.mode = 'paused'; syncAudioSettings(); } };
+$('#resume').onclick = () => { $('#pause').hidden = true; if (G.mode === 'paused') G.mode = 'race'; syncAudioSettings(); };
 $('#quit').onclick = $('#menu2').onclick = () => location.reload();
+
+
+function openSettings() {
+  const s = settings();
+  $('#difficulty').value = s.difficulty;
+  $('#cameraSetting').value = String(save.cam || 0);
+  $('#musicEnabled').checked = s.musicEnabled; $('#musicVolume').value = s.musicVolume; $('#musicValue').textContent = s.musicVolume + '%';
+  $('#sfxEnabled').checked = s.sfxEnabled; $('#sfxVolume').value = s.sfxVolume; $('#sfxValue').textContent = s.sfxVolume + '%';
+  $('#sensitivity').value = s.sensitivity; $('#sensitivityValue').textContent = s.sensitivity + '%';
+  $('#vibrationEnabled').checked = s.vibrationEnabled;
+  $('#menu').hidden = true; $('#settings').hidden = false;
+}
+$('#settingsBtn').onclick = openSettings;
+$('#settingsBack').onclick = $('#settingsDone').onclick = () => { saveSettings(); $('#settings').hidden = true; $('#menu').hidden = false; showCamName(); };
+$('#difficulty').onchange = e => { settings().difficulty = e.target.value; saveSettings(); };
+$('#cameraSetting').onchange = e => { save.cam = Number(e.target.value); showCamName(); persist(); };
+$('#musicEnabled').onchange = e => { settings().musicEnabled = e.target.checked; saveSettings(); };
+$('#musicVolume').oninput = e => { settings().musicVolume = Number(e.target.value); $('#musicValue').textContent = e.target.value + '%'; syncAudioSettings(); };
+$('#sfxEnabled').onchange = e => { settings().sfxEnabled = e.target.checked; saveSettings(); };
+$('#sfxVolume').oninput = e => { settings().sfxVolume = Number(e.target.value); $('#sfxValue').textContent = e.target.value + '%'; saveSettings(); };
+$('#sensitivity').oninput = e => { settings().sensitivity = Number(e.target.value); $('#sensitivityValue').textContent = e.target.value + '%'; saveSettings(); };
+$('#vibrationEnabled').onchange = e => { settings().vibrationEnabled = e.target.checked; saveSettings(); };
+$('#settingsReset').onclick = () => { save.settings = { ...DEFAULT_SETTINGS }; openSettings(); saveSettings(); };
 
 const social = initSocial({
   onUser: () => { save = current(); showCarName(); setPlayer(0); showCamName(); },
