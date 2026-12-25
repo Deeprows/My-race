@@ -264,6 +264,11 @@ function begin(seed, ids, th = 'desert', vsComputer = false, duel = null) {
     const mesh = makeCar(duel.color, false, 'sport'); mesh.position.set(LANES[3], 0, 0); scene.add(mesh); // opponents use the same -Z-facing geometry as traffic
     if (duel.ghost) mesh.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity *= 0.5; o.castShadow = false; } });
     addRaceNumber(mesh); bots.push({ ...duel, mesh, x: LANES[3], lane: LANES[3], z: 0, v: 0, think: 0, hit: 0, finishTime: null });
+  } else if (G.ai && G.raceMode === 'boss') {
+    const x = LANES[1], z = -12, mesh = makeCar(0x9b42ff, false, 'sport');
+    addRaceNumber(mesh); mesh.position.set(x, 0, z); scene.add(mesh);
+    const scale = ({ easy: 0.94, normal: 1.08, hard: 1.2 })[settings().difficulty] || 1.08;
+    bots.push({ name: 'OVERLORD', color: 0x9b42ff, top: 82 * scale, acc: 30 * scale, mesh, x, lane: x, z, v: 0, think: 0.2, hit: 0, finishTime: null, boss: true });
   } else if (G.ai && G.raceMode !== 'police') { // 3 x 4 starting grid; you start on the back row
     const grid = [-14, -7, 0].flatMap(z => LANES.map(x => ({ x, z }))).filter(p => !(p.z === 0 && p.x === LANES[2]));
     const difficultyScale = ({ easy: 0.82, normal: 1, hard: 1.16 })[settings().difficulty] || 1;
@@ -531,7 +536,7 @@ function drive(dt) {
 }
 function end(kind) {
   G.mode = 'end'; powers.hide(); police.hide();
-  const chase = G.raceMode === 'police';
+  const chase = G.raceMode === 'police', bossRace = G.raceMode === 'boss';
   const done = kind === 'finish', ahead = Object.values(G.fin).filter(t => t < G.T).length, place = ahead + 1;
   $('#hud').hidden = true;
   if (done) {
@@ -539,9 +544,14 @@ function end(kind) {
   }
   sfx.fanfare(done);
   $('#end').classList.toggle('victory', kind === 'finish');
-  G.cash = G.coins * 10 + G.over * 5 + Math.floor(G.driftTotal / 100) + Math.floor(G.nearScore / 100) + Math.floor(G.jumpScore / 80) + (kind === 'finish' ? (chase ? 700 : 200) : 0);
+  G.cash = G.coins * 10 + G.over * 5 + Math.floor(G.driftTotal / 100) + Math.floor(G.nearScore / 100) + Math.floor(G.jumpScore / 80) + (kind === 'finish' ? (chase ? 700 : bossRace ? 900 : 200) : 0);
   const field = 1 + bots.length + remote.size;
-  save.cash += G.cash; save.races++; if (done && place === 1) save.wins++; save.over += G.over; save.distance += Math.min(GOAL, Math.max(0, -G.car.z));
+  save.cash += G.cash; save.races++; if (done && place === 1) save.wins++;
+  if (bossRace && done && place === 1) {
+    save.bossWins = (save.bossWins || 0) + 1; save.owned ||= [0, save.car];
+    if (!save.owned.includes(4)) save.owned.push(4);
+    pop('BOSS DEFEATED · CHAMPION CAR UNLOCKED!');
+  } save.over += G.over; save.distance += Math.min(GOAL, Math.max(0, -G.car.z));
   save.drift = (save.drift || 0) + Math.floor(G.driftTotal); save.nearMisses = (save.nearMisses || 0) + G.nearMisses; save.xp = (save.xp || 0) + 100 + (done && place === 1 ? 100 : 0) + Math.floor(G.driftTotal / 20) + Math.floor(G.nearScore / 100) + Math.floor(G.jumpScore / 100); save.level = Math.floor(save.xp / 500) + 1;
   const day = new Date().toISOString().slice(0, 10), challenges = ['finish', 'coins', 'drift'];
   if (!save.daily || save.daily.date !== day) save.daily = { date: day, type: challenges[Math.floor(Date.now() / 86400000) % challenges.length], progress: 0, claimed: false };
@@ -551,12 +561,12 @@ function end(kind) {
   save.achievements ||= [];
   const award = (id, ok) => { if (ok && !save.achievements.includes(id)) { save.achievements.push(id); pop('ACHIEVEMENT UNLOCKED · ' + id.toUpperCase()); } };
   award('first-race', save.races >= 1); award('champion', save.wins >= 5); award('overtaker', save.over >= 50); award('drift-master', save.drift >= 5000); award('close-call', save.nearMisses >= 10);
-  save.history = [{ at: Date.now(), mode: G.duel ? 'Duel' : net.active ? 'Online' : (G.raceMode === 'timetrial' ? 'Time Trial' : G.raceMode === 'elimination' ? 'Elimination' : chase ? 'Police chase' : 'Grand Prix'), opp: G.duel?.name, theme, place: done ? place : 0, field, time: G.T, coins: G.coins, over: G.over }, ...save.history].slice(0, 20);
+  save.history = [{ at: Date.now(), mode: G.duel ? 'Duel' : net.active ? 'Online' : (G.raceMode === 'timetrial' ? 'Time Trial' : G.raceMode === 'elimination' ? 'Elimination' : bossRace ? 'Boss challenge' : chase ? 'Police chase' : 'Grand Prix'), opp: G.duel?.name, theme, place: done ? place : 0, field, time: G.T, coins: G.coins, over: G.over }, ...save.history].slice(0, 20);
   if (done && !chase && (!save.bestTime || G.T < save.bestTime)) save.bestTime = G.T;
   if (done && !chase && !net.active && (!save.ghost || G.T < save.ghost.time)) save.ghost = { seed: G.seed, theme, time: G.T, pts: [...G.track, [Math.round(G.car.x * 10), -GOAL * 10]] };
   persist();
   if (done) { G.fin[net.active ? net.id : 'me'] = G.T; if (net.active) net.send({ t: 'fin', id: net.id, time: G.T }); }
-  const title = kind === 'busted' ? '🚓 BUSTED!' : chase && done ? '🚓 YOU ESCAPED!' : !done ? 'RACE OVER' : G.duel ? (place === 1 ? `🏆 YOU BEAT ${G.duel.name}!` : `🏁 ${G.duel.name} WINS`) : place === 1 ? '🏆 YOU WIN!' : `🏁 YOU FINISHED ${['', '1st', '2nd', '3rd'][place] || place + 'th'}`;
+  const title = kind === 'busted' ? '🚓 BUSTED!' : chase && done ? '🚓 YOU ESCAPED!' : bossRace && done && place === 1 ? '👑 BOSS DEFEATED!' : bossRace && done ? '⚔ BOSS WINS · TRY AGAIN' : !done ? 'RACE OVER' : G.duel ? (place === 1 ? `🏆 YOU BEAT ${G.duel.name}!` : `🏁 ${G.duel.name} WINS`) : place === 1 ? '🏆 YOU WIN!' : `🏁 YOU FINISHED ${['', '1st', '2nd', '3rd'][place] || place + 'th'}`;
   $('#etitle').textContent = title;
   $('#estats').textContent = `Time ${fmt(G.T)}\nCoins ${G.coins}   Overtakes ${G.over}\nDrift ${Math.floor(G.driftTotal)} pts · Near misses ${G.nearMisses} · Rival hits ${G.hits}\nJumps ${G.jumps} · Stunt ${G.jumpScore} pts · Best speed trap ${G.speedTrapBest} km/h\nXP +${100 + Math.floor(G.driftTotal / 20) + Math.floor(G.jumpScore / 100)} · Level ${save.level}\nCash +${G.cash}  (total ${save.cash})`;
   if (G.stage !== null) $('#estats').textContent += careerMap.result(G.stage, done, place, G.coins, G.crashes);
