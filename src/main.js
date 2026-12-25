@@ -5,6 +5,9 @@ import { Net } from './net.js';
 import { loadModels } from './models.js';
 import { makeCar, spinCar, makeTile, fillHill, CAR_LEN, TILE } from './assets.js';
 import { GARAGE, RIVALS, driveRival, makeCrowd, confetti } from './race.js';
+import { makePowerups } from './powerups.js';
+import { makeCareerMap } from './careermap.js';
+import * as sfx from './sfx.js';
 import { decorate } from './scenery.js';
 import { makeFinish } from './finish.js';
 import { current, persist } from './account.js';
@@ -134,6 +137,7 @@ let popTimer;
 function pop(text) { const p = $('#pop'); p.textContent = text; p.classList.remove('show'); void p.offsetWidth; p.classList.add('show'); clearTimeout(popTimer); popTimer = setTimeout(() => p.classList.remove('show'), 900); }
 const impacts = [];
 function collisionImpact(x, z, heavy = false) {
+  sfx.crash(heavy);
   const group = new THREE.Group(); group.position.set(x, 0.9, z); scene.add(group);
   const sparks = new THREE.Group(); group.add(sparks);
   const sparkMat = new THREE.MeshBasicMaterial({ color: 0xffc34d, transparent: true });
@@ -170,17 +174,18 @@ function buildWorld(seed) {
       traffic.push({ x: LANES[l], v: LANE_V[l], z0: z, type, len: CAR_LEN[type], dir: coming ? 1 : -1, col: COLORS[(r() * COLORS.length) | 0], mesh: null, passed: false, near: false });
     }
   }
-  for (let z = -60; z > -GOAL - 100; z -= 25 + r() * 35) coinList.push({ x: LANES[(r() * 4) | 0], z, mesh: null, got: false });
+  for (let z = -60; z > -GOAL + 40; z -= 60 + r() * 50) { const x = LANES[(r() * 4) | 0]; for (let n = 0; n < 5; n++) coinList.push({ x, z: z - n * 6, mesh: null, got: false }); }
 }
 const tz = t => t.z0 + t.dir * t.v * G.T; // traffic is a pure function of race time, so every player sees the same cars
 function setPlayer(idx, k = myCar()) { if (player) scene.remove(player); player = makeCar(k.color, true, k.type, true); addRaceNumber(player); if (save.gun) addBarrels(player); player.userData.headlights = [-0.62, 0.62].map(x => { const l = new THREE.PointLight(0xc9e0ff, 0, 58, 2); l.position.set(x, 1.05, -2.1); player.add(l); return l; }); scene.add(player); applyConditions(); }
 const gun = makeGun(scene, GOAL, LANES);
+const powers = makePowerups(scene, LANES);
 buildWorld(7); setPlayer(0);
 loadModels().then(() => setPlayer(G.idx));
 
 function begin(seed, ids, th = 'desert', vsComputer = false, duel = null) {
   if (th !== theme) buildTiles(th);
-  buildWorld(seed); gun.reset(seed);
+  buildWorld(seed); gun.reset(seed); powers.reset(rng(seed + 99), GOAL); G.stage = null; G.combo = G.comboT = G.slow = 0;
   Object.assign(G, { ammo: save.gun ? 1 : 0, reload: 0, immune: 0 }); // one free shot, crates add more
   for (const b of bots) scene.remove(b.mesh); bots = [];
   for (const id of [...remote.keys()]) dropRemote(id);
@@ -273,9 +278,8 @@ function beep(freq, len = 0.18, type = 'square') {
 function initAudio() {
   if (osc) { if (ac.state === 'suspended') ac.resume().catch(() => {}); syncAudioSettings(); return; }
   ac = new (window.AudioContext || window.webkitAudioContext)();
-  const f = ac.createBiquadFilter();
-  osc = ac.createOscillator(); osc.type = 'sawtooth'; f.type = 'lowpass'; f.frequency.value = 700;
-  vol = ac.createGain(); vol.gain.value = 0; osc.connect(f).connect(vol).connect(ac.destination); osc.start();
+  osc = true;
+  sfx.initSfx(ac, () => (settings().sfxEnabled ? settings().sfxVolume / 100 : 0));
   musicGain = ac.createGain(); musicGain.gain.value = 0; musicGain.connect(ac.destination);
   musicSource = new Audio('/audio/race-music.mp3');
   musicSource.loop = true; musicSource.preload = 'auto';
@@ -306,10 +310,12 @@ function drive(dt) {
   }
   const k = myCar();
   const hornHeld = !!(touch.horn || keys.KeyH);
-  if (hornHeld && !G.hornDown && G.mode === 'race') { beep(430, 0.22, 'sawtooth'); setTimeout(() => beep(510, 0.2, 'sawtooth'), 75); }
+  if (hornHeld && !G.hornDown && G.mode === 'race') { sfx.horn(); }
   G.hornDown = hornHeld;
+  const wasBoost = G.boost;
   G.boost = !!i.nitro && G.nitro > 0 && (G.boost || G.nitro > 0.15);
   G.nitro = clamp(G.nitro + (G.boost ? -(0.3 - k.nitro * 0.05) : 0.02) * dt, 0, 1);
+  if (G.boost && !wasBoost) sfx.nitro();
   const top = k.max * (G.boost ? 1.25 : 1);
   c.v += i.gas || G.boost ? k.acc * (G.boost ? 2 : 1) * (1 - c.v / (top * 1.15)) * dt : -5 * dt;
   if (i.brake) c.v -= 45 * dt;
@@ -337,13 +343,15 @@ function drive(dt) {
     if (t.dir > 0 && dx < 2.4 && c.z - z > 0 && c.z - z < 130) G.warn = true;
     if (!t.near && z > c.z && z < c.z + 8) { // just went past
       t.near = true;
-      if (dx >= 2.2 && dx < 3.6 && c.v > 30 && G.cool <= 0) { G.nitro = Math.min(1, G.nitro + (t.dir > 0 ? 0.25 : 0.12)); G.nearMisses++; G.nearScore += Math.round(c.v * 10); pop(t.dir > 0 ? 'HEAD-ON NEAR MISS! +SCORE' : 'NEAR MISS! +SCORE'); beep(1200, 0.1, 'triangle'); }
+      if (dx >= 2.2 && dx < 3.6 && c.v > 30 && G.cool <= 0) { G.nitro = Math.min(1, G.nitro + (t.dir > 0 ? 0.25 : 0.12)); G.nearMisses++; G.combo = G.comboT > 0 ? Math.min(5, G.combo + 1) : 1; G.comboT = 5; G.nearScore += Math.round(c.v * 10) * G.combo; const tight = dx < 2.6; if (tight && !net.active) G.slow = 0.6; pop(`${tight ? 'RAZOR CLOSE!' : t.dir > 0 ? 'HEAD-ON NEAR MISS!' : 'NEAR MISS!'} ×${G.combo}`); beep(900 + G.combo * 150, 0.1, 'triangle'); }
     }
     if (t.dir < 0 && !t.passed && z > c.z + 3) { t.passed = true; G.over++; }
     if (G.cool <= 0 && Math.abs(z - c.z) < t.len / 2 + 2.2 && Math.abs(t.x - c.x) < 2.2) {
       G.cool = 0.7;
-      if (t.dir > 0) {
-        G.crashes++; collisionImpact((c.x + t.x) / 2, (c.z + z) / 2, true); if (settings().vibrationEnabled && navigator.vibrate) navigator.vibrate(180); c.v *= 0.48; c.x = clamp(c.x + (c.x <= t.x ? -1 : 1) * 1.1, -9, 9); G.shake = 1.15;
+      if (powers.shielded()) {
+        t.x = clamp(t.x + Math.sign(t.x - c.x || 1) * 3.2, -8.5, 8.5); collisionImpact(t.x, z, false);
+      } else if (t.dir > 0) {
+        G.crashes++; G.comboT = 0; collisionImpact((c.x + t.x) / 2, (c.z + z) / 2, true); if (settings().vibrationEnabled && navigator.vibrate) navigator.vibrate(180); c.v *= 0.48; c.x = clamp(c.x + (c.x <= t.x ? -1 : 1) * 1.1, -9, 9); G.shake = 1.15;
       } else {
         t.x = clamp(t.x + Math.sign(t.x - c.x || 1) * 3.2, -8.5, 8.5);
         collisionImpact((c.x + t.x) / 2, (c.z + z) / 2, false); c.v = Math.max(c.v * 0.82, t.v * 0.62); G.hits++; G.shake = 0.8;
@@ -357,16 +365,21 @@ function drive(dt) {
     }
     if (b.z > c.z + 3 && !b.passed) { b.passed = true; G.over++; }
   }
-  for (const k of coinList) if (!k.got && Math.abs(k.z - c.z) < 2 && Math.abs(k.x - c.x) < 1.6) { k.got = true; G.coins++; G.nitro = Math.min(1, G.nitro + 0.04); k.mesh && (k.mesh.visible = false); }
+  powers.update(dt, c, coinList, name => {
+    if (name === 'nitro') G.nitro = 1;
+    sfx.nitro(); pop({ shield: 'SHIELD ON!', magnet: 'COIN MAGNET!', nitro: 'NITRO FULL!' }[name]);
+  });
+  for (const k of coinList) if (!k.got && Math.abs(k.z - c.z) < 2 && Math.abs(k.x - c.x) < 1.6) { k.got = true; G.coins++; G.nitro = Math.min(1, G.nitro + 0.015); sfx.coin(); k.mesh && (k.mesh.visible = false); }
   if (G.crashes >= MAX_CRASH) end('wrecked'); else if (-c.z >= GOAL) end('finish');
 }
 function end(kind) {
-  G.mode = 'end';
+  G.mode = 'end'; powers.hide();
   const done = kind === 'finish', ahead = Object.values(G.fin).filter(t => t < G.T).length, place = ahead + 1;
   $('#hud').hidden = true;
   if (done) {
-    confetti(true); [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => beep(f, 0.35, 'triangle'), i * 160));
+    confetti(true);
   }
+  sfx.fanfare(done);
   $('#end').classList.toggle('victory', kind === 'finish');
   G.cash = G.coins * 10 + G.over * 5 + Math.floor(G.driftTotal / 100) + Math.floor(G.nearScore / 100) + (kind === 'finish' ? 200 : 0);
   const field = 1 + bots.length + remote.size;
@@ -388,6 +401,7 @@ function end(kind) {
   const title = !done ? 'RACE OVER' : G.duel ? (place === 1 ? `🏆 YOU BEAT ${G.duel.name}!` : `🏁 ${G.duel.name} WINS`) : place === 1 ? '🏆 YOU WIN!' : `🏁 YOU FINISHED ${['', '1st', '2nd', '3rd'][place] || place + 'th'}`;
   $('#etitle').textContent = title;
   $('#estats').textContent = `Time ${fmt(G.T)}\nCoins ${G.coins}   Overtakes ${G.over}\nDrift ${Math.floor(G.driftTotal)} pts · Near misses ${G.nearMisses} · Rival hits ${G.hits}\nXP +${100 + Math.floor(G.driftTotal / 20)} · Level ${save.level}\nCash +${G.cash}  (total ${save.cash})`;
+  if (G.stage !== null) $('#estats').textContent += careerMap.result(G.stage, done, place, G.coins, G.crashes);
   $('#ad2x').disabled = !G.cash; $('#ad2x').textContent = `📺 Double it: +${G.cash}`; $('#retry').hidden = net.active && !net.host;
   renderResults();
   if (done) { $('#hud').hidden = false; for (const e of $('#hud').children) e.style.visibility = e.id === 'count' ? '' : 'hidden'; $('#count').textContent = title; $('#count').style.cssText = 'font-size:40px;white-space:nowrap'; }
@@ -431,6 +445,7 @@ function updateCamera(c, sh) {
 function fire() { // hits the nearest car ahead in your lane
   if (G.mode !== 'race' || !save.gun || G.reload > 0) return;
   if (G.ammo <= 0) return pop('NO AMMO · GRAB A RED CRATE');
+  sfx.shot();
   const c = G.car, targets = [];
   const aim = (x, z, hit) => { const d = c.z - z; if (d > 1 && d < RANGE && Math.abs(x - c.x) < 2.2) targets.push({ x, z, d, hit }); };
   for (const t of traffic) if (!t.gone) aim(t.x, tz(t), () => { t.gone = true; if (t.mesh) { gun.wreck(t.mesh, c.x); t.mesh = null; } pop('ROAD CLEARED!'); }); // only your road is cleared
@@ -451,6 +466,10 @@ function replay(b, dt) { // follow another driver's recorded run
 }
 function update(dt) {
   const c = G.car;
+  if (G.mode === 'race') {
+    G.comboT = Math.max(0, G.comboT - dt);
+    if (G.slow > 0) { G.slow -= dt; dt *= 0.4; } // slow motion after a very tight pass
+  }
   if (G.mode === 'count') {
     G.cd -= dt; const n = Math.ceil(G.cd);
     if (n !== lastBeep) {
@@ -481,7 +500,7 @@ function update(dt) {
   $('#fire').hidden = !save.gun; $('#fire').textContent = `🔫 ${G.ammo}`; $('#fire').classList.toggle('empty-gun', !G.ammo);
   finish.update(performance.now() / 1000, dt, -c.z > GOAL - 120 && G.mode !== 'menu');
   if (G.mode === 'menu') { G.T += dt; c.v = 30; c.z -= c.v * dt; }
-  for (const t of tiles) if (t.position.z - c.z > TILE * 1.5) t.position.z -= TILE * TILES;
+  for (const t of tiles) t.position.z -= Math.round((t.position.z - (c.z - TILE * 3.5)) / (TILE * TILES)) * TILE * TILES;
   for (const t of traffic) {
     const z = tz(t), vis = !t.gone && z < c.z + 30 + t.len && z > c.z - 380;
     if (vis && !t.mesh) { t.mesh = trafficCar(t); scene.add(t.mesh); }
@@ -509,7 +528,7 @@ function update(dt) {
   updateCamera(c, sh);
   sky.position.copy(camera.position); mountains.position.set(camera.position.x, 0, camera.position.z);
   dl.position.set(c.x + sun.x * 60, sun.y * 60, c.z + sun.z * 60); dl.target.position.set(c.x, 0, c.z);
-  if (osc) { osc.frequency.value = 45 + c.v * 3.5; vol.gain.value = G.mode === 'race' && settings().sfxEnabled ? 0.04 * settings().sfxVolume / 100 : 0; }
+  sfx.engine(c.v, G.mode === 'race', G.boost, G.mode === 'race' && G.driftTime > 0);
   syncAudioSettings();
   $('#coins').textContent = G.coins; $('#time').textContent = fmt(G.T); $('#dist').textContent = (-c.z / 1000).toFixed(2);
   $('#over').textContent = G.over; $('#crash').textContent = `${G.crashes}/${MAX_CRASH}`; $('#kmh').textContent = Math.round(c.v * 3.6); $('#spd').style.setProperty('--a', clamp(c.v * 3.6 / 380, 0, 1) * 270 - 135 + 'deg');
@@ -538,6 +557,7 @@ $('#timeOfDay').onchange = e => { timeOfDay = e.target.value; applyConditions();
 const showCarName = () => {
   const k = myCar(), bar = (label, v) => `<div>${label}<i><b style="width:${Math.min(100, Math.round(v * 100))}%"></b></i></div>`;
   $('#car').textContent = 'Garage';
+  $('#stats').innerHTML = [['Coins', (save.cash || 0).toLocaleString()], ['Level', save.level || 1], ['Wins', save.wins || 0]].map(([l, v]) => `<div><b>${v}</b><small>${l}</small></div>`).join('');
   $('#spec').innerHTML = `<h3>${k.name}</h3>` + bar('Top speed', k.max / 90) + bar('Acceleration', k.acc / 32) + bar('Handling', k.grip / 1.4);
 };
 const garage = initGarage({
@@ -552,6 +572,21 @@ $('#solo').onclick = () => { initAudio(); lockLandscape(); begin(Date.now() & 0x
 $('#host').onclick = async () => { initAudio(); lockLandscape(); try { say('Creating room...'); room = await net.createHost(); say(`Room code: ${room}. Share it with friends.\nPlayers: 1/4`); $('#go').hidden = false; } catch (e) { say('Could not create room: ' + (e.message || e.type)); } };
 $('#join').onclick = async () => { initAudio(); lockLandscape(); try { say('Joining...'); await net.join($('#code').value); say('Connected. Waiting for the host to start...'); } catch (e) { say('Could not join: ' + (e.message || e.type)); } };
 $('#go').onclick = () => { const seed = Date.now() & 0xffffff, ids = net.ids(); net.send({ t: 'start', seed, ids, theme: pick }); begin(seed, ids, pick); };
+let lastStage;
+function startStage(i, stage) {
+  const [, th, sky, speed] = (lastStage = stage), mode = selectedMode;
+  initAudio(); lockLandscape();
+  pick = th; weather = sky; $('#weather').value = sky; $('#theme').textContent = 'Scene: ' + th[0].toUpperCase() + th.slice(1);
+  $('#menu').hidden = true; $('#end').hidden = true; confetti(false);
+  selectedMode = 'grandprix'; begin(Date.now() & 0xffffff, ['me'], th, true); selectedMode = mode;
+  const base = ({ easy: 0.82, normal: 1, hard: 1.16 })[settings().difficulty] || 1;
+  bots.forEach((b, n) => { b.top = RIVALS[n].top * base * speed; b.acc = RIVALS[n].acc * base * speed; });
+  G.stage = i;
+}
+const careerMap = makeCareerMap({ getSave: () => save, persist, start: startStage });
+const mapBtn = document.createElement('button'); mapBtn.textContent = '🗺 Career map'; mapBtn.className = 'sec'; mapBtn.onclick = careerMap.open;
+const startRow = document.createElement('div'); startRow.style.cssText = 'display:grid;grid-template-columns:3fr 2fr;gap:8px';
+$('#solo').before(startRow); startRow.append($('#solo'), mapBtn);
 function startDuel(rival) {
   initAudio(); lockLandscape();
   const g = rival.ghost;
@@ -564,7 +599,7 @@ async function invite() {
   const text = `${save.name} challenges you in Highway Rush! Room code: ${room}` + (web ? `\n${location.origin}${location.pathname}?room=${room}` : '');
   try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); say($('#msg').textContent + '\nInvite copied.'); } } catch {}
 }
-$('#retry').onclick = () => { if (G.duel) return startDuel(G.duel); const seed = Date.now() & 0xffffff, ids = net.active ? net.ids() : ['me']; if (net.active) net.send({ t: 'start', seed, ids, theme: pick }); begin(seed, ids, pick, G.ai); };
+$('#retry').onclick = () => { if (G.stage !== null) return startStage(G.stage, lastStage); if (G.duel) return startDuel(G.duel); const seed = Date.now() & 0xffffff, ids = net.active ? net.ids() : ['me']; if (net.active) net.send({ t: 'start', seed, ids, theme: pick }); begin(seed, ids, pick, G.ai); };
 $('#ad2x').onclick = async () => {
   const bonus = G.cash; $('#ad2x').disabled = true;
   if (await showAd(save, bonus)) { save.cash += bonus; persist(); $('#estats').textContent += `\nBonus +${bonus} (total ${save.cash})`; toast(`+${bonus} cash`); }
@@ -572,7 +607,8 @@ $('#ad2x').onclick = async () => {
 };
 $('#pbtn').onclick = () => { if (G.mode === 'race') { $('#pause').hidden = false; if (!net.active) G.mode = 'paused'; syncAudioSettings(); } };
 $('#resume').onclick = () => { $('#pause').hidden = true; if (G.mode === 'paused') G.mode = 'race'; syncAudioSettings(); };
-$('#quit').onclick = $('#menu2').onclick = () => location.reload();
+$('#quit').onclick = () => { save.cash += G.coins * 10; persist(); location.reload(); };
+$('#menu2').onclick = () => location.reload();
 
 
 function openSettings() {
