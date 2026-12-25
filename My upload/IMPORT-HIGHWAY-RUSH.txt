@@ -1,1 +1,1 @@
-Import the highway-rush-all-updates.zip bundle from commit 8efedfa542f1b8e783a956d517acefd53774f977. The import workflow extracts, builds, and commits the included files.
+Import Highway Rush all-updates bundle from 8efedfa542f1b8e783a956d517acefd53774f977. Retry with npm install because this repository has no package-lock.json.
