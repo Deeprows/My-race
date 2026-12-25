@@ -45,7 +45,7 @@ scene.environmentIntensity = 0.75;
 const sky = makeSky(); scene.add(sky);
 const mountains = makeMountains(); scene.add(mountains);
 const sun = new THREE.Vector3(0.35, 0.8, 0.45).normalize();
-scene.add(new THREE.HemisphereLight(0xcfe3ff, 0xb99a6a, 1.2));
+const hemi = new THREE.HemisphereLight(0xcfe3ff, 0xb99a6a, 1.2); scene.add(hemi);
 const LOOK = { coast: [0xbfe0fa, 0xfff6e6], desert: [0xe8cfae, 0xffe2b8], city: [0xc3d4ea, 0xfff3e2], industrial: [0xc4ccd2, 0xffead0] }; // fog, sunlight
 const dl = new THREE.DirectionalLight(0xfff0d8, 2.6);
 dl.castShadow = true; dl.shadow.mapSize.set(2048, 2048); dl.shadow.bias = -0.0004;
@@ -55,6 +55,25 @@ scene.add(dl, dl.target);
 const composer = makeComposer(renderer, scene, camera, viewW(), viewH());
 // ---------- road tiles (theme: desert | city) ----------
 let theme = 'coast', tiles = [];
+let weather = 'clear', timeOfDay = 'day';
+function applyConditions() {
+  const night = timeOfDay === 'night', sunset = timeOfDay === 'sunset';
+  const base = LOOK[theme] || LOOK.coast;
+  const fogHex = night ? 0x111a2b : sunset ? 0x6d5260 : base[0];
+  scene.fog.color.setHex(fog === 'fog' ? (night ? 0x293142 : 0xb7c0c8) : weather === 'rain' ? (night ? 0x182332 : 0x9baebd) : fogHex);
+  scene.fog.near = weather === 'fog' ? 35 : weather === 'rain' ? 65 : 120;
+  scene.fog.far = weather === 'fog' ? 250 : weather === 'rain' ? 430 : 700;
+  dl.intensity = night ? 0.38 : sunset ? 1.25 : 2.6;
+  dl.color.setHex(night ? 0x9bbcff : sunset ? 0xffa16b : base[1]);
+  hemi.intensity = night ? 0.32 : sunset ? 0.8 : 1.2;
+  rainPoints.visible = weather === 'rain';
+  if (player?.userData?.headlights) player.userData.headlights.forEach(l => { l.intensity = night ? 28 : 0; });
+}
+const rainPositions = new Float32Array(260 * 3);
+for (let i = 0; i < 260; i++) { rainPositions[i * 3] = (Math.random() - 0.5) * 38; rainPositions[i * 3 + 1] = Math.random() * 26 - 5; rainPositions[i * 3 + 2] = -Math.random() * 55; }
+const rainGeometry = new THREE.BufferGeometry(); rainGeometry.setAttribute('position', new THREE.BufferAttribute(rainPositions, 3));
+const rainPoints = new THREE.Points(rainGeometry, new THREE.PointsMaterial({ color: 0xc8e5ff, size: 0.075, transparent: true, opacity: 0.58, depthWrite: false })); rainPoints.visible = false; camera.add(rainPoints);
+function updateRain(dt) { if (weather !== 'rain' || (G.mode !== 'race' && G.mode !== 'count')) return; const a = rainGeometry.attributes.position; for (let i = 0; i < a.count; i++) { let y = a.getY(i) - 26 * dt; if (y < -7) { y = 20 + Math.random() * 7; a.setX(i, (Math.random() - 0.5) * 38); a.setZ(i, -Math.random() * 55); } a.setY(i, y); } a.needsUpdate = true; }
 const drawnEnv = scene.environment;
 function applySky(th) { // photographed sky for city and industrial, drawn sky elsewhere
   const s = skies[th];
@@ -151,7 +170,7 @@ function buildWorld(seed) {
   for (let z = -60; z > -GOAL - 100; z -= 25 + r() * 35) coinList.push({ x: LANES[(r() * 4) | 0], z, mesh: null, got: false });
 }
 const tz = t => t.z0 + t.dir * t.v * G.T; // traffic is a pure function of race time, so every player sees the same cars
-function setPlayer(idx, k = myCar()) { if (player) scene.remove(player); player = makeCar(k.color, true, k.type, true); addRaceNumber(player); if (save.gun) addBarrels(player); scene.add(player); }
+function setPlayer(idx, k = myCar()) { if (player) scene.remove(player); player = makeCar(k.color, true, k.type, true); addRaceNumber(player); if (save.gun) addBarrels(player); player.userData.headlights = [-0.62, 0.62].map(x => { const l = new THREE.PointLight(0xc9e0ff, 0, 58, 2); l.position.set(x, 1.05, -2.1); player.add(l); return l; }); scene.add(player); applyConditions(); }
 const gun = makeGun(scene, GOAL, LANES);
 buildWorld(7); setPlayer(0);
 loadModels().then(() => setPlayer(G.idx));
@@ -164,7 +183,8 @@ function begin(seed, ids, th = 'desert', vsComputer = false, duel = null) {
   for (const id of [...remote.keys()]) dropRemote(id);
   G.ids = [...ids].sort(); G.idx = Math.max(0, G.ids.indexOf(net.id));
   Object.assign(G, { T: 0, cd: 3, coins: 0, over: 0, crashes: 0, hits: 0, ai: vsComputer, cool: 0, shake: 0, fin: {}, mode: 'count' });
-  Object.assign(G, { nitro: 0.3, boost: false, warn: false, duel, seed, track: [], driftTotal: 0, driftCombo: 1, driftTime: 0, elimTimer: 0, raceMode: duel ? 'duel' : (ids.length > 1 ? 'online' : selectedMode) });
+  Object.assign(G, { nitro: 0.3, boost: false, warn: false, duel, seed, track: [], driftTotal: 0, driftCombo: 1, driftTime: 0, elimTimer: 0, nearMisses: 0, nearScore: 0, hornDown: false, raceMode: duel ? 'duel' : (ids.length > 1 ? 'online' : selectedMode) });
+  applyConditions();
   Object.assign(G.car, { x: vsComputer ? LANES[2] : LANES[G.idx % 4], z: 0, v: 0, st: 0 });
   setPlayer(G.idx);
   if (duel) { // 1-on-1: the challenged driver starts beside you
@@ -215,10 +235,10 @@ function renderResults() {
   $('#res').textContent = show
     .map(i => { const r = rows[i]; return `${String(i + 1).padStart(2, '0')}  ${r.name.padEnd(8)}  ${r.dnf ? (r.name === 'YOU' ? 'DNF' : 'racing…') : fmt(r.time)}`; }).join('\n');
 }// ---------- input ----------
-const keys = {}, touch = { gas: false, brake: false, nitro: false, steer: null };
+const keys = {}, touch = { gas: false, brake: false, nitro: false, horn: false, steer: null };
 addEventListener('keydown', e => (keys[e.code] = true)); addEventListener('keyup', e => (keys[e.code] = false));
 const held = (el, k) => { el.addEventListener('pointerdown', e => { e.preventDefault(); touch[k] = true; }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(ev, () => (touch[k] = false)); };
-held($('#gas'), 'gas'); held($('#brake'), 'brake'); held($('#nitro'), 'nitro');
+held($('#gas'), 'gas'); held($('#brake'), 'brake'); held($('#nitro'), 'nitro'); held($('#horn'), 'horn');
 const wheel = $('#wheel'); let sx = 0;
 wheel.addEventListener('pointerdown', e => { wheel.setPointerCapture(e.pointerId); sx = rotated.matches ? e.clientY : e.clientX; touch.steer = 0; });
 wheel.addEventListener('pointermove', e => { if (touch.steer === null) return; touch.steer = clamp(((rotated.matches ? e.clientY : e.clientX) - sx) / 50, -1, 1); wheel.style.transform = `rotate(${touch.steer * 100}deg)`; });
@@ -282,6 +302,9 @@ function drive(dt) {
     }
   }
   const k = myCar();
+  const hornHeld = !!(touch.horn || keys.KeyH);
+  if (hornHeld && !G.hornDown && G.mode === 'race') { beep(430, 0.22, 'sawtooth'); setTimeout(() => beep(510, 0.2, 'sawtooth'), 75); }
+  G.hornDown = hornHeld;
   G.boost = !!i.nitro && G.nitro > 0 && (G.boost || G.nitro > 0.15);
   G.nitro = clamp(G.nitro + (G.boost ? -(0.3 - k.nitro * 0.05) : 0.02) * dt, 0, 1);
   const top = k.max * (G.boost ? 1.25 : 1);
@@ -289,7 +312,7 @@ function drive(dt) {
   if (i.brake) c.v -= 45 * dt;
   c.v = clamp(c.v, 0, Math.max(top, Math.min(c.v, k.max * 1.25) - 20 * dt)); // boost speed fades out smoothly
   c.st += (i.steer - c.st) * Math.min(1, dt * 8);
-  c.x += c.st * 9 * Math.min(1, c.v / 18) * (1 - (c.v / MAXV) * 0.35) * dt * 1.6 * k.grip;
+  c.x += c.st * 9 * Math.min(1, c.v / 18) * (1 - (c.v / MAXV) * 0.35) * dt * 1.6 * k.grip * (weather === 'rain' ? 0.78 : 1);
   if (Math.abs(c.x) > 8.6) { c.v *= 1 - 0.8 * dt; G.shake = Math.max(G.shake, 0.3); } c.x = clamp(c.x, -9, 9);
   c.z -= c.v * dt;
   const drifting = Math.abs(c.st) > 0.52 && c.v > 22 && Math.abs(c.x) < 8.2 && !G.boost;
@@ -311,7 +334,7 @@ function drive(dt) {
     if (t.dir > 0 && dx < 2.4 && c.z - z > 0 && c.z - z < 130) G.warn = true;
     if (!t.near && z > c.z && z < c.z + 8) { // just went past
       t.near = true;
-      if (dx >= 2.2 && dx < 3.6 && c.v > 30 && G.cool <= 0) { G.nitro = Math.min(1, G.nitro + (t.dir > 0 ? 0.25 : 0.12)); pop(t.dir > 0 ? 'HEAD-ON NEAR MISS!' : 'NEAR MISS!'); beep(1200, 0.1, 'triangle'); }
+      if (dx >= 2.2 && dx < 3.6 && c.v > 30 && G.cool <= 0) { G.nitro = Math.min(1, G.nitro + (t.dir > 0 ? 0.25 : 0.12)); G.nearMisses++; G.nearScore += Math.round(c.v * 10); pop(t.dir > 0 ? 'HEAD-ON NEAR MISS! +SCORE' : 'NEAR MISS! +SCORE'); beep(1200, 0.1, 'triangle'); }
     }
     if (t.dir < 0 && !t.passed && z > c.z + 3) { t.passed = true; G.over++; }
     if (G.cool <= 0 && Math.abs(z - c.z) < t.len / 2 + 2.2 && Math.abs(t.x - c.x) < 2.2) {
@@ -342,10 +365,10 @@ function end(kind) {
     confetti(true); [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => beep(f, 0.35, 'triangle'), i * 160));
   }
   $('#end').classList.toggle('victory', kind === 'finish');
-  G.cash = G.coins * 10 + G.over * 5 + Math.floor(G.driftTotal / 100) + (kind === 'finish' ? 200 : 0);
+  G.cash = G.coins * 10 + G.over * 5 + Math.floor(G.driftTotal / 100) + Math.floor(G.nearScore / 100) + (kind === 'finish' ? 200 : 0);
   const field = 1 + bots.length + remote.size;
   save.cash += G.cash; save.races++; if (done && place === 1) save.wins++; save.over += G.over; save.distance += Math.min(GOAL, Math.max(0, -G.car.z));
-  save.drift = (save.drift || 0) + Math.floor(G.driftTotal); save.xp = (save.xp || 0) + 100 + (done && place === 1 ? 100 : 0) + Math.floor(G.driftTotal / 20); save.level = Math.floor(save.xp / 500) + 1;
+  save.drift = (save.drift || 0) + Math.floor(G.driftTotal); save.nearMisses = (save.nearMisses || 0) + G.nearMisses; save.xp = (save.xp || 0) + 100 + (done && place === 1 ? 100 : 0) + Math.floor(G.driftTotal / 20) + Math.floor(G.nearScore / 100); save.level = Math.floor(save.xp / 500) + 1;
   const day = new Date().toISOString().slice(0, 10), challenges = ['finish', 'coins', 'drift'];
   if (!save.daily || save.daily.date !== day) save.daily = { date: day, type: challenges[Math.floor(Date.now() / 86400000) % challenges.length], progress: 0, claimed: false };
   const daily = save.daily, dailyGoal = daily.type === 'finish' ? 1 : daily.type === 'coins' ? 12 : 1000;
@@ -353,7 +376,7 @@ function end(kind) {
   if (!daily.claimed && daily.progress >= dailyGoal) { daily.claimed = true; save.cash += 250; pop('DAILY CHALLENGE COMPLETE · +250'); }
   save.achievements ||= [];
   const award = (id, ok) => { if (ok && !save.achievements.includes(id)) { save.achievements.push(id); pop('ACHIEVEMENT UNLOCKED · ' + id.toUpperCase()); } };
-  award('first-race', save.races >= 1); award('champion', save.wins >= 5); award('overtaker', save.over >= 50); award('drift-master', save.drift >= 5000);
+  award('first-race', save.races >= 1); award('champion', save.wins >= 5); award('overtaker', save.over >= 50); award('drift-master', save.drift >= 5000); award('close-call', save.nearMisses >= 10);
   save.history = [{ at: Date.now(), mode: G.duel ? 'Duel' : net.active ? 'Online' : (G.raceMode === 'timetrial' ? 'Time Trial' : G.raceMode === 'elimination' ? 'Elimination' : 'Grand Prix'), opp: G.duel?.name, theme, place: done ? place : 0, field, time: G.T, coins: G.coins, over: G.over }, ...save.history].slice(0, 20);
   if (done && (!save.bestTime || G.T < save.bestTime)) save.bestTime = G.T;
   if (done && !net.active && (!save.ghost || G.T < save.ghost.time)) save.ghost = { seed: G.seed, theme, time: G.T, pts: [...G.track, [Math.round(G.car.x * 10), -GOAL * 10]] };
@@ -361,7 +384,7 @@ function end(kind) {
   if (done) { G.fin[net.active ? net.id : 'me'] = G.T; if (net.active) net.send({ t: 'fin', id: net.id, time: G.T }); }
   const title = !done ? 'RACE OVER' : G.duel ? (place === 1 ? `🏆 YOU BEAT ${G.duel.name}!` : `🏁 ${G.duel.name} WINS`) : place === 1 ? '🏆 YOU WIN!' : `🏁 YOU FINISHED ${['', '1st', '2nd', '3rd'][place] || place + 'th'}`;
   $('#etitle').textContent = title;
-  $('#estats').textContent = `Time ${fmt(G.T)}\nCoins ${G.coins}   Overtakes ${G.over}\nDrift ${Math.floor(G.driftTotal)} pts · Rival hits ${G.hits}\nXP +${100 + Math.floor(G.driftTotal / 20)} · Level ${save.level}\nCash +${G.cash}  (total ${save.cash})`;
+  $('#estats').textContent = `Time ${fmt(G.T)}\nCoins ${G.coins}   Overtakes ${G.over}\nDrift ${Math.floor(G.driftTotal)} pts · Near misses ${G.nearMisses} · Rival hits ${G.hits}\nXP +${100 + Math.floor(G.driftTotal / 20)} · Level ${save.level}\nCash +${G.cash}  (total ${save.cash})`;
   $('#ad2x').disabled = !G.cash; $('#ad2x').textContent = `📺 Double it: +${G.cash}`; $('#retry').hidden = net.active && !net.host;
   renderResults();
   if (done) { $('#hud').hidden = false; for (const e of $('#hud').children) e.style.visibility = e.id === 'count' ? '' : 'hidden'; $('#count').textContent = title; $('#count').style.cssText = 'font-size:40px;white-space:nowrap'; }
@@ -478,7 +501,7 @@ function update(dt) {
   if (net.active && (G.mode === 'race' || G.mode === 'count') && (G.send += dt) > 0.066) {
     G.send = 0; net.send({ t: 's', id: net.id, x: +c.x.toFixed(2), z: +c.z.toFixed(1), yaw: +player.rotation.y.toFixed(3), sp: Math.round(c.v), c: COLORS[G.idx % COLORS.length] });
   }
-  updateImpacts(dt);
+  updateImpacts(dt); updateRain(dt);
   const sh = G.shake; G.shake = Math.max(0, sh - dt * 2);
   updateCamera(c, sh);
   sky.position.copy(camera.position); mountains.position.set(camera.position.x, 0, camera.position.z);
@@ -506,7 +529,9 @@ async function lockLandscape() { // browsers only allow the lock in fullscreen
 let pick = 'coast';
 let selectedMode = 'grandprix';
 const THEMES = ['coast', 'desert', 'city', 'industrial'];
-$('#theme').onclick = () => { pick = THEMES[(THEMES.indexOf(pick) + 1) % THEMES.length]; $('#theme').textContent = 'Scene: ' + pick[0].toUpperCase() + pick.slice(1); buildTiles(pick); };
+$('#theme').onclick = () => { pick = THEMES[(THEMES.indexOf(pick) + 1) % THEMES.length]; $('#theme').textContent = 'Scene: ' + pick[0].toUpperCase() + pick.slice(1); buildTiles(pick); applyConditions(); };
+$('#weather').onchange = e => { weather = e.target.value; applyConditions(); };
+$('#timeOfDay').onchange = e => { timeOfDay = e.target.value; applyConditions(); };
 const showCarName = () => {
   const k = myCar(), bar = (label, v) => `<div>${label}<i><b style="width:${Math.min(100, Math.round(v * 100))}%"></b></i></div>`;
   $('#car').textContent = 'Garage';
