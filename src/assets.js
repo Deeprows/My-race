@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { modelProp, propList } from './models.js';
+import { modelProp, propList, heroCar } from './models.js';
+import { grassMat as lawnMat } from './coast.js';
 import { realCar } from './realcar.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 export const TILE = 100;
@@ -18,18 +19,18 @@ function roadTextures() {
   const W = 512, H = 1000, PX = 25.6;
   const col = cv(W, H), hgt = cv(W, H), rgh = cv(W, H);
   const c = col.getContext('2d'), h = hgt.getContext('2d'), r = rgh.getContext('2d');
-  c.fillStyle = '#39393c'; c.fillRect(0, 0, W, H); h.fillStyle = '#808080'; h.fillRect(0, 0, W, H); r.fillStyle = '#e0e0e0'; r.fillRect(0, 0, W, H);
+  c.fillStyle = '#4b5566'; c.fillRect(0, 0, W, H); h.fillStyle = '#808080'; h.fillRect(0, 0, W, H); r.fillStyle = '#e0e0e0'; r.fillRect(0, 0, W, H);
   for (let i = 0; i < 90; i++) { const x = rnd() * W, y = rnd() * H, rad = 20 + rnd() * 90, dark = rnd() < 0.5; for (const oy of [-H, 0, H]) { const g = c.createRadialGradient(x, y + oy, 0, x, y + oy, rad); g.addColorStop(0, dark ? 'rgba(0,0,0,.14)' : 'rgba(255,255,255,.06)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(x - rad, y + oy - rad, rad * 2, rad * 2); } }
   for (let i = 0; i < 40000; i++) { const v = (30 + rnd() * 70) | 0, x = rnd() * W, y = rnd() * H, s = rnd() < 0.85 ? 1 : 2, b = (rnd() * 255) | 0; c.fillStyle = `rgb(${v},${v},${v + 3})`; c.fillRect(x, y, s, s); h.fillStyle = `rgb(${b},${b},${b})`; h.fillRect(x, y, s, s); }
   for (const lx of [-6, -2, 2, 6]) for (const o of [-0.85, 0.85]) { const px = (lx + o + 10) * PX, g = c.createLinearGradient(px - 9, 0, px + 9, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.5, 'rgba(0,0,0,.24)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(px - 9, 0, 18, H); r.fillStyle = 'rgba(140,140,140,.55)'; r.fillRect(px - 6, 0, 12, H); }
-  for (let i = 0; i < 5; i++) { const x = 30 + rnd() * W * 0.8, y = 80 + rnd() * (H - 260), w = 40 + rnd() * 90, hh = 60 + rnd() * 140; c.fillStyle = 'rgba(0,0,0,.2)'; c.fillRect(x, y, w, hh); h.fillStyle = 'rgba(150,150,150,.4)'; h.fillRect(x, y, w, hh); }
-  for (let i = 0; i < 14; i++) { let x = rnd() * W, y = 60 + rnd() * (H - 300); const pts = [[x, y]]; for (let k = 0; k < 8; k++) { x += (rnd() - 0.5) * 30; y += 8 + rnd() * 22; pts.push([x, y]); } for (const [ctx, s, lw] of [[c, 'rgba(10,10,10,.7)', 1.2], [h, 'rgb(30,30,30)', 2]]) { ctx.strokeStyle = s; ctx.lineWidth = lw; ctx.beginPath(); pts.forEach((p, k) => (k ? ctx.lineTo(...p) : ctx.moveTo(...p))); ctx.stroke(); } }
+  for (let i = 0; i < 0; i++) { const x = 30 + rnd() * W * 0.8, y = 80 + rnd() * (H - 260), w = 40 + rnd() * 90, hh = 60 + rnd() * 140; c.fillStyle = 'rgba(0,0,0,.2)'; c.fillRect(x, y, w, hh); h.fillStyle = 'rgba(150,150,150,.4)'; h.fillRect(x, y, w, hh); }
+  for (let i = 0; i < 0; i++) { let x = rnd() * W, y = 60 + rnd() * (H - 300); const pts = [[x, y]]; for (let k = 0; k < 8; k++) { x += (rnd() - 0.5) * 30; y += 8 + rnd() * 22; pts.push([x, y]); } for (const [ctx, s, lw] of [[c, 'rgba(10,10,10,.7)', 1.2], [h, 'rgb(30,30,30)', 2]]) { ctx.strokeStyle = s; ctx.lineWidth = lw; ctx.beginPath(); pts.forEach((p, k) => (k ? ctx.lineTo(...p) : ctx.moveTo(...p))); ctx.stroke(); } }
   c.fillStyle = 'rgba(120,120,120,.10)'; c.fillRect(0, 0, 2 * PX, H); c.fillRect(18 * PX, 0, 2 * PX, H);
-  const m = cv(W, H), g = m.getContext('2d'); g.fillStyle = '#e9e9e4';
+  const m = cv(W, H), g = m.getContext('2d'); g.fillStyle = '#fffdf0';
   for (const x of [-7.8, 7.8]) g.fillRect((x + 10) * PX - 2, 0, 4, H);
-  for (const x of [-4, 0, 4]) for (let y = 0; y < H; y += 200) g.fillRect((x + 10) * PX - 2.5, y + 20, 5, 45);
+  for (const x of [-4, 0, 4]) for (let y = 0; y < H; y += 200) g.fillRect((x + 10) * PX - 4, y + 20, 8, 70);
   g.globalCompositeOperation = 'destination-out';
-  for (let i = 0; i < 2500; i++) { g.fillStyle = `rgba(0,0,0,${0.3 + rnd() * 0.7})`; g.fillRect(rnd() * W, rnd() * H, 1 + rnd() * 4, 1 + rnd() * 5); }
+  for (let i = 0; i < 700; i++) { g.fillStyle = `rgba(0,0,0,${0.3 + rnd() * 0.7})`; g.fillRect(rnd() * W, rnd() * H, 1 + rnd() * 4, 1 + rnd() * 5); }
   c.drawImage(m, 0, 0); h.globalAlpha = 0.5; h.drawImage(m, 0, 0); r.globalAlpha = 0.55; r.drawImage(m, 0, 0);
   const hd = h.getImageData(0, 0, W, H).data, nc = cv(W, H), n = nc.getContext('2d'), out = n.createImageData(W, H), o = out.data;
   const at = (x, y) => hd[(((y + H) % H) * W + Math.min(W - 1, Math.max(0, x))) * 4];
@@ -47,6 +48,12 @@ function sandTexture() {
 }
 const rt = roadTextures();
 const roadMat = new THREE.MeshStandardMaterial({ ...rt, roughness: 1, normalScale: new THREE.Vector2(0.8, 0.8) });
+// Photographed asphalt (ambientCG Road011A, CC0) with four-lane markings; the drawn road stays if a file is missing.
+for (const [slot, file] of [['map', 'color'], ['normalMap', 'normal'], ['roughnessMap', 'rough']]) new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}road/${file}.jpg`, t => {
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, TILE / 20); t.anisotropy = 8;
+  if (slot === 'map') t.colorSpace = THREE.SRGBColorSpace;
+  roadMat[slot] = t; roadMat.needsUpdate = true;
+});
 const sandMat = new THREE.MeshStandardMaterial({ map: sandTexture(), roughness: 1 });
 const concreteMat = new THREE.MeshStandardMaterial({ color: 0x8d8d8d, roughness: 0.95 });
 const boulderMat = new THREE.MeshStandardMaterial({ color: 0x9a7448, roughness: 1, flatShading: true });
@@ -106,10 +113,11 @@ function building(w, h, d, mat) {
 export function makeTile(theme) {
   const g = new THREE.Group(), road = new THREE.Mesh(new THREE.PlaneGeometry(20, TILE), roadMat);
   road.rotation.x = -Math.PI / 2; road.receiveShadow = true; g.add(road);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(900, TILE), theme === 'city' ? concreteMat : theme === 'industrial' ? grassMat : sandMat);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(900, TILE), theme === 'coast' ? lawnMat : theme === 'city' ? concreteMat : theme === 'industrial' ? grassMat : sandMat);
   ground.rotation.x = -Math.PI / 2; ground.position.y = -0.02; ground.receiveShadow = true; g.add(ground);
   g.userData.hills = [];
   for (const s of [-1, 1]) {
+    if (theme === 'coast') continue;
     if (theme === 'city') {
       const curb = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.25, TILE), concreteMat); curb.position.set(s * 10.15, 0.12, 0); g.add(curb);
       const bol = new THREE.Mesh(bollardGeo, yellowMat); bol.position.x = s * 9.7; bol.castShadow = true; g.add(bol);
@@ -170,12 +178,13 @@ function addWheel(g, x, z, r) {
   const t = new THREE.Mesh(p.tire, tyreMat), f = new THREE.Mesh(p.face[side], rimMat); f.position.x = (x > 0 ? 1 : -1) * 0.142; t.castShadow = true;
   w.add(t, f); g.add(w); g.userData.wheels.push(w);
 }
-export function makeCar(color, hero = false, type = 'sport') {
+export function makeCar(color, hero = false, type = 'sport', detailed = false) {
   const g = new THREE.Group(); g.userData.wheels = []; g.userData.len = CAR_LEN[type];
   const add = (geo, mat, x, y, z, cast = true) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = cast; g.add(m); return m; };
   const sh = new THREE.Mesh(new THREE.PlaneGeometry(3, CAR_LEN[type] + 1.6), shadowMat); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.03; g.add(sh);
   if (type !== 'bus' && type !== 'truck') {
-    realCar(g, type, color);
+    const real = hero && type === 'sport' && heroCar(color, detailed ? 'hero' : 'rival'); // full detail for the player only
+    if (real) { g.add(real); g.userData.wheels = real.userData.wheels; } else realCar(g, type, color);
     if (hero) { g.userData.fz = 2.4; g.userData.fl = [-0.45, 0.45].map(x => { const f = new THREE.Mesh(flameGeo, flameMat); f.rotation.x = Math.PI / 2; f.position.set(x, 0.45, 3.1); g.add(f); return f; }); }
     return g;
   }

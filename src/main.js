@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { Sky } from 'three/examples/jsm/objects/Sky.js';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { dressCoast, makeSky, makeMountains } from './coast.js';
+import { skyReflections, makeComposer, skies, loadSkies } from './real.js';
 import { Net } from './net.js';
 import { loadModels } from './models.js';
 import { makeCar, spinCar, makeTile, fillHill, CAR_LEN, TILE } from './assets.js';
@@ -31,32 +31,40 @@ const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(viewW(), viewH());
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.55;
+renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1;
 $('#app').appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(65, viewW() / viewH(), 0.1, 2500);
 scene.fog = new THREE.Fog(0xc9d6e3, 120, 700);
-scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.5;
-const sky = new Sky(); sky.scale.setScalar(2000); scene.add(sky);
-const sun = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(55), THREE.MathUtils.degToRad(160));
-Object.assign(sky.material.uniforms.turbidity, { value: 6 }); sky.material.uniforms.rayleigh.value = 1.5;
-sky.material.uniforms.mieCoefficient.value = 0.005; sky.material.uniforms.mieDirectionalG.value = 0.8;
-sky.material.uniforms.sunPosition.value.copy(sun);
+scene.environment = skyReflections(renderer);
+scene.environmentIntensity = 0.75;
+const sky = makeSky(); scene.add(sky);
+const mountains = makeMountains(); scene.add(mountains);
+const sun = new THREE.Vector3(0.35, 0.8, 0.45).normalize();
 scene.add(new THREE.HemisphereLight(0xcfe3ff, 0xb99a6a, 1.2));
-const LOOK = { desert: [0xe8cfae, 0xffe2b8], city: [0xc3d4ea, 0xfff3e2], industrial: [0xc4ccd2, 0xffead0] }; // fog, sunlight
-const dl = new THREE.DirectionalLight(0xfff0d8, 3.2);
+const LOOK = { coast: [0xbfe0fa, 0xfff6e6], desert: [0xe8cfae, 0xffe2b8], city: [0xc3d4ea, 0xfff3e2], industrial: [0xc4ccd2, 0xffead0] }; // fog, sunlight
+const dl = new THREE.DirectionalLight(0xfff0d8, 2.6);
 dl.castShadow = true; dl.shadow.mapSize.set(2048, 2048); dl.shadow.bias = -0.0004;
 Object.assign(dl.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 200 });
 scene.add(dl, dl.target);
 
+const composer = makeComposer(renderer, scene, camera, viewW(), viewH());
 // ---------- road tiles (theme: desert | city) ----------
-let theme = 'desert', tiles = [];
+let theme = 'coast', tiles = [];
+const drawnEnv = scene.environment;
+function applySky(th) { // photographed sky for city and industrial, drawn sky elsewhere
+  const s = skies[th];
+  scene.background = s ? s.photo : null; scene.environment = s ? s.env : drawnEnv;
+  scene.backgroundRotation.y = scene.environmentRotation.y = s ? Math.PI / 2 : 0;
+  sky.visible = !s; mountains.visible = th === 'coast' || th === 'desert';
+}
+loadSkies(renderer, name => { if (name === theme) applySky(theme); });
 function buildTiles(th) {
   theme = th; scene.fog.color.setHex(LOOK[th][0]); dl.color.setHex(LOOK[th][1]); for (const t of tiles) scene.remove(t);
-  tiles = Array.from({ length: TILES }, (_, i) => { const t = makeTile(th); decorate(t, th, i); t.position.z = TILE - i * TILE; scene.add(t); fillHill(t); return t; });
+  applySky(th);
+  tiles = Array.from({ length: TILES }, (_, i) => { const t = makeTile(th); th === 'coast' ? dressCoast(t, i) : decorate(t, th, i); t.position.z = TILE - i * TILE; scene.add(t); fillHill(t); return t; });
 }
-buildTiles('desert');
+buildTiles('coast');
 
 const finish = makeFinish(GOAL); scene.add(finish.group);
 const crowd = makeCrowd(GOAL); scene.add(crowd.group);
@@ -93,7 +101,7 @@ function buildWorld(seed) {
   for (let z = -60; z > -GOAL - 100; z -= 25 + r() * 35) coinList.push({ x: LANES[(r() * 4) | 0], z, mesh: null, got: false });
 }
 const tz = t => t.z0 + t.dir * t.v * G.T; // traffic is a pure function of race time, so every player sees the same cars
-function setPlayer(idx, k = myCar()) { if (player) scene.remove(player); player = makeCar(k.color, true, k.type); if (save.gun) addBarrels(player); scene.add(player); }
+function setPlayer(idx, k = myCar()) { if (player) scene.remove(player); player = makeCar(k.color, true, k.type, true); if (save.gun) addBarrels(player); scene.add(player); }
 const gun = makeGun(scene, GOAL, LANES);
 buildWorld(7); setPlayer(0);
 loadModels().then(() => setPlayer(G.idx));
@@ -274,21 +282,25 @@ function updateCamera(c, sh) {
   const orbit = !$('#garage').hidden || (G.mode === 'end' && $('#etitle').textContent !== 'RACE OVER');
   camera.up.set(0, 1, 0);
   player.visible = orbit || view !== 'Driver';
-  let fov = 62 + c.v * 0.22;
-  if (orbit) { // circle the car
+  let fov = 58 + c.v * 0.12;
+  if (G.mode === 'menu' && !orbit) camera.setViewOffset(viewW(), viewH(), -viewW() * 0.2, 0, viewW(), viewH()); else camera.clearViewOffset();
+  if (G.mode === 'menu' && !orbit) { // showroom shot: low front three-quarter
+    const a = Math.sin(performance.now() / 5000) * 0.35 - 0.75;
+    camera.position.set(c.x + Math.sin(a) * 7, 1.7, c.z - Math.cos(a) * 7); camera.lookAt(c.x, 0.7, c.z); fov = 42;
+  } else if (orbit) { // circle the car
     const a = performance.now() / 2500;
     camera.position.set(c.x + Math.sin(a) * 8, 3, c.z + Math.cos(a) * 8); camera.lookAt(c.x, 1, c.z);
   } else if (view === 'Driver') {
     camera.position.set(c.x + jx, 1.75 + jy, c.z - 0.4); camera.lookAt(c.x + c.st * 2, 1.45, c.z - 24);
   } else if (view === 'Aerial') {
-    camera.position.set(c.x * 0.6 + jx, 15 + jy, c.z + 17); camera.lookAt(c.x * 0.6, 0, c.z - 16);
-    fov = 58 + c.v * 0.14;
+    camera.position.set(c.x * 0.6 + jx, 6 + jy, c.z + 8.5); camera.lookAt(c.x * 0.7, 0.5, c.z - 9);
+    fov = 58 + c.v * 0.08;
   } else if (view === 'Top') { // straight down, driving direction points up the screen
     camera.up.set(0, 0, -1);
-    camera.position.set(jx, 46 + jy, c.z - 17); camera.lookAt(jx, 0, c.z - 17);
+    camera.position.set(jx, 22 + jy, c.z - 8); camera.lookAt(jx, 0, c.z - 8);
     fov = 60;
   } else {
-    camera.position.set(c.x * 0.8 + jx, 3.1 + jy, c.z + 8.5); camera.lookAt(c.x * 0.9, 1.2, c.z - 14);
+    camera.position.set(c.x * 0.9 + jx, 2.7 + jy, c.z + 6.4); camera.lookAt(c.x * 0.9, 1.05, c.z - 10);
   }
   camera.fov = fov + (G.boost && G.mode === 'race' ? 9 : 0); camera.updateProjectionMatrix();
 }
@@ -361,11 +373,11 @@ function update(dt) {
   }
   const sh = G.shake; G.shake = Math.max(0, sh - dt * 2);
   updateCamera(c, sh);
-  sky.position.copy(camera.position);
+  sky.position.copy(camera.position); mountains.position.set(camera.position.x, 0, camera.position.z);
   dl.position.set(c.x + sun.x * 60, sun.y * 60, c.z + sun.z * 60); dl.target.position.set(c.x, 0, c.z);
   if (osc) { osc.frequency.value = 45 + c.v * 3.5; vol.gain.value = G.mode === 'race' ? 0.04 : 0; }
   $('#coins').textContent = G.coins; $('#time').textContent = fmt(G.T); $('#dist').textContent = (-c.z / 1000).toFixed(2);
-  $('#over').textContent = G.over; $('#crash').textContent = `${G.crashes}/${MAX_CRASH}`; $('#kmh').textContent = Math.round(c.v * 3.6);
+  $('#over').textContent = G.over; $('#crash').textContent = `${G.crashes}/${MAX_CRASH}`; $('#kmh').textContent = Math.round(c.v * 3.6); $('#spd').style.setProperty('--a', clamp(c.v * 3.6 / 380, 0, 1) * 270 - 135 + 'deg');
   const others = [...remote.values(), ...bots];
   $('#nitro').style.setProperty('--fill', Math.round(G.nitro * 100) + '%');
   $('#warn').hidden = !(G.warn && G.mode === 'race');
@@ -373,8 +385,8 @@ function update(dt) {
   $('#pos').textContent = others.length ? `P${1 + others.filter(r => r.z < c.z).length}/${others.length + 1}` : '';
 }
 let last = performance.now();
-renderer.setAnimationLoop(now => { const dt = Math.min((now - last) / 1000, 0.05); last = now; if (G.mode !== 'paused') update(dt); renderer.render(scene, camera); });
-addEventListener('resize', () => { renderer.setSize(viewW(), viewH()); camera.aspect = viewW() / viewH(); });
+renderer.setAnimationLoop(now => { const dt = Math.min((now - last) / 1000, 0.05); last = now; if (G.mode !== 'paused') update(dt); composer.render(); });
+addEventListener('resize', () => { renderer.setSize(viewW(), viewH()); composer.setSize(viewW(), viewH()); camera.aspect = viewW() / viewH(); });
 
 
 // ---------- menu, pause, end, rewarded ad ----------
@@ -382,10 +394,14 @@ async function lockLandscape() { // browsers only allow the lock in fullscreen
   try { if (matchMedia('(pointer: coarse)').matches && !document.fullscreenElement) await document.documentElement.requestFullscreen?.(); } catch {}
   try { await screen.orientation?.lock?.('landscape'); } catch {}
 }
-let pick = 'desert';
-const THEMES = ['desert', 'city', 'industrial'];
-$('#theme').onclick = () => { pick = THEMES[(THEMES.indexOf(pick) + 1) % 3]; $('#theme').textContent = 'Scene: ' + pick[0].toUpperCase() + pick.slice(1); };
-const showCarName = () => ($('#car').textContent = 'Garage: ' + myCar().name);
+let pick = 'coast';
+const THEMES = ['coast', 'desert', 'city', 'industrial'];
+$('#theme').onclick = () => { pick = THEMES[(THEMES.indexOf(pick) + 1) % THEMES.length]; $('#theme').textContent = 'Scene: ' + pick[0].toUpperCase() + pick.slice(1); buildTiles(pick); };
+const showCarName = () => {
+  const k = myCar(), bar = (label, v) => `<div>${label}<i><b style="width:${Math.min(100, Math.round(v * 100))}%"></b></i></div>`;
+  $('#car').textContent = 'Garage';
+  $('#spec').innerHTML = `<h3>${k.name}</h3>` + bar('Top speed', k.max / 90) + bar('Acceleration', k.acc / 32) + bar('Handling', k.grip / 1.4);
+};
 const garage = initGarage({
   getSave: () => save, persist,
   preview: i => setPlayer(G.idx, carStats(save, i)),

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 export const GARAGE = [ // top speed m/s, acceleration, handling
-  { name: 'Viper', type: 'sport', color: 0xd01818, max: 75, acc: 24, grip: 1 },
+  { name: 'Viper', type: 'sport', color: 0xffc400, max: 75, acc: 24, grip: 1 },
   { name: 'Comet', type: 'sport', color: 0x1f6fe0, max: 71, acc: 28, grip: 1.1 },
   { name: 'Blaze', type: 'sport', color: 0xff7a00, max: 81, acc: 22, grip: 0.9 },
   { name: 'Titan', type: 'suv', color: 0x20a040, max: 70, acc: 23, grip: 1.25 }

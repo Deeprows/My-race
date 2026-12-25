@@ -213,6 +213,33 @@ button.lb-pod{padding:0;border:0;background:none;text-align:center;align-items:s
 #estats,#res{grid-column:4/-1;font-size:12px;line-height:1.4}
 #end button{grid-column:span 2;padding:9px 6px;font-size:12px;border-radius:8px}
 #end .panel:has(#retry[hidden]) button{grid-column:span 3}
+
+/* speedway HUD */
+#spd{top:6px;bottom:auto;width:104px;height:104px;padding:0;border-radius:50%;box-sizing:border-box;border:3px solid #cfe6ff;box-shadow:0 0 16px #5fb4ff99;background:radial-gradient(circle,#101a30 0 60%,#0000 61%),repeating-conic-gradient(from 225deg,#fff 0 2deg,#101a30 2deg 27deg);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;font-size:10px;line-height:1.1}
+#spd #kmh{display:block;font:italic 900 24px sans-serif;color:#7fe0ff;margin-bottom:12px}
+#spd::before{content:"";position:absolute;left:calc(50% - 2px);top:10px;width:4px;height:39px;border-radius:2px;background:#ff3b30;transform-origin:50% 100%;transform:rotate(var(--a,-135deg))}
+#spd #kmh{position:absolute;bottom:2px}
+#prog{top:118px}#warn{top:128px}#pos{top:156px}#lights{top:40%}#count{top:48%}
+#pbtn{background:linear-gradient(#ffd23f,#f28c00);border:2px solid #fff;font-weight:900}
+.pedal{background:radial-gradient(circle,#c8241d 0 3px,#0000 4px) 0 0/18px 16px,linear-gradient(105deg,#fff,#aab2bd 55%,#e9edf2);background-origin:content-box;border:3px solid #7d858f;border-radius:14px}
+#wheel{filter:drop-shadow(0 4px 8px #0009) drop-shadow(0 0 2px #fff)}
+
+/* showroom menu and screens */
+#menu{background:linear-gradient(90deg,#050a14f5 0,#050a14c0 34%,#050a1400 56%)}
+#menu .panel{background:none;border:0;border-radius:0;box-shadow:none;backdrop-filter:none;text-align:left}
+#menu h1{font-size:clamp(38px,calc(13 * var(--vh)),68px);line-height:.86;text-shadow:0 4px 0 #0008;background:linear-gradient(#fff 45%,#ffb52e);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none}
+#menu .lane{height:4px;width:120px;background:#ffb52e;transform:skewX(-30deg)}
+#menu button.sec,#menu input{background:#0f1a2ccc;border:0;border-left:3px solid #ffb52e;border-radius:3px;font-weight:800}
+#menu #solo{border-radius:3px;clip-path:polygon(0 0,100% 0,94% 100%,0 100%);text-align:left;padding-left:20px}
+#spec{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:16px;width:min(230px,calc(32 * var(--vw)));padding:12px 16px;background:#08101edd;border-top:3px solid #ffb52e;font-size:11px;font-weight:700;display:grid;gap:7px}
+#spec h3{margin:0;font:italic 900 22px sans-serif;text-transform:uppercase}
+#spec i{display:block;height:6px;margin-top:3px;background:#ffffff22;transform:skewX(-30deg)}
+#spec b{display:block;height:100%;background:linear-gradient(90deg,#ffb52e,#ff5a1f)}
+#chip{border-radius:4px}
+.ov:not(#menu) .panel{border-radius:6px;border:0;border-top:4px solid #ffb52e;background:linear-gradient(#111c30f5,#070d18f5);box-shadow:0 30px 80px #000c}
+.ov:not(#menu) button{border-radius:4px;font-weight:800}
+#garage{background:linear-gradient(90deg,#050a1400 30%,#050a14d0);justify-content:flex-end}
+#garage .panel{width:min(380px,calc(52 * var(--vw)))}
 </style>
 </head>
 <body>
@@ -221,22 +248,22 @@ button.lb-pod{padding:0;border:0;background:none;text-align:center;align-items:s
   <div class="hud" id="tl"><button id="pbtn">Ⅱ</button> <button id="cbtn" aria-label="Change camera">🎥 Chase</button><div class="pill">Overtakes <span id="over">0</span></div><div class="pill">Damage <span id="crash">0/5</span></div></div>
   <div class="hud" id="tr"><div class="pill">🪙 <span id="coins">0</span></div><div class="pill"><span id="time">00:00</span></div><div class="pill"><span id="dist">0.00</span> / 3 KM</div></div>
   <div class="hud pill" id="pos"></div><div class="hud" id="prog"></div><div class="hud" id="warn" hidden>⚠ ONCOMING</div><div class="hud" id="pop"></div><div class="hud" id="spd"><span id="kmh">0</span> km/h</div><div class="hud" id="count"></div><div id="lights" hidden><i></i><i></i><i></i></div>
-  <div id="wheel"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="none" stroke="#e85a24" stroke-width="12"/><circle cx="50" cy="50" r="46" fill="none" stroke="#111" stroke-width="3"/><path d="M10 50h80M50 50v40" stroke="#111" stroke-width="9"/><circle cx="50" cy="50" r="13" fill="#222" stroke="#e85a24" stroke-width="3"/></svg></div>
+  <div id="wheel"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="none" stroke="#2b2f36" stroke-width="12"/><circle cx="50" cy="50" r="46" fill="none" stroke="#111" stroke-width="3"/><path d="M10 50h80M50 50v40" stroke="#111" stroke-width="9"/><circle cx="50" cy="50" r="13" fill="#222" stroke="#e85a24" stroke-width="3"/></svg></div>
   <div id="pedals"><button id="fire" aria-label="Fire gun" hidden></button><button id="nitro" aria-label="Nitro">N₂O</button><button class="pedal" id="brake" aria-label="Brake"></button><button class="pedal" id="gas" aria-label="Accelerate"></button></div>
 </div>
-<div class="ov" id="menu"><div class="panel">
+<div class="ov" id="menu"><div id="spec"></div><div class="panel">
   <h1>Highway Rush</h1>
   <div class="lane" aria-hidden="true"></div>
   <button id="solo">START RACE</button>
   <div class="menu-grid">
     <button id="car" class="sec">Car: Viper</button>
-    <button id="theme" class="sec">Scene: Desert</button>
+    <button id="theme" class="sec">Scene: Coast</button>
     <button id="leaderboardBtn" class="sec">Leaderboard</button>
     <button id="host" class="sec">Create room</button>
     <div class="row"><input id="code" maxlength="4" placeholder="CODE" aria-label="Room code"><button id="join" class="sec">Join</button></div>
   </div>
   <button id="go" hidden>Start multiplayer race</button>
-  <div id="msg">3 km sprint against 11 computer rivals <span class="ver">· v4</span></div>
+  <div id="msg">3 km sprint against 11 computer rivals <br><small>Car model: "V12 Grand Coupe" and "Mid-Engine Sports Coupe" by vinish.dev, CC BY 4.0</small></div>
 </div></div>
 <div class="ov" id="garage" hidden><div class="panel">
   <div class="g-head"><button id="gBack" class="sec">‹ Back</button><b id="gCash"></b></div>

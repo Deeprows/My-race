@@ -9,7 +9,32 @@ const FLIP = new URLSearchParams(location.search).has('flip'); // use if cars dr
 const loader = new GLTFLoader(), cars = {}, props = {};
 const url = p => `${import.meta.env.BASE_URL}models/${p}.glb`;
 const get = async (store, key, path) => { try { store[key] = (await loader.loadAsync(url(path))).scene; } catch { /* missing file */ } };
+// The player's car: public/models/hero.glb ("V12 Grand Coupe" by vinish.dev, CC BY 4.0). Its nose faces +z, the game drives toward -z.
+const paints = new Map();
+export function heroCar(color, key = 'hero') { // 'rival' is a lighter model for everyone else
+  if (!cars[key]) return null;
+  const size = new THREE.Box3().setFromObject(cars[key]).getSize(new THREE.Vector3()), scale = 4.6 / size.z;
+  const { m, wrap } = normalise(cars[key], scale, FLIP ? 0 : Math.PI), wheels = [];
+  m.traverse(o => {
+    if (!o.isMesh) return;
+    o.castShadow = true;
+    if (/^paint_(?!black)/i.test(o.material.name)) {
+      const id = key + color;
+      if (!paints.has(id)) { const p = o.material.clone(); p.color.set(color); paints.set(id, p); }
+      o.material = paints.get(id);
+    }
+  });
+  // each wheel spins inside its own pivot, because the right-hand wheels are stored turned round
+  for (const name of ['Wheel_FL', 'Wheel_FR', 'Wheel_RL', 'Wheel_RR']) {
+    const w = m.getObjectByName(name); if (!w) continue;
+    const pivot = new THREE.Group(); pivot.position.copy(w.position); w.position.set(0, 0, 0);
+    w.parent.add(pivot); pivot.add(w);
+    pivot.userData.r = 0.36 * scale; pivot.userData.dir = FLIP ? 1 : -1; wheels.push(pivot);
+  }
+  wrap.userData.wheels = wheels; return wrap;
+}
 export const loadModels = () => Promise.all([
+  get(cars, 'hero', 'hero'), get(cars, 'rival', 'rival'),
   ...Object.values(CARS).flat().map(n => get(cars, n, n)),
   ...Object.keys(PROPS).map(n => get(props, n, 'ind/' + n))
 ]);
