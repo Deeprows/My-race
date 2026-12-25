@@ -60,7 +60,7 @@ function applyConditions() {
   const night = timeOfDay === 'night', sunset = timeOfDay === 'sunset';
   const base = LOOK[theme] || LOOK.coast;
   const fogHex = night ? 0x111a2b : sunset ? 0x6d5260 : base[0];
-  scene.fog.color.setHex(fog === 'fog' ? (night ? 0x293142 : 0xb7c0c8) : weather === 'rain' ? (night ? 0x182332 : 0x9baebd) : fogHex);
+  scene.fog.color.setHex(weather === 'fog' ? (night ? 0x293142 : 0xb7c0c8) : weather === 'rain' ? (night ? 0x182332 : 0x9baebd) : fogHex);
   scene.fog.near = weather === 'fog' ? 35 : weather === 'rain' ? 65 : 120;
   scene.fog.far = weather === 'fog' ? 250 : weather === 'rain' ? 430 : 700;
   dl.intensity = night ? 0.38 : sunset ? 1.25 : 2.6;
