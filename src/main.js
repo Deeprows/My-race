@@ -90,6 +90,33 @@ function trafficCar(t) {
 }
 let popTimer;
 function pop(text) { const p = $('#pop'); p.textContent = text; p.classList.remove('show'); void p.offsetWidth; p.classList.add('show'); clearTimeout(popTimer); popTimer = setTimeout(() => p.classList.remove('show'), 900); }
+const impacts = [];
+function collisionImpact(x, z, heavy = false) {
+  const group = new THREE.Group(); group.position.set(x, 0.9, z); scene.add(group);
+  const sparks = new THREE.Group(); group.add(sparks);
+  const sparkMat = new THREE.MeshBasicMaterial({ color: 0xffc34d, transparent: true });
+  const smokeMat = new THREE.MeshBasicMaterial({ color: 0x555b63, transparent: true, opacity: 0.48 });
+  for (let i = 0; i < (heavy ? 16 : 10); i++) {
+    const p = new THREE.Mesh(new THREE.SphereGeometry(heavy ? 0.12 : 0.085, 6, 5), sparkMat);
+    p.position.set((Math.random() - 0.5) * 0.5, Math.random() * 0.5, (Math.random() - 0.5) * 0.5);
+    p.userData.v = new THREE.Vector3((Math.random() - 0.5) * (heavy ? 9 : 6), Math.random() * 6 + 2, (Math.random() - 0.5) * 5);
+    sparks.add(p);
+  }
+  const smoke = new THREE.Mesh(new THREE.SphereGeometry(heavy ? 0.7 : 0.48, 8, 7), smokeMat);
+  smoke.scale.set(1, 0.65, 1); smoke.position.y = 0.15; group.add(smoke);
+  impacts.push({ group, sparks, smoke, life: 0.55, max: 0.55 });
+  beep(heavy ? 78 : 115, heavy ? 0.34 : 0.22, 'sawtooth');
+  setTimeout(() => beep(heavy ? 430 : 620, 0.09, 'triangle'), 35);
+}
+function updateImpacts(dt) {
+  for (let i = impacts.length - 1; i >= 0; i--) {
+    const fx = impacts[i]; fx.life -= dt;
+    for (const p of fx.sparks.children) { p.position.addScaledVector(p.userData.v, dt); p.userData.v.y -= 12 * dt; p.scale.multiplyScalar(Math.max(0.01, 1 - dt * 2)); }
+    const k = 1 - Math.max(0, fx.life) / fx.max;
+    fx.smoke.scale.setScalar(1 + k * 2.2); fx.smoke.material.opacity = Math.max(0, 0.48 * (1 - k));
+    if (fx.life <= 0) { scene.remove(fx.group); fx.group.traverse(o => { o.geometry?.dispose?.(); if (o.material && o.material !== fx.smoke.material) o.material.dispose?.(); }); fx.smoke.material.dispose(); impacts.splice(i, 1); }
+  }
+}
 function buildWorld(seed) {
   const r = rng(seed);
   for (const o of [...traffic, ...coinList]) o.mesh && scene.remove(o.mesh);
@@ -214,6 +241,10 @@ function initAudio() {
   musicSource.play().catch(() => {});
   syncAudioSettings();
 }
+// Browsers require a user gesture before audio can start; the first home-screen
+// interaction unlocks the soundtrack, which then continues through the menu.
+document.addEventListener('pointerdown', () => { if (!osc) initAudio(); }, { once: true });
+document.addEventListener('keydown', () => { if (!osc) initAudio(); }, { once: true });
 
 // ---------- game loop ----------
 function drive(dt) {
@@ -249,17 +280,17 @@ function drive(dt) {
     if (G.cool <= 0 && Math.abs(z - c.z) < t.len / 2 + 2.2 && Math.abs(t.x - c.x) < 2.2) {
       G.cool = 0.7;
       if (t.dir > 0) {
-        G.crashes++; if (settings().vibrationEnabled && navigator.vibrate) navigator.vibrate(120); c.v *= 0.48; c.x = clamp(c.x + (c.x <= t.x ? -1 : 1) * 1.1, -9, 9); G.shake = 1.15;
+        G.crashes++; collisionImpact((c.x + t.x) / 2, (c.z + z) / 2, true); if (settings().vibrationEnabled && navigator.vibrate) navigator.vibrate(180); c.v *= 0.48; c.x = clamp(c.x + (c.x <= t.x ? -1 : 1) * 1.1, -9, 9); G.shake = 1.15;
       } else {
         t.x = clamp(t.x + Math.sign(t.x - c.x || 1) * 3.2, -8.5, 8.5);
-        c.v = Math.max(c.v * 0.9, t.v * 0.68); G.hits++; G.shake = 0.55;
+        collisionImpact((c.x + t.x) / 2, (c.z + z) / 2, false); c.v = Math.max(c.v * 0.82, t.v * 0.62); G.hits++; G.shake = 0.8;
       }
     }
   }
   for (const b of bots) {
     if (!b.ghost && Math.abs(b.z - c.z) < 4.6 && Math.abs(b.x - c.x) < 2.5 && b.hit <= 0) {
       const side = Math.sign(b.x - c.x) || (c.x < 0 ? 1 : -1);
-      b.x = clamp(b.x + side * 2.5, -8.7, 8.7); b.v *= 0.85; b.hit = 1; c.v *= 0.92; G.hits++; G.shake = 0.8;
+      collisionImpact((c.x + b.x) / 2, (c.z + b.z) / 2, false); b.x = clamp(b.x + side * 2.5, -8.7, 8.7); b.v *= 0.72; b.hit = 1; c.v *= 0.88; G.hits++; G.shake = 1;
     }
     if (b.z > c.z + 3 && !b.passed) { b.passed = true; G.over++; }
   }
@@ -392,6 +423,7 @@ function update(dt) {
   if (net.active && (G.mode === 'race' || G.mode === 'count') && (G.send += dt) > 0.066) {
     G.send = 0; net.send({ t: 's', id: net.id, x: +c.x.toFixed(2), z: +c.z.toFixed(1), yaw: +player.rotation.y.toFixed(3), sp: Math.round(c.v), c: COLORS[G.idx % COLORS.length] });
   }
+  updateImpacts(dt);
   const sh = G.shake; G.shake = Math.max(0, sh - dt * 2);
   updateCamera(c, sh);
   sky.position.copy(camera.position); mountains.position.set(camera.position.x, 0, camera.position.z);
