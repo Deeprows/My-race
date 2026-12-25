@@ -275,7 +275,7 @@ function begin(seed, ids, th = 'desert', vsComputer = false, duel = null) {
   for (const id of [...remote.keys()]) dropRemote(id);
   G.ids = [...ids].sort(); G.idx = Math.max(0, G.ids.indexOf(net.id));
   Object.assign(G, { T: 0, cd: 3, coins: 0, over: 0, crashes: 0, hits: 0, ai: vsComputer, cool: 0, shake: 0, fin: {}, mode: 'count' });
-  Object.assign(G, { nitro: save.nitroStart ? 0.65 : 0.3, boost: false, warn: false, duel, seed, track: [], sliding: false, punch: 0, driftTotal: 0, driftCombo: 1, driftTime: 0, elimTimer: 0, nearMisses: 0, nearScore: 0, hornDown: false, airY: 0, airV: 0, airtime: 0, jumps: 0, jumpScore: 0, speedTrapBest: 0, oilHits: 0, raceMode: duel ? 'duel' : (ids.length > 1 ? 'online' : selectedMode) });
+  Object.assign(G, { nitro: save.nitroStart ? 0.65 : 0.3, boost: false, warn: false, duel, seed, track: [], sliding: false, punch: 0, driftTotal: 0, driftCombo: 1, driftTime: 0, elimTimer: 0, nearMisses: 0, nearScore: 0, draftTime: 0, draftScore: 0, hornDown: false, airY: 0, airV: 0, airtime: 0, jumps: 0, jumpScore: 0, speedTrapBest: 0, oilHits: 0, raceMode: duel ? 'duel' : (ids.length > 1 ? 'online' : selectedMode) });
   applyConditions();
   police.reset(GOAL);
   Object.assign(G.car, { x: vsComputer ? LANES[2] : LANES[G.idx % 4], z: 0, v: 0, st: 0 });
@@ -412,7 +412,12 @@ function drive(dt) {
     const dz = c.z - (v.z ?? tz(v));
     return dz > 5 && dz < 27 && Math.abs(c.x - v.x) < 1.65 && c.v > 24;
   });
-  if (slipstream && G.mode === 'race') { c.v += 7.5 * dt; G.nitro = Math.min(1, G.nitro + 0.035 * dt); }
+  if (slipstream && G.mode === 'race') {
+    c.v += 7.5 * dt;
+    G.nitro = Math.min(1, G.nitro + 0.035 * dt);
+    G.draftTime = (G.draftTime || 0) + dt;
+    G.draftScore = (G.draftScore || 0) + Math.round(c.v * 0.8 * dt);
+  }
   const top = k.max * (G.boost ? 1.25 : 1);
   c.v += i.gas || G.boost ? k.acc * (G.boost ? 2 : 1) * (1 - c.v / (top * 1.15)) * dt : -5 * dt;
   const turning = Math.abs(i.steer) > 0.35;
@@ -570,7 +575,7 @@ function end(kind) {
   }
   sfx.fanfare(done);
   $('#end').classList.toggle('victory', kind === 'finish');
-  G.cash = Math.round((G.coins * 10 + G.over * 5 + Math.floor(G.driftTotal / 100) + Math.floor(G.nearScore / 100) + Math.floor(G.jumpScore / 80) + (kind === 'finish' ? (chase ? 700 : bossRace ? 900 : 200) : 0)) * (save.coinBonus ? 1.25 : 1));
+  G.cash = Math.round((G.coins * 10 + G.over * 5 + Math.floor(G.driftTotal / 100) + Math.floor(G.nearScore / 100) + Math.floor(G.jumpScore / 80) + Math.floor((G.draftScore || 0) / 25) + (kind === 'finish' ? (chase ? 700 : bossRace ? 900 : 200) : 0)) * (save.coinBonus ? 1.25 : 1));
   const field = 1 + bots.length + remote.size;
   save.cash += G.cash; save.races++; if (done && place === 1) save.wins++;
   if (bossRace && done && place === 1) {
@@ -578,7 +583,7 @@ function end(kind) {
     if (!save.owned.includes(4)) save.owned.push(4);
     pop('BOSS DEFEATED · CHAMPION CAR UNLOCKED!');
   } save.over += G.over; save.distance += Math.min(GOAL, Math.max(0, -G.car.z));
-  save.drift = (save.drift || 0) + Math.floor(G.driftTotal); save.nearMisses = (save.nearMisses || 0) + G.nearMisses; save.xp = (save.xp || 0) + 100 + (done && place === 1 ? 100 : 0) + Math.floor(G.driftTotal / 20) + Math.floor(G.nearScore / 100) + Math.floor(G.jumpScore / 100); save.level = Math.floor(save.xp / 500) + 1;
+  save.drift = (save.drift || 0) + Math.floor(G.driftTotal); save.nearMisses = (save.nearMisses || 0) + G.nearMisses; save.xp = (save.xp || 0) + 100 + (done && place === 1 ? 100 : 0) + Math.floor(G.driftTotal / 20) + Math.floor(G.nearScore / 100) + Math.floor(G.jumpScore / 100) + Math.floor((G.draftScore || 0) / 50); save.level = Math.floor(save.xp / 500) + 1;
   const day = new Date().toISOString().slice(0, 10), challenges = ['finish', 'coins', 'drift'];
   if (!save.daily || save.daily.date !== day) save.daily = { date: day, type: challenges[Math.floor(Date.now() / 86400000) % challenges.length], progress: 0, claimed: false };
   const daily = save.daily, dailyGoal = daily.type === 'finish' ? 1 : daily.type === 'coins' ? 12 : 1000;
@@ -594,7 +599,7 @@ function end(kind) {
   if (done) { G.fin[net.active ? net.id : 'me'] = G.T; if (net.active) net.send({ t: 'fin', id: net.id, time: G.T }); }
   const title = kind === 'busted' ? '🚓 BUSTED!' : chase && done ? '🚓 YOU ESCAPED!' : bossRace && done && place === 1 ? '👑 BOSS DEFEATED!' : bossRace && done ? '⚔ BOSS WINS · TRY AGAIN' : !done ? 'RACE OVER' : G.duel ? (place === 1 ? `🏆 YOU BEAT ${G.duel.name}!` : `🏁 ${G.duel.name} WINS`) : place === 1 ? '🏆 YOU WIN!' : `🏁 YOU FINISHED ${['', '1st', '2nd', '3rd'][place] || place + 'th'}`;
   $('#etitle').textContent = title;
-  $('#estats').textContent = `Time ${fmt(G.T)}\nCoins ${G.coins}   Overtakes ${G.over}\nDrift ${Math.floor(G.driftTotal)} pts · Near misses ${G.nearMisses} · Rival hits ${G.hits}\nJumps ${G.jumps} · Stunt ${G.jumpScore} pts · Best speed trap ${G.speedTrapBest} km/h · Oil hits ${G.oilHits}\nXP +${100 + Math.floor(G.driftTotal / 20) + Math.floor(G.jumpScore / 100)} · Level ${save.level}\nCash +${G.cash}  (total ${save.cash})`;
+  $('#estats').textContent = `Time ${fmt(G.T)}\nCoins ${G.coins}   Overtakes ${G.over}\nDrift ${Math.floor(G.driftTotal)} pts · Draft ${Math.floor(G.draftTime || 0)}s · Near misses ${G.nearMisses} · Rival hits ${G.hits}\nJumps ${G.jumps} · Stunt ${G.jumpScore} pts · Best speed trap ${G.speedTrapBest} km/h · Oil hits ${G.oilHits}\nXP +${100 + Math.floor(G.driftTotal / 20) + Math.floor(G.jumpScore / 100)} · Level ${save.level}\nCash +${G.cash}  (total ${save.cash})`;
   if (G.stage !== null) $('#estats').textContent += careerMap.result(G.stage, done, place, G.coins, G.crashes);
   $('#ad2x').disabled = !G.cash; $('#ad2x').textContent = `📺 Double it: +${G.cash}`; $('#retry').hidden = net.active && !net.host;
   renderResults();
