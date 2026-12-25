@@ -21,31 +21,66 @@ export const RIVALS = [
 // Rival driver: picks the clearest lane, queues behind slower cars, crashes into traffic, uses nitro and catches up.
 export function driveRival(b, dt, playerZ, traffic, tz, lanes, goal, others) {
   if (b.finishTime !== null) { b.v = Math.max(0, b.v - 30 * dt); b.z -= b.v * dt; return; }
+  // Give each opponent a consistent driving style instead of identical, random reactions.
+  if (!b.aiStyle) b.aiStyle = {
+    aggression: 0.82 + Math.random() * 0.55,
+    patience: 0.8 + Math.random() * 0.7,
+    boostChance: 0.018 + Math.random() * 0.025,
+    reaction: 0.16 + Math.random() * 0.22
+  };
+  const style = b.aiStyle;
   const gap = x => {
     let g = 200;
-    for (const t of traffic) { if (Math.abs(t.x - x) >= 2) continue; const d = b.z - tz(t); if (d > -4) g = Math.min(g, t.dir > 0 ? d * 0.45 : d); }
-    for (const o of others) { if (o === b || Math.abs(o.x - x) >= 2) continue; const d = b.z - o.z; if (d > -4) g = Math.min(g, d + 12); }
+    for (const t of traffic) {
+      if (Math.abs(t.x - x) >= 2.25) continue;
+      const d = b.z - tz(t);
+      if (d > -4) g = Math.min(g, t.dir > 0 ? d * 0.45 : d);
+    }
+    for (const o of others) {
+      if (o === b || Math.abs(o.x - x) >= 2.25) continue;
+      const d = b.z - o.z;
+      if (d > -4) g = Math.min(g, d + 9);
+    }
     return g;
   };
-  b.hit = Math.max(0, b.hit - dt); b.crash = Math.max(0, (b.crash || 0) - dt); b.boost = Math.max(0, (b.boost || 0) - dt);
+  b.hit = Math.max(0, b.hit - dt);
+  b.crash = Math.max(0, (b.crash || 0) - dt);
+  b.boost = Math.max(0, (b.boost || 0) - dt);
   if ((b.think -= dt) <= 0) {
-    b.think = 0.2 + Math.random() * 0.25;
-    const score = x => gap(x) - Math.abs(x - b.x) * 3;
-    b.lane = lanes.filter(x => Math.abs(x - b.x) < 5).reduce((a, x) => (score(x) > score(a) ? x : a), b.lane);
-    if (!b.boost && Math.random() < 0.03 && b.z > playerZ - 30) b.boost = 2.5;
+    b.think = style.reaction + Math.random() * 0.24;
+    const candidates = lanes.filter(x => Math.abs(x - b.x) < 5.5);
+    if (candidates.length) {
+      const currentGap = gap(b.x);
+      const score = x => {
+        const space = gap(x);
+        const moveCost = Math.abs(x - b.x) * (2.4 + style.patience);
+        const urgency = currentGap < 24 ? 1.7 : 1;
+        // Prefer open lanes, but avoid weaving when the current lane is safe.
+        return space - moveCost * urgency + (x === b.lane ? 3 : 0);
+      };
+      b.lane = candidates.reduce((best, x) => score(x) > score(best) ? x : best, candidates[0]);
+    }
+    if (!b.boost && Math.random() < style.boostChance && b.z > playerZ - 45) b.boost = 2.2 + Math.random() * 0.8;
   }
   const lead = b.z - playerZ; // positive: rival is behind
   const top = b.top + (lead > 30 ? 9 : lead < -70 ? -8 : 0) + (b.boost ? 10 : 0);
-  if (gap(b.x) < 14) b.v -= 22 * dt; else b.v += b.acc * (b.boost ? 1.6 : 1) * (1 - b.v / (top * 1.15)) * dt;
+  const safeGap = 11 + style.patience * 5;
+  if (gap(b.x) < safeGap) b.v -= 22 * style.aggression * dt;
+  else b.v += b.acc * (b.boost ? 1.6 : 1) * (1 - b.v / (top * 1.15)) * dt;
   b.v = Math.min(top, Math.max(12, b.v));
-  for (const o of others) { // never drive through the car in front
+  for (const o of others) {
     if (o === b) continue;
     const dz = b.z - o.z, dx = b.x - o.x;
-    if (Math.abs(dx) < 2.1 && dz > 0 && dz < 5.2) b.v = Math.min(b.v, Math.max(12, o.v * 0.97));
-    if (Math.abs(dx) < 2 && Math.abs(dz) < 4.6) b.x += (Math.sign(dx) || (b.x < 0 ? 1 : -1)) * 3 * dt;
+    if (Math.abs(dx) < 2.3 && dz > 0 && dz < 6.5) b.v = Math.min(b.v, Math.max(12, o.v * 0.96));
+    if (Math.abs(dx) < 2.1 && Math.abs(dz) < 4.8) b.x += (Math.sign(dx) || (b.x < 0 ? 1 : -1)) * 3.5 * dt;
   }
-  if (!b.crash) for (const t of traffic) if (Math.abs(tz(t) - b.z) < t.len / 2 + 2 && Math.abs(t.x - b.x) < 1.9) { b.crash = 1.5; b.v *= 0.6; break; }
-  b.x += Math.max(-8 * dt, Math.min(8 * dt, b.lane - b.x));
+  if (!b.crash) for (const t of traffic) {
+    if (Math.abs(tz(t) - b.z) < t.len / 2 + 2 && Math.abs(t.x - b.x) < 1.9) {
+      b.crash = 1.5; b.v *= 0.6; break;
+    }
+  }
+  const steer = Math.max(-8 * dt, Math.min(8 * dt, b.lane - b.x));
+  b.x += steer;
   b.x = Math.max(-8.7, Math.min(8.7, b.x));
   b.z -= b.v * dt;
 }
