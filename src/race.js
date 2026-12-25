@@ -4,7 +4,13 @@ export const GARAGE = [ // top speed m/s, acceleration, handling
   { name: 'Comet', type: 'sport', color: 0x1f6fe0, max: 71, acc: 28, grip: 1.1 },
   { name: 'Blaze', type: 'sport', color: 0xff7a00, max: 81, acc: 22, grip: 0.9 },
   { name: 'Titan', type: 'suv', color: 0x20a040, max: 70, acc: 23, grip: 1.25 },
-  { name: 'Champion', type: 'sport', color: 0xd4af37, max: 84, acc: 29, grip: 1.2 }
+  { name: 'Champion', type: 'sport', color: 0xd4af37, max: 84, acc: 29, grip: 1.2 },
+  { name: 'Nightfall', type: 'sport', color: 0x5b55ff, max: 86, acc: 28, grip: 1.24 },
+  { name: 'Raptor', type: 'suv', color: 0xd92d2d, max: 78, acc: 27, grip: 1.32 },
+  { name: 'Phantom GT', type: 'sport', color: 0x171c29, max: 89, acc: 30, grip: 1.16 },
+  { name: 'Volt', type: 'sedan', color: 0x19d6c5, max: 82, acc: 32, grip: 1.28 },
+  { name: 'Apex X', type: 'sport', color: 0xff3b80, max: 92, acc: 31, grip: 1.3 },
+  { name: 'Desert King', type: 'suv', color: 0xc78a45, max: 80, acc: 28, grip: 1.42 }
 ];
 // name, paint, top speed m/s, acceleration
 export const RIVALS = [

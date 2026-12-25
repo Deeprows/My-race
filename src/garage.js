@@ -4,7 +4,8 @@ import { showAd, adsLeft, toast } from './ad.js';
 import { GUN_PRICE } from './gun.js';
 
 const $ = s => document.querySelector(s);
-const PRICE = [0, 1500, 3000, 2000, Infinity] /* Champion is won, not bought */, MAX_LEVEL = 3, AD_REWARD = 300;
+const PRICE = [0, 1500, 3000, 2000, Infinity, 4500, 5200, 6200, 7000, 8200, 9500], MAX_LEVEL = 3, AD_REWARD = 300;
+const EXTRAS = [{ key: 'nitroStart', name: 'Nitro Starter', price: 1800, note: 'Start each race with extra nitro' }, { key: 'extraAmmo', name: 'Ammo Pack', price: 2200, note: 'Start races with 3 shots' }, { key: 'coinBonus', name: 'Coin Magnet', price: 3000, note: 'Earn 25% more race cash' }];
 const PARTS = [['max', 'Speed', 3, 90], ['acc', 'Acceleration', 2, 34], ['grip', 'Handling', 0.07, 1.46], ['nitro', 'Nitro', 1, 3]];
 const owned = save => (save.owned ||= [...new Set([0, save.car])]); // whatever a returning player already drives stays theirs
 const levels = (save, i) => ((save.up ||= {})[i] ||= { max: 0, acc: 0, grip: 0, nitro: 0 });
@@ -29,6 +30,8 @@ export function initGarage({ getSave, persist, preview, onClose }) {
     const championUnlocked = view === 4 && (save.bossWins || 0) > 0;
     buy.textContent = mine ? (save.car === view ? '✓ Selected · Done' : 'Use this car') : PRICE[view] === Infinity ? (championUnlocked ? 'Unlock Champion car' : '👑 Defeat the Boss') : `Buy for ${PRICE[view]}`;
     buy.disabled = !mine && PRICE[view] === Infinity && !championUnlocked;
+    const extraHost = $('#garageExtras');
+    if (extraHost) extraHost.innerHTML = EXTRAS.map(x => `<div class="g-extra"><span><b>${x.name}</b><small>${x.note}</small></span><button data-extra="${x.key}" ${save[x.key] ? 'disabled' : ''}>${save[x.key] ? 'UNLOCKED' : '🪙 ' + x.price}</button></div>`).join('');
     const need = mine ? Math.min(...PARTS.filter(([key]) => lv[key] < MAX_LEVEL).map(([key]) => 400 * (lv[key] + 1))) : PRICE[view];
     const cheapest = save.gun ? need : Math.min(need, GUN_PRICE);
     const short = Number.isFinite(cheapest) ? cheapest - save.cash : 0, offer = $('#gAd');
@@ -43,6 +46,11 @@ export function initGarage({ getSave, persist, preview, onClose }) {
   };
   const browse = d => { view = (view + d + GARAGE.length) % GARAGE.length; preview(view); render(); };
   $('#prevCar').onclick = () => browse(-1); $('#nextCar').onclick = () => browse(1);
+  $('#garageExtras')?.addEventListener('click', e => {
+    const key = e.target.closest('[data-extra]')?.dataset.extra, item = EXTRAS.find(x => x.key === key);
+    if (!item || getSave()[key]) return;
+    if (spend(item.price)) { getSave()[key] = true; persist(); toast(item.name + ' unlocked!'); render(); }
+  });
   $('#carStats').onclick = e => {
     const key = e.target.closest('[data-part]')?.dataset.part; if (!key) return;
     const lv = levels(getSave(), view);

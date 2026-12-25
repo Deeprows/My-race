@@ -176,7 +176,7 @@ const coinMat = new THREE.MeshStandardMaterial({ color: 0xffc400, metalness: 1, 
 // ---------- world & state ----------
 let traffic = [], coinList = [], bots = [], player, room = '';
 const remote = new Map();
-const G = { mode: 'menu', T: 0, cd: 0, raceMode: 'grandprix', driftTotal: 0, driftCombo: 1, driftTime: 0, elimTimer: 0, car: { x: 2, z: 0, v: 0, st: 0 }, coins: 0, over: 0, crashes: 0, hits: 0, ai: false, cool: 0, shake: 0, fin: {}, ids: [], idx: 0, send: 0, cash: 0, nitro: 0.3, boost: false, warn: false, ammo: 0, reload: 0, immune: 0 };
+const G = { mode: 'menu', T: 0, cd: 0, raceMode: 'grandprix', driftTotal: 0, driftCombo: 1, driftTime: 0, elimTimer: 0, car: { x: 2, z: 0, v: 0, st: 0 }, coins: 0, over: 0, crashes: 0, hits: 0, ai: false, cool: 0, shake: 0, fin: {}, ids: [], idx: 0, send: 0, cash: 0, nitro: save.nitroStart ? 0.65 : 0.3, boost: false, warn: false, ammo: 0, reload: 0, immune: 0 };
 // headlight glare makes oncoming cars readable from far away
 const glareMat = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 2, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,240,1)'); r.addColorStop(1, 'rgba(255,230,150,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), blending: THREE.AdditiveBlending, depthWrite: false }); })();
 function addRaceNumber(car) {
@@ -255,13 +255,14 @@ function setPlayer(idx, k = myCar()) { if (player) scene.remove(player); player 
 const gun = makeGun(scene, GOAL, LANES);
 const powers = makePowerups(scene, LANES);
 buildWorld(7); setPlayer(0);
-loadModels().then(() => setPlayer(G.idx));
+// Refresh the showroom player once the detailed car assets are ready; the procedural car remains visible while loading.
+loadModels().then(() => setPlayer(G.idx, myCar())).catch(err => console.warn('Car model loading failed; using built-in cars.', err));
 
 const police = makePolice(scene, { makeCar, lanes: LANES, beep });
 function begin(seed, ids, th = 'desert', vsComputer = false, duel = null) {
   if (th !== theme) buildTiles(th);
   buildWorld(seed); buildStuntCourse(seed); gun.reset(seed); powers.reset(rng(seed + 99), GOAL); G.stage = null; G.combo = G.comboT = G.slow = 0;
-  Object.assign(G, { ammo: save.gun ? 1 : 0, reload: 0, immune: 0 }); // one free shot, crates add more
+  Object.assign(G, { ammo: save.gun ? (save.extraAmmo ? 3 : 1) : 0, reload: 0, immune: 0 }); // Ammo Pack adds starting shots
   for (const b of bots) scene.remove(b.mesh); bots = [];
   for (const id of [...remote.keys()]) dropRemote(id);
   G.ids = [...ids].sort(); G.idx = Math.max(0, G.ids.indexOf(net.id));
