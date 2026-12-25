@@ -139,7 +139,7 @@ function buildTiles(th) {
   applySky(th);
   tiles = Array.from({ length: TILES }, (_, i) => { const t = makeTile(th, i); th === 'coast' ? dressCoast(t, i) : decorate(t, th, i); t.position.z = TILE - i * TILE; scene.add(t); fillHill(t); return t; });
 }
-buildTiles('coast');
+buildTiles('city');
 
 const finish = makeFinish(GOAL); scene.add(finish.group);
 // Trackside stunt ramps and speed-trap gates, positioned in track-local coordinates.
@@ -186,7 +186,7 @@ const coinMat = new THREE.MeshStandardMaterial({ color: 0xffc400, metalness: 1, 
 // ---------- world & state ----------
 let traffic = [], coinList = [], bots = [], player, room = '';
 const remote = new Map();
-const G = { mode: 'menu', T: 0, cd: 0, raceMode: 'grandprix', driftTotal: 0, driftCombo: 1, driftTime: 0, elimTimer: 0, car: { x: 2, z: 0, v: 0, st: 0 }, coins: 0, over: 0, crashes: 0, hits: 0, ai: false, cool: 0, shake: 0, fin: {}, ids: [], idx: 0, send: 0, cash: 0, nitro: save.nitroStart ? 0.65 : 0.3, boost: false, warn: false, ammo: 0, reload: 0, immune: 0 };
+const G = { mode: 'menu', T: 0, cd: 0, raceMode: 'grandprix', driftTotal: 0, driftCombo: 1, driftTime: 0, elimTimer: 0, car: { x: 2, z: 0, v: 0, st: 0 }, airY: 0, airV: 0, punch: 0, coins: 0, over: 0, crashes: 0, hits: 0, ai: false, cool: 0, shake: 0, fin: {}, ids: [], idx: 0, send: 0, cash: 0, nitro: save.nitroStart ? 0.65 : 0.3, boost: false, warn: false, ammo: 0, reload: 0, immune: 0 };
 // headlight glare makes oncoming cars readable from far away
 const glareMat = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 2, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,240,1)'); r.addColorStop(1, 'rgba(255,230,150,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), blending: THREE.AdditiveBlending, depthWrite: false }); })();
 function addRaceNumber(car) {
@@ -789,7 +789,7 @@ async function lockLandscape() { // browsers only allow the lock in fullscreen
   try { if (matchMedia('(pointer: coarse)').matches && !document.fullscreenElement) await document.documentElement.requestFullscreen?.(); } catch {}
   try { await screen.orientation?.lock?.('landscape'); } catch {}
 }
-let pick = 'coast';
+let pick = 'city';
 let selectedMode = 'grandprix';
 const THEMES = ['coast', 'desert', 'city', 'industrial'];
 $('#theme').onclick = () => { pick = THEMES[(THEMES.indexOf(pick) + 1) % THEMES.length]; $('#theme').textContent = 'Scene: ' + pick[0].toUpperCase() + pick.slice(1); buildTiles(pick); applyConditions(); };
