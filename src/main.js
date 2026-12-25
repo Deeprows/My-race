@@ -132,6 +132,32 @@ function buildTiles(th) {
 buildTiles('coast');
 
 const finish = makeFinish(GOAL); scene.add(finish.group);
+// Trackside stunt ramps and speed-trap gates, positioned in track-local coordinates.
+let stuntRamps = [], stuntGates = [];
+function clearStuntCourse() {
+  for (const o of [...stuntRamps, ...stuntGates]) scene.remove(o.mesh);
+  stuntRamps = []; stuntGates = [];
+}
+function buildStuntCourse(seed) {
+  clearStuntCourse();
+  const r = rng(seed ^ 0x51a7);
+  for (const z of [-680, -1460, -2240]) {
+    const x = r() > 0.5 ? -5.8 : 5.8, f = trackFrame(z);
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.65, 10), new THREE.MeshStandardMaterial({ color: 0xff7925, metalness: 0.25, roughness: 0.55 }));
+    mesh.position.set(x + f.x, f.y + 0.45, z); mesh.rotation.set(f.pitch - 0.16, f.yaw, 0); scene.add(mesh);
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(5.25, 0.08, 1.1), new THREE.MeshBasicMaterial({ color: 0xffdf72 }));
+    stripe.position.set(x + f.x, f.y + 0.84, z - 3.8); stripe.rotation.set(f.pitch - 0.16, f.yaw, 0); mesh.add(stripe);
+    stuntRamps.push({ x, z, mesh, used: false });
+  }
+  for (const z of [-1050, -1880, -2650]) {
+    const f = trackFrame(z), group = new THREE.Group();
+    const postMat = new THREE.MeshStandardMaterial({ color: 0x35c9ff, emissive: 0x063d55 });
+    for (const x of [-8.3, 8.3]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.35, 5, 0.35), postMat); p.position.set(x, 2.5, 0); group.add(p); }
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(16.8, 0.35, 0.4), postMat); bar.position.y = 4.9; group.add(bar);
+    group.position.set(f.x, f.y, z); group.rotation.set(f.pitch, f.yaw, 0); scene.add(group);
+    stuntGates.push({ z, mesh: group, passed: false });
+  }
+}
 const crowd = makeCrowd(GOAL); scene.add(crowd.group);
 const coinGeo = new THREE.CylinderGeometry(0.5, 0.5, 0.12, 20).rotateX(Math.PI / 2);
 const coinMat = new THREE.MeshStandardMaterial({ color: 0xffc400, metalness: 1, roughness: 0.3, emissive: 0x553300 });
@@ -223,13 +249,13 @@ loadModels().then(() => setPlayer(G.idx));
 const police = makePolice(scene, { makeCar, lanes: LANES, beep });
 function begin(seed, ids, th = 'desert', vsComputer = false, duel = null) {
   if (th !== theme) buildTiles(th);
-  buildWorld(seed); gun.reset(seed); powers.reset(rng(seed + 99), GOAL); G.stage = null; G.combo = G.comboT = G.slow = 0;
+  buildWorld(seed); buildStuntCourse(seed); gun.reset(seed); powers.reset(rng(seed + 99), GOAL); G.stage = null; G.combo = G.comboT = G.slow = 0;
   Object.assign(G, { ammo: save.gun ? 1 : 0, reload: 0, immune: 0 }); // one free shot, crates add more
   for (const b of bots) scene.remove(b.mesh); bots = [];
   for (const id of [...remote.keys()]) dropRemote(id);
   G.ids = [...ids].sort(); G.idx = Math.max(0, G.ids.indexOf(net.id));
   Object.assign(G, { T: 0, cd: 3, coins: 0, over: 0, crashes: 0, hits: 0, ai: vsComputer, cool: 0, shake: 0, fin: {}, mode: 'count' });
-  Object.assign(G, { nitro: 0.3, boost: false, warn: false, duel, seed, track: [], sliding: false, punch: 0, driftTotal: 0, driftCombo: 1, driftTime: 0, elimTimer: 0, nearMisses: 0, nearScore: 0, hornDown: false, raceMode: duel ? 'duel' : (ids.length > 1 ? 'online' : selectedMode) });
+  Object.assign(G, { nitro: 0.3, boost: false, warn: false, duel, seed, track: [], sliding: false, punch: 0, driftTotal: 0, driftCombo: 1, driftTime: 0, elimTimer: 0, nearMisses: 0, nearScore: 0, hornDown: false, airY: 0, airV: 0, airtime: 0, jumps: 0, jumpScore: 0, speedTrapBest: 0, raceMode: duel ? 'duel' : (ids.length > 1 ? 'online' : selectedMode) });
   applyConditions();
   police.reset(GOAL);
   Object.assign(G.car, { x: vsComputer ? LANES[2] : LANES[G.idx % 4], z: 0, v: 0, st: 0 });
@@ -373,6 +399,26 @@ function drive(dt) {
   c.x += c.st * 9 * Math.min(1, c.v / 18) * (1 - (c.v / MAXV) * 0.35) * dt * 1.6 * k.grip * (G.sliding ? 0.65 : 1) * (weather === 'rain' ? 0.78 : 1);
   if (Math.abs(c.x) > 8.6) { c.v *= 1 - 0.8 * dt; G.shake = Math.max(G.shake, 0.3); } c.x = clamp(c.x, -9, 9);
   c.z -= c.v * dt;
+  // Stunt ramps launch the car; airborne time is simulated with gravity and a clean landing reward.
+  if (G.airY > 0 || G.airV > 0) {
+    G.airV -= 19 * dt; G.airY = Math.max(0, G.airY + G.airV * dt);
+    if (G.airY === 0 && G.airtime > 0) {
+      const score = Math.round(G.airtime * 420 + c.v * 2);
+      G.jumpScore += score; G.nitro = Math.min(1, G.nitro + Math.min(0.2, G.airtime * 0.035));
+      pop(`CLEAN LANDING · +${score} STUNT PTS`); beep(760, 0.16, 'triangle'); G.airtime = 0; G.airV = 0;
+    } else G.airtime += dt;
+  }
+  for (const ramp of stuntRamps) {
+    if (!ramp.used && Math.abs(c.z - ramp.z) < 7 && Math.abs(c.x - ramp.x) < 2.8 && c.v > 28) {
+      ramp.used = true; G.airV = 8.5 + Math.min(4, c.v * 0.045); G.airY = 0.05; G.jumps++;
+      G.shake = 0.45; pop('RAMP HIT · AIRBORNE!'); beep(520, 0.12, 'sawtooth');
+    }
+  }
+  for (const gate of stuntGates) if (!gate.passed && c.z <= gate.z) {
+    gate.passed = true; const speed = Math.round(c.v * 3.6); G.speedTrapBest = Math.max(G.speedTrapBest, speed);
+    const reward = Math.max(0, speed - 120) * 2; G.jumpScore += reward; G.nitro = Math.min(1, G.nitro + Math.min(0.12, reward / 5000));
+    pop(`SPEED TRAP · ${speed} KM/H · +${reward} PTS`); beep(880, 0.18, 'triangle');
+  }
   const drifting = G.sliding && Math.abs(c.st) > 0.28;
   if (drifting) {
     // Build a drift charge only while the car is moving quickly and the driver is holding a controlled slide.
@@ -407,7 +453,7 @@ function drive(dt) {
     }
     if (t.dir < 0 && !t.passed && z > c.z + 3) { t.passed = true; G.over++; }
     const dz = c.z - z, overlapX = 2.15 - Math.abs(t.x - c.x), overlapZ = (t.len / 2 + 2.15) - Math.abs(dz);
-    if (overlapX > 0 && overlapZ > 0) {
+    if (overlapX > 0 && overlapZ > 0 && G.airY < 1.15) {
       const impactSide = Math.sign(c.x - t.x) || (c.x <= 0 ? -1 : 1);
       if (powers.shielded()) {
         t.x = clamp(t.x - impactSide * (overlapX + 1.8), -8.7, 8.7);
@@ -444,7 +490,7 @@ function drive(dt) {
     if (!b.ghost) {
       const dx = c.x - b.x, dz = c.z - b.z;
       const ox = 2.25 - Math.abs(dx), oz = 4.9 - Math.abs(dz);
-      if (ox > 0 && oz > 0) {
+      if (ox > 0 && oz > 0 && G.airY < 1.15) {
         const side = Math.sign(b.x - c.x) || (c.x < 0 ? 1 : -1);
         const rearEnd = dz > 0 && c.v > b.v + 1;
         // Push the rival out of the player's path. Keep its steering target displaced too.
@@ -493,10 +539,10 @@ function end(kind) {
   }
   sfx.fanfare(done);
   $('#end').classList.toggle('victory', kind === 'finish');
-  G.cash = G.coins * 10 + G.over * 5 + Math.floor(G.driftTotal / 100) + Math.floor(G.nearScore / 100) + (kind === 'finish' ? (chase ? 700 : 200) : 0);
+  G.cash = G.coins * 10 + G.over * 5 + Math.floor(G.driftTotal / 100) + Math.floor(G.nearScore / 100) + Math.floor(G.jumpScore / 80) + (kind === 'finish' ? (chase ? 700 : 200) : 0);
   const field = 1 + bots.length + remote.size;
   save.cash += G.cash; save.races++; if (done && place === 1) save.wins++; save.over += G.over; save.distance += Math.min(GOAL, Math.max(0, -G.car.z));
-  save.drift = (save.drift || 0) + Math.floor(G.driftTotal); save.nearMisses = (save.nearMisses || 0) + G.nearMisses; save.xp = (save.xp || 0) + 100 + (done && place === 1 ? 100 : 0) + Math.floor(G.driftTotal / 20) + Math.floor(G.nearScore / 100); save.level = Math.floor(save.xp / 500) + 1;
+  save.drift = (save.drift || 0) + Math.floor(G.driftTotal); save.nearMisses = (save.nearMisses || 0) + G.nearMisses; save.xp = (save.xp || 0) + 100 + (done && place === 1 ? 100 : 0) + Math.floor(G.driftTotal / 20) + Math.floor(G.nearScore / 100) + Math.floor(G.jumpScore / 100); save.level = Math.floor(save.xp / 500) + 1;
   const day = new Date().toISOString().slice(0, 10), challenges = ['finish', 'coins', 'drift'];
   if (!save.daily || save.daily.date !== day) save.daily = { date: day, type: challenges[Math.floor(Date.now() / 86400000) % challenges.length], progress: 0, claimed: false };
   const daily = save.daily, dailyGoal = daily.type === 'finish' ? 1 : daily.type === 'coins' ? 12 : 1000;
@@ -512,7 +558,7 @@ function end(kind) {
   if (done) { G.fin[net.active ? net.id : 'me'] = G.T; if (net.active) net.send({ t: 'fin', id: net.id, time: G.T }); }
   const title = kind === 'busted' ? '🚓 BUSTED!' : chase && done ? '🚓 YOU ESCAPED!' : !done ? 'RACE OVER' : G.duel ? (place === 1 ? `🏆 YOU BEAT ${G.duel.name}!` : `🏁 ${G.duel.name} WINS`) : place === 1 ? '🏆 YOU WIN!' : `🏁 YOU FINISHED ${['', '1st', '2nd', '3rd'][place] || place + 'th'}`;
   $('#etitle').textContent = title;
-  $('#estats').textContent = `Time ${fmt(G.T)}\nCoins ${G.coins}   Overtakes ${G.over}\nDrift ${Math.floor(G.driftTotal)} pts · Near misses ${G.nearMisses} · Rival hits ${G.hits}\nXP +${100 + Math.floor(G.driftTotal / 20)} · Level ${save.level}\nCash +${G.cash}  (total ${save.cash})`;
+  $('#estats').textContent = `Time ${fmt(G.T)}\nCoins ${G.coins}   Overtakes ${G.over}\nDrift ${Math.floor(G.driftTotal)} pts · Near misses ${G.nearMisses} · Rival hits ${G.hits}\nJumps ${G.jumps} · Stunt ${G.jumpScore} pts · Best speed trap ${G.speedTrapBest} km/h\nXP +${100 + Math.floor(G.driftTotal / 20) + Math.floor(G.jumpScore / 100)} · Level ${save.level}\nCash +${G.cash}  (total ${save.cash})`;
   if (G.stage !== null) $('#estats').textContent += careerMap.result(G.stage, done, place, G.coins, G.crashes);
   $('#ad2x').disabled = !G.cash; $('#ad2x').textContent = `📺 Double it: +${G.cash}`; $('#retry').hidden = net.active && !net.host;
   renderResults();
@@ -638,7 +684,7 @@ function update(dt) {
     if (k.mesh) { const f = trackFrame(k.z); k.mesh.visible = vis; k.mesh.position.set(k.x + f.x, 1 + f.y, k.z); k.mesh.rotation.set(f.pitch, G.T * 3 + f.yaw, 0); }
   }
   const playerFrame = trackFrame(c.z);
-  player.position.set(c.x + playerFrame.x, playerFrame.y, c.z); G.punch += ((G.boost ? 15 : 0) - G.punch) * Math.min(1, dt * 6);
+  player.position.set(c.x + playerFrame.x, playerFrame.y + G.airY, c.z); G.punch += ((G.boost ? 15 : 0) - G.punch) * Math.min(1, dt * 6);
   const yaw = playerFrame.yaw - c.st * (G.sliding && G.mode === 'race' ? 0.55 : 0.18);
   player.rotation.y += (yaw - player.rotation.y) * Math.min(1, dt * 10);
   player.rotation.x += (playerFrame.pitch - player.rotation.x) * Math.min(1, dt * 8);
