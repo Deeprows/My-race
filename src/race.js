@@ -5,26 +5,41 @@ export const GARAGE = [ // top speed m/s, acceleration, handling
   { name: 'Blaze', type: 'sport', color: 0xff7a00, max: 81, acc: 22, grip: 0.9 },
   { name: 'Titan', type: 'suv', color: 0x20a040, max: 70, acc: 23, grip: 1.25 }
 ];
+// name, paint, top speed m/s, acceleration
 export const RIVALS = [
-  { name: 'NOVA', color: 0x18b5d6, top: 60, acc: 25 },
-  { name: 'BLAZE', color: 0xf2c200, top: 65, acc: 22 },
-  { name: 'APEX', color: 0x222222, top: 69, acc: 20 }
-];
-// Rival driver: looks ahead, picks the clearest lane, brakes if boxed in, eases off when far ahead.
-export function driveRival(b, dt, playerZ, traffic, tz, lanes, goal) {
+  ['NOVA', 0x18b5d6, 61, 26], ['BLAZE', 0xf2c200, 66, 23], ['APEX', 0x222222, 73, 20], ['VORTEX', 0x8e44ad, 64, 24],
+  ['TITAN', 0x20a040, 68, 19], ['FALCON', 0xeeeeee, 70, 21], ['SHADOW', 0x3b4252, 72, 18], ['PHANTOM', 0x9fb4c7, 63, 25],
+  ['ROCKET', 0xff7a00, 71, 22], ['STORM', 0x1f6fe0, 67, 22], ['COBRA', 0x7ac143, 69, 23]
+].map(([name, color, top, acc]) => ({ name, color, top, acc }));
+// Rival driver: picks the clearest lane, queues behind slower cars, crashes into traffic, uses nitro and catches up.
+export function driveRival(b, dt, playerZ, traffic, tz, lanes, goal, others) {
   if (b.finishTime !== null) { b.v = Math.max(0, b.v - 30 * dt); b.z -= b.v * dt; return; }
-  const gap = x => Math.min(200, ...traffic.filter(t => Math.abs(t.x - x) < 2).map(t => ({ d: b.z - tz(t), t }))
-    .filter(o => o.d > -4).map(o => (o.t.dir > 0 ? o.d * 0.5 : o.d)));
+  const gap = x => {
+    let g = 200;
+    for (const t of traffic) { if (Math.abs(t.x - x) >= 2) continue; const d = b.z - tz(t); if (d > -4) g = Math.min(g, t.dir > 0 ? d * 0.45 : d); }
+    for (const o of others) { if (o === b || Math.abs(o.x - x) >= 2) continue; const d = b.z - o.z; if (d > -4) g = Math.min(g, d + 12); }
+    return g;
+  };
+  b.hit = Math.max(0, b.hit - dt); b.crash = Math.max(0, (b.crash || 0) - dt); b.boost = Math.max(0, (b.boost || 0) - dt);
   if ((b.think -= dt) <= 0) {
-    b.think = 0.35;
+    b.think = 0.2 + Math.random() * 0.25;
     const score = x => gap(x) - Math.abs(x - b.x) * 3;
     b.lane = lanes.filter(x => Math.abs(x - b.x) < 5).reduce((a, x) => (score(x) > score(a) ? x : a), b.lane);
+    if (!b.boost && Math.random() < 0.03 && b.z > playerZ - 30) b.boost = 2.5;
   }
   const lead = b.z - playerZ; // positive: rival is behind
-  const top = b.top + (lead > 40 ? 7 : lead < -80 ? -7 : 0);
-  if (gap(b.x) < 14) b.v -= 30 * dt; else b.v += b.acc * (1 - b.v / (top * 1.15)) * dt;
+  const top = b.top + (lead > 30 ? 9 : lead < -70 ? -8 : 0) + (b.boost ? 10 : 0);
+  if (gap(b.x) < 14) b.v -= 22 * dt; else b.v += b.acc * (b.boost ? 1.6 : 1) * (1 - b.v / (top * 1.15)) * dt;
   b.v = Math.min(top, Math.max(12, b.v));
+  for (const o of others) { // never drive through the car in front
+    if (o === b) continue;
+    const dz = b.z - o.z, dx = b.x - o.x;
+    if (Math.abs(dx) < 2.1 && dz > 0 && dz < 5.2) b.v = Math.min(b.v, Math.max(12, o.v * 0.97));
+    if (Math.abs(dx) < 2 && Math.abs(dz) < 4.6) b.x += (Math.sign(dx) || (b.x < 0 ? 1 : -1)) * 3 * dt;
+  }
+  if (!b.crash) for (const t of traffic) if (Math.abs(tz(t) - b.z) < t.len / 2 + 2 && Math.abs(t.x - b.x) < 1.9) { b.crash = 1.5; b.v *= 0.6; break; }
   b.x += Math.max(-8 * dt, Math.min(8 * dt, b.lane - b.x));
+  b.x = Math.max(-8.7, Math.min(8.7, b.x));
   b.z -= b.v * dt;
 }
 export function makeCrowd(goal) {
