@@ -6,6 +6,8 @@ import { loadModels } from './models.js';
 import { makeCar, spinCar, makeTile, fillHill, CAR_LEN, TILE } from './assets.js';
 import { GARAGE, RIVALS, driveRival, makeCrowd, confetti } from './race.js';
 import { makePowerups } from './powerups.js';
+import { makePolice } from './police.js';
+import { makeFx } from './fx.js';
 import { makeCareerMap } from './careermap.js';
 import * as sfx from './sfx.js';
 import { decorate } from './scenery.js';
@@ -43,6 +45,7 @@ $('#app').appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(65, viewW() / viewH(), 0.1, 2500);
 scene.fog = new THREE.Fog(0xc9d6e3, 120, 700);
+const fx = makeFx(scene);
 scene.environment = skyReflections(renderer);
 scene.environmentIntensity = 0.75;
 const sky = makeSky(); scene.add(sky);
@@ -137,6 +140,7 @@ let popTimer;
 function pop(text) { const p = $('#pop'); p.textContent = text; p.classList.remove('show'); void p.offsetWidth; p.classList.add('show'); clearTimeout(popTimer); popTimer = setTimeout(() => p.classList.remove('show'), 900); }
 const impacts = [];
 function collisionImpact(x, z, heavy = false) {
+  fx.spark(arguments[0], arguments[1]);
   sfx.crash(heavy);
   const group = new THREE.Group(); group.position.set(x, 0.9, z); scene.add(group);
   const sparks = new THREE.Group(); group.add(sparks);
@@ -183,6 +187,7 @@ const powers = makePowerups(scene, LANES);
 buildWorld(7); setPlayer(0);
 loadModels().then(() => setPlayer(G.idx));
 
+const police = makePolice(scene, { makeCar, lanes: LANES, beep });
 function begin(seed, ids, th = 'desert', vsComputer = false, duel = null) {
   if (th !== theme) buildTiles(th);
   buildWorld(seed); gun.reset(seed); powers.reset(rng(seed + 99), GOAL); G.stage = null; G.combo = G.comboT = G.slow = 0;
@@ -191,15 +196,16 @@ function begin(seed, ids, th = 'desert', vsComputer = false, duel = null) {
   for (const id of [...remote.keys()]) dropRemote(id);
   G.ids = [...ids].sort(); G.idx = Math.max(0, G.ids.indexOf(net.id));
   Object.assign(G, { T: 0, cd: 3, coins: 0, over: 0, crashes: 0, hits: 0, ai: vsComputer, cool: 0, shake: 0, fin: {}, mode: 'count' });
-  Object.assign(G, { nitro: 0.3, boost: false, warn: false, duel, seed, track: [], driftTotal: 0, driftCombo: 1, driftTime: 0, elimTimer: 0, nearMisses: 0, nearScore: 0, hornDown: false, raceMode: duel ? 'duel' : (ids.length > 1 ? 'online' : selectedMode) });
+  Object.assign(G, { nitro: 0.3, boost: false, warn: false, duel, seed, track: [], sliding: false, punch: 0, driftTotal: 0, driftCombo: 1, driftTime: 0, elimTimer: 0, nearMisses: 0, nearScore: 0, hornDown: false, raceMode: duel ? 'duel' : (ids.length > 1 ? 'online' : selectedMode) });
   applyConditions();
+  police.reset(GOAL);
   Object.assign(G.car, { x: vsComputer ? LANES[2] : LANES[G.idx % 4], z: 0, v: 0, st: 0 });
   setPlayer(G.idx);
   if (duel) { // 1-on-1: the challenged driver starts beside you
     const mesh = makeCar(duel.color, false, 'sport'); mesh.position.set(LANES[3], 0, 0); scene.add(mesh); // opponents use the same -Z-facing geometry as traffic
     if (duel.ghost) mesh.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity *= 0.5; o.castShadow = false; } });
     addRaceNumber(mesh); bots.push({ ...duel, mesh, x: LANES[3], lane: LANES[3], z: 0, v: 0, think: 0, hit: 0, finishTime: null });
-  } else if (G.ai) { // 3 x 4 starting grid; you start on the back row
+  } else if (G.ai && G.raceMode !== 'police') { // 3 x 4 starting grid; you start on the back row
     const grid = [-14, -7, 0].flatMap(z => LANES.map(x => ({ x, z }))).filter(p => !(p.z === 0 && p.x === LANES[2]));
     const difficultyScale = ({ easy: 0.82, normal: 1, hard: 1.16 })[settings().difficulty] || 1;
     RIVALS.forEach((d, i) => { const { x, z } = grid[i], mesh = makeCar(d.color, false, 'sport'); addRaceNumber(mesh); mesh.position.set(x, 0, z); scene.add(mesh); bots.push({ ...d, top: d.top * difficultyScale, acc: d.acc * difficultyScale, mesh, x, lane: x, z, v: 0, think: Math.random() * 0.4, hit: 0, finishTime: null }); });
@@ -318,13 +324,17 @@ function drive(dt) {
   if (G.boost && !wasBoost) sfx.nitro();
   const top = k.max * (G.boost ? 1.25 : 1);
   c.v += i.gas || G.boost ? k.acc * (G.boost ? 2 : 1) * (1 - c.v / (top * 1.15)) * dt : -5 * dt;
-  if (i.brake) c.v -= 45 * dt;
+  const turning = Math.abs(i.steer) > 0.35;
+  if (i.brake && turning && c.v > 25) G.sliding = true;
+  if (!turning || c.v < 18 || G.boost || Math.abs(c.x) >= 8.6) G.sliding = false;
+  if (i.brake) c.v -= (G.sliding ? 8 : 45) * dt;
   c.v = clamp(c.v, 0, Math.max(top, Math.min(c.v, k.max * 1.25) - 20 * dt)); // boost speed fades out smoothly
   c.st += (i.steer - c.st) * Math.min(1, dt * 8);
-  c.x += c.st * 9 * Math.min(1, c.v / 18) * (1 - (c.v / MAXV) * 0.35) * dt * 1.6 * k.grip * (weather === 'rain' ? 0.78 : 1);
+  c.x += c.st * 9 * Math.min(1, c.v / 18) * (1 - (c.v / MAXV) * 0.35) * dt * 1.6 * k.grip * (G.sliding ? 0.65 : 1) * (weather === 'rain' ? 0.78 : 1);
   if (Math.abs(c.x) > 8.6) { c.v *= 1 - 0.8 * dt; G.shake = Math.max(G.shake, 0.3); } c.x = clamp(c.x, -9, 9);
   c.z -= c.v * dt;
-  const drifting = Math.abs(c.st) > 0.52 && c.v > 22 && Math.abs(c.x) < 8.2 && !G.boost;
+  const drifting = G.sliding;
+  if (drifting) G.nitro = Math.min(1, G.nitro + 0.18 * dt);
   if (drifting) {
     G.driftTime += dt; G.driftCombo = Math.min(5, 1 + Math.floor(G.driftTime / 1.1));
     G.driftTotal += Math.round(c.v * Math.abs(c.st) * G.driftCombo * dt * 2.2);
@@ -370,10 +380,19 @@ function drive(dt) {
     sfx.nitro(); pop({ shield: 'SHIELD ON!', magnet: 'COIN MAGNET!', nitro: 'NITRO FULL!' }[name]);
   });
   for (const k of coinList) if (!k.got && Math.abs(k.z - c.z) < 2 && Math.abs(k.x - c.x) < 1.6) { k.got = true; G.coins++; G.nitro = Math.min(1, G.nitro + 0.015); sfx.coin(); k.mesh && (k.mesh.visible = false); }
+  if (G.raceMode === 'police') for (const e of police.update(dt, c, G.crashes)) {
+    if (e.text) pop(e.text);
+    if (e.ram || e.crash) {
+      collisionImpact(e.x, e.z, !!e.crash); G.shake = 1;
+      if (!powers.shielded()) { c.v *= e.crash ? 0.35 : 0.8; if (e.crash) G.crashes++; }
+    }
+    if (e.busted) return end('busted');
+  }
   if (G.crashes >= MAX_CRASH) end('wrecked'); else if (-c.z >= GOAL) end('finish');
 }
 function end(kind) {
-  G.mode = 'end'; powers.hide();
+  G.mode = 'end'; powers.hide(); police.hide();
+  const chase = G.raceMode === 'police';
   const done = kind === 'finish', ahead = Object.values(G.fin).filter(t => t < G.T).length, place = ahead + 1;
   $('#hud').hidden = true;
   if (done) {
@@ -381,7 +400,7 @@ function end(kind) {
   }
   sfx.fanfare(done);
   $('#end').classList.toggle('victory', kind === 'finish');
-  G.cash = G.coins * 10 + G.over * 5 + Math.floor(G.driftTotal / 100) + Math.floor(G.nearScore / 100) + (kind === 'finish' ? 200 : 0);
+  G.cash = G.coins * 10 + G.over * 5 + Math.floor(G.driftTotal / 100) + Math.floor(G.nearScore / 100) + (kind === 'finish' ? (chase ? 700 : 200) : 0);
   const field = 1 + bots.length + remote.size;
   save.cash += G.cash; save.races++; if (done && place === 1) save.wins++; save.over += G.over; save.distance += Math.min(GOAL, Math.max(0, -G.car.z));
   save.drift = (save.drift || 0) + Math.floor(G.driftTotal); save.nearMisses = (save.nearMisses || 0) + G.nearMisses; save.xp = (save.xp || 0) + 100 + (done && place === 1 ? 100 : 0) + Math.floor(G.driftTotal / 20) + Math.floor(G.nearScore / 100); save.level = Math.floor(save.xp / 500) + 1;
@@ -393,12 +412,12 @@ function end(kind) {
   save.achievements ||= [];
   const award = (id, ok) => { if (ok && !save.achievements.includes(id)) { save.achievements.push(id); pop('ACHIEVEMENT UNLOCKED · ' + id.toUpperCase()); } };
   award('first-race', save.races >= 1); award('champion', save.wins >= 5); award('overtaker', save.over >= 50); award('drift-master', save.drift >= 5000); award('close-call', save.nearMisses >= 10);
-  save.history = [{ at: Date.now(), mode: G.duel ? 'Duel' : net.active ? 'Online' : (G.raceMode === 'timetrial' ? 'Time Trial' : G.raceMode === 'elimination' ? 'Elimination' : 'Grand Prix'), opp: G.duel?.name, theme, place: done ? place : 0, field, time: G.T, coins: G.coins, over: G.over }, ...save.history].slice(0, 20);
-  if (done && (!save.bestTime || G.T < save.bestTime)) save.bestTime = G.T;
-  if (done && !net.active && (!save.ghost || G.T < save.ghost.time)) save.ghost = { seed: G.seed, theme, time: G.T, pts: [...G.track, [Math.round(G.car.x * 10), -GOAL * 10]] };
+  save.history = [{ at: Date.now(), mode: G.duel ? 'Duel' : net.active ? 'Online' : (G.raceMode === 'timetrial' ? 'Time Trial' : G.raceMode === 'elimination' ? 'Elimination' : chase ? 'Police chase' : 'Grand Prix'), opp: G.duel?.name, theme, place: done ? place : 0, field, time: G.T, coins: G.coins, over: G.over }, ...save.history].slice(0, 20);
+  if (done && !chase && (!save.bestTime || G.T < save.bestTime)) save.bestTime = G.T;
+  if (done && !chase && !net.active && (!save.ghost || G.T < save.ghost.time)) save.ghost = { seed: G.seed, theme, time: G.T, pts: [...G.track, [Math.round(G.car.x * 10), -GOAL * 10]] };
   persist();
   if (done) { G.fin[net.active ? net.id : 'me'] = G.T; if (net.active) net.send({ t: 'fin', id: net.id, time: G.T }); }
-  const title = !done ? 'RACE OVER' : G.duel ? (place === 1 ? `🏆 YOU BEAT ${G.duel.name}!` : `🏁 ${G.duel.name} WINS`) : place === 1 ? '🏆 YOU WIN!' : `🏁 YOU FINISHED ${['', '1st', '2nd', '3rd'][place] || place + 'th'}`;
+  const title = kind === 'busted' ? '🚓 BUSTED!' : chase && done ? '🚓 YOU ESCAPED!' : !done ? 'RACE OVER' : G.duel ? (place === 1 ? `🏆 YOU BEAT ${G.duel.name}!` : `🏁 ${G.duel.name} WINS`) : place === 1 ? '🏆 YOU WIN!' : `🏁 YOU FINISHED ${['', '1st', '2nd', '3rd'][place] || place + 'th'}`;
   $('#etitle').textContent = title;
   $('#estats').textContent = `Time ${fmt(G.T)}\nCoins ${G.coins}   Overtakes ${G.over}\nDrift ${Math.floor(G.driftTotal)} pts · Near misses ${G.nearMisses} · Rival hits ${G.hits}\nXP +${100 + Math.floor(G.driftTotal / 20)} · Level ${save.level}\nCash +${G.cash}  (total ${save.cash})`;
   if (G.stage !== null) $('#estats').textContent += careerMap.result(G.stage, done, place, G.coins, G.crashes);
@@ -440,7 +459,7 @@ function updateCamera(c, sh) {
   } else {
     camera.position.set(c.x * 0.9 + jx, 2.7 + jy, c.z + 6.4); camera.lookAt(c.x * 0.9, 1.05, c.z - 10);
   }
-  camera.fov = fov + (G.boost && G.mode === 'race' ? 9 : 0); camera.updateProjectionMatrix();
+  camera.fov = fov + (G.mode === 'race' ? G.punch : 0); camera.updateProjectionMatrix();
 }
 function fire() { // hits the nearest car ahead in your lane
   if (G.mode !== 'race' || !save.gun || G.reload > 0) return;
@@ -512,7 +531,10 @@ function update(dt) {
     if (vis && !k.mesh) { k.mesh = new THREE.Mesh(coinGeo, coinMat); k.mesh.position.set(k.x, 1, k.z); scene.add(k.mesh); }
     if (k.mesh) { k.mesh.visible = vis; k.mesh.rotation.y = G.T * 3; }
   }
-  player.position.set(c.x, 0, c.z); player.rotation.y = -c.st * 0.18; spinCar(player, c.v, dt);
+  player.position.set(c.x, 0, c.z); G.punch += ((G.boost ? 15 : 0) - G.punch) * Math.min(1, dt * 6);
+  const yaw = -c.st * (G.sliding && G.mode === 'race' ? 0.55 : 0.18);
+  player.rotation.y += (yaw - player.rotation.y) * Math.min(1, dt * 10);
+  fx.update(dt, { car: c, boost: G.boost, sliding: G.sliding, racing: G.mode === 'race' }); spinCar(player, c.v, dt);
   if (G.boost && G.mode === 'race') player.userData.fl?.forEach(f => { f.scale.set(1.8, 3, 1.8); f.position.z = player.userData.fz + 1.8; }); else player.userData.fl?.forEach(f => f.scale.set(1, f.scale.y, 1));
   const now = performance.now();
   for (const [id, r] of remote) {
@@ -574,6 +596,7 @@ $('#join').onclick = async () => { initAudio(); lockLandscape(); try { say('Join
 $('#go').onclick = () => { const seed = Date.now() & 0xffffff, ids = net.ids(); net.send({ t: 'start', seed, ids, theme: pick }); begin(seed, ids, pick); };
 let lastStage;
 function startStage(i, stage) {
+  $('#raceMode').value = 'grandprix'; // career stages always race rivals
   const [, th, sky, speed] = (lastStage = stage), mode = selectedMode;
   initAudio(); lockLandscape();
   pick = th; weather = sky; $('#weather').value = sky; $('#theme').textContent = 'Scene: ' + th[0].toUpperCase() + th.slice(1);
@@ -585,8 +608,11 @@ function startStage(i, stage) {
 }
 const careerMap = makeCareerMap({ getSave: () => save, persist, start: startStage });
 const mapBtn = document.createElement('button'); mapBtn.textContent = '🗺 Career map'; mapBtn.className = 'sec'; mapBtn.onclick = careerMap.open;
-const startRow = document.createElement('div'); startRow.style.cssText = 'display:grid;grid-template-columns:3fr 2fr;gap:8px';
-$('#solo').before(startRow); startRow.append($('#solo'), mapBtn);
+$('#careerBtn').before(mapBtn);
+// Home groups: one sheet at a time replaces the button grid.
+const openSheet = name => { for (const el of document.querySelectorAll('.sheet')) el.hidden = el.id !== 'sh-' + name; $('.menu-grid').hidden = !!name; $('#stats') && ($('#stats').hidden = !!name); };
+for (const b of document.querySelectorAll('[data-open]')) b.onclick = () => openSheet(b.dataset.open);
+for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => openSheet('');
 function startDuel(rival) {
   initAudio(); lockLandscape();
   const g = rival.ghost;
@@ -646,4 +672,4 @@ const social = initSocial({
   onDuel: startDuel, onInvite: invite
 });
 const invited = new URLSearchParams(location.search).get('room');
-if (invited) { $('#code').value = invited.slice(0, 4).toUpperCase(); say('You have been challenged! Tap Join to race.'); }
+if (invited) { $('#code').value = invited.slice(0, 4).toUpperCase(); openSheet('friends'); say('You have been challenged! Tap Join to race.'); }
