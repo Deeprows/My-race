@@ -259,7 +259,7 @@ function buildWorld(seed) {
   for (let z = -60; z > -GOAL + 40; z -= 60 + r() * 50) { const x = LANES[(r() * 4) | 0]; for (let n = 0; n < 5; n++) coinList.push({ x, z: z - n * 6, mesh: null, got: false }); }
 }
 const tz = t => t.z0 + t.dir * t.v * G.T; // traffic is a pure function of race time, so every player sees the same cars
-function setPlayer(idx, k = myCar()) { if (player) scene.remove(player); player = makeCar(k.color, true, k.type, true); addRaceNumber(player); if (save.gun) addBarrels(player); player.userData.headlights = [-0.62, 0.62].map(x => { const l = new THREE.PointLight(0xc9e0ff, 0, 58, 2); l.position.set(x, 1.05, -2.1); player.add(l); return l; }); scene.add(player); applyConditions(); }
+function setPlayer(idx, k = myCar()) { if (player) scene.remove(player); const paintIndex = save.paint?.[idx] ?? 0; const paintOwned = save.paintOwned?.[idx] || [0]; const palette = [null, 0xe52b35, 0x1677ff, 0x75e044, 0x202638, 0xf1f2f4, 0xffbd32]; const paint = paintOwned.includes(paintIndex) ? palette[paintIndex] : null; player = makeCar(paint ?? k.color, true, k.type, true); addRaceNumber(player); if (save.gun) addBarrels(player); player.userData.headlights = [-0.62, 0.62].map(x => { const l = new THREE.PointLight(0xc9e0ff, 0, 58, 2); l.position.set(x, 1.05, -2.1); player.add(l); return l; }); scene.add(player); applyConditions(); }
 const gun = makeGun(scene, GOAL, LANES);
 const powers = makePowerups(scene, LANES);
 buildWorld(7); setPlayer(0);
