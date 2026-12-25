@@ -133,10 +133,10 @@ buildTiles('coast');
 
 const finish = makeFinish(GOAL); scene.add(finish.group);
 // Trackside stunt ramps and speed-trap gates, positioned in track-local coordinates.
-let stuntRamps = [], stuntGates = [];
+let stuntRamps = [], stuntGates = [], oilSlicks = [];
 function clearStuntCourse() {
-  for (const o of [...stuntRamps, ...stuntGates]) scene.remove(o.mesh);
-  stuntRamps = []; stuntGates = [];
+  for (const o of [...stuntRamps, ...stuntGates, ...oilSlicks]) scene.remove(o.mesh);
+  stuntRamps = []; stuntGates = []; oilSlicks = [];
 }
 function buildStuntCourse(seed) {
   clearStuntCourse();
@@ -156,6 +156,17 @@ function buildStuntCourse(seed) {
     const bar = new THREE.Mesh(new THREE.BoxGeometry(16.8, 0.35, 0.4), postMat); bar.position.y = 4.9; group.add(bar);
     group.position.set(f.x, f.y, z); group.rotation.set(f.pitch, f.yaw, 0); scene.add(group);
     stuntGates.push({ z, mesh: group, passed: false });
+  }
+  // Oil slicks create a visible risk/reward obstacle on the racing line.
+  for (const [i, z] of [-430, -1160, -1840, -2520].entries()) {
+    const x = [-6, -2, 2, 6][(i * 3 + (seed >>> 2)) % 4], f = trackFrame(z);
+    const group = new THREE.Group();
+    const oil = new THREE.Mesh(new THREE.CylinderGeometry(2.05, 2.05, 0.055, 28), new THREE.MeshStandardMaterial({ color: 0x10151c, roughness: 0.18, metalness: 0.55, transparent: true, opacity: 0.88 }));
+    oil.position.y = 0.045; group.add(oil);
+    const warning = new THREE.Mesh(new THREE.TorusGeometry(2.08, 0.075, 6, 28), new THREE.MeshBasicMaterial({ color: 0xffa52e }));
+    warning.rotation.x = Math.PI / 2; warning.position.y = 0.08; group.add(warning);
+    group.position.set(f.x + x, f.y, z); group.rotation.y = f.yaw; scene.add(group);
+    oilSlicks.push({ x, z, mesh: group, hit: false });
   }
 }
 const crowd = makeCrowd(GOAL); scene.add(crowd.group);
@@ -255,7 +266,7 @@ function begin(seed, ids, th = 'desert', vsComputer = false, duel = null) {
   for (const id of [...remote.keys()]) dropRemote(id);
   G.ids = [...ids].sort(); G.idx = Math.max(0, G.ids.indexOf(net.id));
   Object.assign(G, { T: 0, cd: 3, coins: 0, over: 0, crashes: 0, hits: 0, ai: vsComputer, cool: 0, shake: 0, fin: {}, mode: 'count' });
-  Object.assign(G, { nitro: 0.3, boost: false, warn: false, duel, seed, track: [], sliding: false, punch: 0, driftTotal: 0, driftCombo: 1, driftTime: 0, elimTimer: 0, nearMisses: 0, nearScore: 0, hornDown: false, airY: 0, airV: 0, airtime: 0, jumps: 0, jumpScore: 0, speedTrapBest: 0, raceMode: duel ? 'duel' : (ids.length > 1 ? 'online' : selectedMode) });
+  Object.assign(G, { nitro: 0.3, boost: false, warn: false, duel, seed, track: [], sliding: false, punch: 0, driftTotal: 0, driftCombo: 1, driftTime: 0, elimTimer: 0, nearMisses: 0, nearScore: 0, hornDown: false, airY: 0, airV: 0, airtime: 0, jumps: 0, jumpScore: 0, speedTrapBest: 0, oilHits: 0, raceMode: duel ? 'duel' : (ids.length > 1 ? 'online' : selectedMode) });
   applyConditions();
   police.reset(GOAL);
   Object.assign(G.car, { x: vsComputer ? LANES[2] : LANES[G.idx % 4], z: 0, v: 0, st: 0 });
@@ -424,6 +435,12 @@ function drive(dt) {
     const reward = Math.max(0, speed - 120) * 2; G.jumpScore += reward; G.nitro = Math.min(1, G.nitro + Math.min(0.12, reward / 5000));
     pop(`SPEED TRAP · ${speed} KM/H · +${reward} PTS`); beep(880, 0.18, 'triangle');
   }
+  for (const slick of oilSlicks) if (!slick.hit && G.airY < 0.8 && Math.abs(c.z - slick.z) < 4.5 && Math.abs(c.x - slick.x) < 2.15) {
+    slick.hit = true; G.oilHits++; c.v *= 0.78;
+    c.st = clamp(c.st + (c.x < slick.x ? -0.72 : 0.72), -1, 1);
+    G.shake = Math.max(G.shake, 0.65); pop('OIL SLICK! STEERING LOST'); beep(145, 0.22, 'sawtooth');
+    if (settings().vibrationEnabled && navigator.vibrate) navigator.vibrate(100);
+  }
   const drifting = G.sliding && Math.abs(c.st) > 0.28;
   if (drifting) {
     // Build a drift charge only while the car is moving quickly and the driver is holding a controlled slide.
@@ -568,7 +585,7 @@ function end(kind) {
   if (done) { G.fin[net.active ? net.id : 'me'] = G.T; if (net.active) net.send({ t: 'fin', id: net.id, time: G.T }); }
   const title = kind === 'busted' ? '🚓 BUSTED!' : chase && done ? '🚓 YOU ESCAPED!' : bossRace && done && place === 1 ? '👑 BOSS DEFEATED!' : bossRace && done ? '⚔ BOSS WINS · TRY AGAIN' : !done ? 'RACE OVER' : G.duel ? (place === 1 ? `🏆 YOU BEAT ${G.duel.name}!` : `🏁 ${G.duel.name} WINS`) : place === 1 ? '🏆 YOU WIN!' : `🏁 YOU FINISHED ${['', '1st', '2nd', '3rd'][place] || place + 'th'}`;
   $('#etitle').textContent = title;
-  $('#estats').textContent = `Time ${fmt(G.T)}\nCoins ${G.coins}   Overtakes ${G.over}\nDrift ${Math.floor(G.driftTotal)} pts · Near misses ${G.nearMisses} · Rival hits ${G.hits}\nJumps ${G.jumps} · Stunt ${G.jumpScore} pts · Best speed trap ${G.speedTrapBest} km/h\nXP +${100 + Math.floor(G.driftTotal / 20) + Math.floor(G.jumpScore / 100)} · Level ${save.level}\nCash +${G.cash}  (total ${save.cash})`;
+  $('#estats').textContent = `Time ${fmt(G.T)}\nCoins ${G.coins}   Overtakes ${G.over}\nDrift ${Math.floor(G.driftTotal)} pts · Near misses ${G.nearMisses} · Rival hits ${G.hits}\nJumps ${G.jumps} · Stunt ${G.jumpScore} pts · Best speed trap ${G.speedTrapBest} km/h · Oil hits ${G.oilHits}\nXP +${100 + Math.floor(G.driftTotal / 20) + Math.floor(G.jumpScore / 100)} · Level ${save.level}\nCash +${G.cash}  (total ${save.cash})`;
   if (G.stage !== null) $('#estats').textContent += careerMap.result(G.stage, done, place, G.coins, G.crashes);
   $('#ad2x').disabled = !G.cash; $('#ad2x').textContent = `📺 Double it: +${G.cash}`; $('#retry').hidden = net.active && !net.host;
   renderResults();
