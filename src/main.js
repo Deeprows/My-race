@@ -84,7 +84,7 @@ function applySky(th) { // photographed sky for city and industrial, drawn sky e
   scene.backgroundRotation.y = scene.environmentRotation.y = s ? Math.PI / 2 : 0;
   sky.visible = !s; mountains.visible = th === 'coast' || th === 'desert';
 }
-loadSkies(renderer, name => { if (name === theme) applySky(theme); });
+loadSkies(renderer, name => { if (name === theme) { applySky(theme); applyConditions(); } });
 function buildTiles(th) {
   theme = th; scene.fog.color.setHex(LOOK[th][0]); dl.color.setHex(LOOK[th][1]); for (const t of tiles) scene.remove(t);
   applySky(th);
