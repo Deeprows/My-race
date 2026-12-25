@@ -361,28 +361,27 @@ function drive(dt) {
       const impactSide = Math.sign(c.x - t.x) || (c.x <= 0 ? -1 : 1);
       if (powers.shielded()) {
         t.x = clamp(t.x - impactSide * (overlapX + 1.8), -8.7, 8.7);
-        collisionImpact((c.x + t.x) / 2, (c.z + z) / 2, false);
+        if (G.cool <= 0) { G.cool = 0.32; collisionImpact((c.x + t.x) / 2, (c.z + z) / 2, false); }
       } else {
         // Separate the vehicles immediately so their bodywork can never interpenetrate.
         const rearEnd = t.dir < 0 && dz > 0 && c.v > t.v + 2;
         const headOn = t.dir > 0;
+        const freshHit = G.cool <= 0;
         if (overlapX < overlapZ || rearEnd || headOn) {
           const shove = Math.max(1.8, overlapX + 1.35);
           t.x = clamp(t.x - impactSide * shove, -8.7, 8.7);
           if (rearEnd) {
             t.x = clamp(t.x + (t.x >= c.x ? 1 : -1) * 1.25, -8.7, 8.7);
-            c.v *= 0.9;
-            G.hits++;
+            if (freshHit) { c.v *= 0.9; G.hits++; }
           } else if (headOn) {
-            G.crashes++; G.comboT = 0; c.v *= 0.48; G.crashes = Math.min(MAX_CRASH, G.crashes);
-            if (settings().vibrationEnabled && navigator.vibrate) navigator.vibrate(180);
-          } else c.v *= 0.82;
-        } else {
+            if (freshHit) { G.crashes++; G.comboT = 0; c.v *= 0.48; if (settings().vibrationEnabled && navigator.vibrate) navigator.vibrate(180); }
+          } else if (freshHit) c.v *= 0.82;
+        } else if (freshHit) {
           // A front/rear overlap is resolved longitudinally when a lateral escape is not possible.
           c.z += dz > 0 ? overlapZ + 0.08 : -(overlapZ + 0.08);
           c.v *= headOn ? 0.52 : 0.78;
         }
-        if (G.cool <= 0) {
+        if (freshHit) {
           G.cool = 0.38; collisionImpact((c.x + t.x) / 2, (c.z + z) / 2, headOn);
           G.shake = headOn ? 1.2 : 0.85;
           if (headOn) pop('HARD COLLISION!');
@@ -402,10 +401,13 @@ function drive(dt) {
         const shove = Math.max(2.1, ox + 1.2);
         b.x = clamp(b.x + side * shove, -8.7, 8.7);
         b.lane = clamp((b.lane ?? b.x) + side * 1.5, -8.7, 8.7);
-        b.v *= rearEnd ? 0.82 : 0.68; b.hit = 0.55;
-        if (rearEnd) { c.v *= 0.94; G.hits++; pop('RIVAL HIT · PUSHED ASIDE'); }
-        else { c.v *= 0.82; G.hits++; }
-        if (G.cool <= 0) { G.cool = 0.38; collisionImpact((c.x + b.x) / 2, (c.z + b.z) / 2, false); }
+        const freshHit = G.cool <= 0;
+        b.v *= freshHit ? (rearEnd ? 0.82 : 0.68) : 1; b.hit = 0.55;
+        if (freshHit) {
+          if (rearEnd) { c.v *= 0.94; G.hits++; pop('RIVAL HIT · PUSHED ASIDE'); }
+          else { c.v *= 0.82; G.hits++; }
+          G.cool = 0.38; collisionImpact((c.x + b.x) / 2, (c.z + b.z) / 2, false);
+        }
         G.shake = 0.9;
       }
     }
