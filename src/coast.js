@@ -11,6 +11,16 @@ const color = (g, hex) => { if (g.index) g = g.toNonIndexed(); const c = new THR
 
 export function dressCoast(tile, i) {
   const parts = [], box = (w, h, d, c, x, y, z) => parts.push(color(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c));
+  // Repeated centre-line arrows make the forward racing direction unmistakable.
+  const arrowMat = new THREE.MeshBasicMaterial({ color: 0xf7f9fc, transparent: true, opacity: 0.82, depthWrite: false });
+  for (let z = -TILE / 2 + 5; z < TILE / 2; z += 12) {
+    const shape = new THREE.Shape();
+    shape.moveTo(0, 3.1); shape.lineTo(-0.95, 1.35); shape.lineTo(-0.32, 1.35);
+    shape.lineTo(-0.32, -1.5); shape.lineTo(0.32, -1.5); shape.lineTo(0.32, 1.35);
+    shape.lineTo(0.95, 1.35); shape.closePath();
+    const arrow = new THREE.Mesh(new THREE.ShapeGeometry(shape), arrowMat);
+    arrow.rotation.x = -Math.PI / 2; arrow.position.set(0, 0.035, z); tile.add(arrow);
+  }
   for (const s of [-1, 1]) {
     for (let k = 0; k < 25; k++) { const z = -TILE / 2 + 2 + k * 4, c = k % 2 ? 0xf4f4f0 : 0xd8251c; box(0.55, 0.85, 3.9, c, s * 10.45, 0.43, z); box(0.3, 0.2, 3.9, c, s * 10.45, 0.95, z); }
     for (let z = -TILE / 2; z < TILE / 2; z += 5) box(0.1, 3.2, 0.1, 0x8d99a6, s * 11.1, 1.6, z);
