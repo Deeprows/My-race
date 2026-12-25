@@ -4,7 +4,7 @@ import { showAd, adsLeft, toast } from './ad.js';
 import { GUN_PRICE } from './gun.js';
 
 const $ = s => document.querySelector(s);
-const PRICE = [0, 1500, 3000, 2000], MAX_LEVEL = 3, AD_REWARD = 300;
+const PRICE = [0, 1500, 3000, 2000, Infinity] /* Champion is won, not bought */, MAX_LEVEL = 3, AD_REWARD = 300;
 const PARTS = [['max', 'Speed', 3, 90], ['acc', 'Acceleration', 2, 34], ['grip', 'Handling', 0.07, 1.46], ['nitro', 'Nitro', 1, 3]];
 const owned = save => (save.owned ||= [...new Set([0, save.car])]); // whatever a returning player already drives stays theirs
 const levels = (save, i) => ((save.up ||= {})[i] ||= { max: 0, acc: 0, grip: 0, nitro: 0 });
@@ -26,7 +26,8 @@ export function initGarage({ getSave, persist, preview, onClose }) {
       return `<div class="stat"><span>${name}</span><i><b style="width:${Math.max(4, value * 100)}%"></b></i><button data-part="${key}" ${!mine || full ? 'disabled' : ''}>${full ? 'MAX' : '+ ' + price}</button></div>`;
     }).join('');
     const buy = $('#carDone');
-    buy.textContent = mine ? (save.car === view ? '✓ Selected · Done' : 'Use this car') : `Buy for ${PRICE[view]}`;
+    buy.textContent = mine ? (save.car === view ? '✓ Selected · Done' : 'Use this car') : PRICE[view] === Infinity ? '🏆 Win the Grand Final' : `Buy for ${PRICE[view]}`;
+    buy.disabled = !mine && PRICE[view] === Infinity;
     const need = mine ? Math.min(...PARTS.filter(([key]) => lv[key] < MAX_LEVEL).map(([key]) => 400 * (lv[key] + 1))) : PRICE[view];
     const cheapest = save.gun ? need : Math.min(need, GUN_PRICE);
     const short = Number.isFinite(cheapest) ? cheapest - save.cash : 0, offer = $('#gAd');
