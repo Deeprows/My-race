@@ -184,31 +184,6 @@ const readInput = () => ({
 
 // ---------- audio ----------
 let osc, vol, ac, lastBeep = 0, endTimer, musicSource, musicGain;
-function makeOriginalClubBeat() {
-  // Original, synthesized celebratory hip-hop loop (not a sampled commercial song).
-  const bpm = 112, beat = 60 / bpm, bars = 4, duration = beat * 4 * bars;
-  const rate = ac.sampleRate, buffer = ac.createBuffer(1, Math.ceil(rate * duration), rate);
-  const data = buffer.getChannelData(0), melody = [0, 7, 10, 7, 3, 10, 7, 5];
-  const bass = [43.65, 43.65, 51.91, 38.89, 43.65, 58.27, 51.91, 38.89];
-  const kick = (t, age) => { const f = 105 * Math.exp(-age * 28); return Math.sin(2 * Math.PI * f * age) * Math.exp(-age * 13) * 0.9; };
-  const snare = age => (Math.random() * 2 - 1) * Math.exp(-age * 24) * 0.23 + Math.sin(2 * Math.PI * 180 * age) * Math.exp(-age * 30) * 0.12;
-  const midiHz = n => 440 * Math.pow(2, (n - 69) / 12);
-  for (let i = 0; i < data.length; i++) {
-    const t = i / rate, beatPos = t / beat, step = Math.floor(beatPos), phase = beatPos - step;
-    const barBeat = step % 4, bar = Math.floor(step / 4), sixteenth = Math.floor(phase * 4);
-    let sample = 0;
-    if (phase < 0.22 && (barBeat === 0 || barBeat === 2)) sample += kick(t, phase * beat);
-    if (phase < 0.18 && (barBeat === 1 || barBeat === 3)) sample += snare(phase * beat);
-    if (phase < 0.035) sample += (Math.random() * 2 - 1) * (barBeat % 2 ? 0.055 : 0.09);
-    const note = bass[(step + bar) % bass.length];
-    sample += Math.sin(2 * Math.PI * midiHz(note) * t) * 0.12 * (0.65 + 0.35 * Math.sin(2 * Math.PI * 2 * t));
-    const hook = melody[(Math.floor(beatPos * 2) + bar) % melody.length];
-    const env = Math.max(0, 1 - phase * 3.2);
-    sample += (Math.sin(2 * Math.PI * midiHz(67 + hook) * t) + 0.35 * Math.sin(4 * Math.PI * midiHz(67 + hook) * t)) * env * 0.075;
-    data[i] = Math.tanh(sample * 1.35) * 0.72;
-  }
-  return buffer;
-}
 function syncAudioSettings() {
   if (!ac || !musicGain) return;
   const s = settings(), racing = (G.mode === 'race' || G.mode === 'count') && $('#pause').hidden;
@@ -216,6 +191,7 @@ function syncAudioSettings() {
   musicGain.gain.cancelScheduledValues(ac.currentTime);
   musicGain.gain.setTargetAtTime(target, ac.currentTime, 0.18);
   if (ac.state === 'suspended' && s.musicEnabled) ac.resume().catch(() => {});
+  if (musicSource && s.musicEnabled && musicSource.paused) musicSource.play().catch(() => {});
 }
 function saveSettings() { save.settings = { ...settings() }; persist(); syncAudioSettings(); }
 function beep(freq, len = 0.18, type = 'square') {
@@ -231,8 +207,11 @@ function initAudio() {
   osc = ac.createOscillator(); osc.type = 'sawtooth'; f.type = 'lowpass'; f.frequency.value = 700;
   vol = ac.createGain(); vol.gain.value = 0; osc.connect(f).connect(vol).connect(ac.destination); osc.start();
   musicGain = ac.createGain(); musicGain.gain.value = 0; musicGain.connect(ac.destination);
-  musicSource = ac.createBufferSource(); musicSource.buffer = makeOriginalClubBeat(); musicSource.loop = true;
-  musicSource.connect(musicGain); musicSource.start();
+  musicSource = new Audio('/audio/race-music.mp3');
+  musicSource.loop = true; musicSource.preload = 'auto';
+  const trackNode = ac.createMediaElementSource(musicSource);
+  trackNode.connect(musicGain);
+  musicSource.play().catch(() => {});
   syncAudioSettings();
 }
 
