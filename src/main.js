@@ -80,6 +80,25 @@ const remote = new Map();
 const G = { mode: 'menu', T: 0, cd: 0, car: { x: 2, z: 0, v: 0, st: 0 }, coins: 0, over: 0, crashes: 0, hits: 0, ai: false, cool: 0, shake: 0, fin: {}, ids: [], idx: 0, send: 0, cash: 0, nitro: 0.3, boost: false, warn: false, ammo: 0, reload: 0, immune: 0 };
 // headlight glare makes oncoming cars readable from far away
 const glareMat = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 2, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,240,1)'); r.addColorStop(1, 'rgba(255,230,150,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), blending: THREE.AdditiveBlending, depthWrite: false }); })();
+function addRaceNumber(car) {
+  const canvas = document.createElement('canvas'); canvas.width = 256; canvas.height = 256;
+  const ctx = canvas.getContext('2d'); const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false, depthWrite: false });
+  const badge = new THREE.Sprite(material); badge.scale.set(1.05, 1.05, 1); badge.position.set(0, 3.15, 0);
+  badge.renderOrder = 20; car.add(badge); car.userData.raceNumber = { canvas, ctx, texture, badge, value: null };
+}
+function setRaceNumber(car, number) {
+  if (!car?.userData?.raceNumber) return;
+  const tag = car.userData.raceNumber;
+  if (tag.value === number) return;
+  tag.value = number; const { ctx, canvas, texture } = tag;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = 'rgba(9,15,25,0.88)'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 10;
+  ctx.beginPath(); ctx.roundRect(24, 24, 208, 208, 52); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#ffffff'; ctx.font = '900 142px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(String(number), 128, 133); texture.needsUpdate = true;
+}
 function trafficCar(t) {
   const mesh = makeCar(t.col, false, t.type);
   if (t.dir > 0) { // drives toward the player, so face it that way
@@ -131,7 +150,7 @@ function buildWorld(seed) {
   for (let z = -60; z > -GOAL - 100; z -= 25 + r() * 35) coinList.push({ x: LANES[(r() * 4) | 0], z, mesh: null, got: false });
 }
 const tz = t => t.z0 + t.dir * t.v * G.T; // traffic is a pure function of race time, so every player sees the same cars
-function setPlayer(idx, k = myCar()) { if (player) scene.remove(player); player = makeCar(k.color, true, k.type, true); if (save.gun) addBarrels(player); scene.add(player); }
+function setPlayer(idx, k = myCar()) { if (player) scene.remove(player); player = makeCar(k.color, true, k.type, true); addRaceNumber(player); if (save.gun) addBarrels(player); scene.add(player); }
 const gun = makeGun(scene, GOAL, LANES);
 buildWorld(7); setPlayer(0);
 loadModels().then(() => setPlayer(G.idx));
@@ -150,11 +169,11 @@ function begin(seed, ids, th = 'desert', vsComputer = false, duel = null) {
   if (duel) { // 1-on-1: the challenged driver starts beside you
     const mesh = makeCar(duel.color, false, 'sport'); mesh.position.set(LANES[3], 0, 0); scene.add(mesh); // opponents use the same -Z-facing geometry as traffic
     if (duel.ghost) mesh.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity *= 0.5; o.castShadow = false; } });
-    bots.push({ ...duel, mesh, x: LANES[3], lane: LANES[3], z: 0, v: 0, think: 0, hit: 0, finishTime: null });
+    addRaceNumber(mesh); bots.push({ ...duel, mesh, x: LANES[3], lane: LANES[3], z: 0, v: 0, think: 0, hit: 0, finishTime: null });
   } else if (G.ai) { // 3 x 4 starting grid; you start on the back row
     const grid = [-14, -7, 0].flatMap(z => LANES.map(x => ({ x, z }))).filter(p => !(p.z === 0 && p.x === LANES[2]));
     const difficultyScale = ({ easy: 0.82, normal: 1, hard: 1.16 })[settings().difficulty] || 1;
-    RIVALS.forEach((d, i) => { const { x, z } = grid[i], mesh = makeCar(d.color, false, 'sport'); mesh.position.set(x, 0, z); scene.add(mesh); bots.push({ ...d, top: d.top * difficultyScale, acc: d.acc * difficultyScale, mesh, x, lane: x, z, v: 0, think: Math.random() * 0.4, hit: 0, finishTime: null }); });
+    RIVALS.forEach((d, i) => { const { x, z } = grid[i], mesh = makeCar(d.color, false, 'sport'); addRaceNumber(mesh); mesh.position.set(x, 0, z); scene.add(mesh); bots.push({ ...d, top: d.top * difficultyScale, acc: d.acc * difficultyScale, mesh, x, lane: x, z, v: 0, think: Math.random() * 0.4, hit: 0, finishTime: null }); });
   }
   clearTimeout(endTimer); confetti(false); lastBeep = 0;
   for (const s of ['#garage', '#leaderboard', '#login', '#profile', '#chip', '#settings']) $(s).hidden = true;
@@ -169,7 +188,7 @@ const net = new Net({
   msg: m => {
     if (m.t === 's') {
       let r = remote.get(m.id);
-      if (!r) { const mesh = makeCar(m.c, false, 'sport'); scene.add(mesh); r = { mesh, x: m.x, z: m.z }; remote.set(m.id, r); }
+      if (!r) { const mesh = makeCar(m.c, false, 'sport'); addRaceNumber(mesh); scene.add(mesh); r = { mesh, x: m.x, z: m.z }; remote.set(m.id, r); }
       Object.assign(r, { tx: m.x, tz: m.z, yaw: m.yaw, sp: m.sp, seen: performance.now() });
     } else if (m.t === 'start') begin(m.seed, m.ids, m.theme);
     else if (m.t === 'shot') { if (m.to === net.id && G.mode === 'race' && G.immune <= 0) { G.car.v *= 0.45; G.shake = 1.2; G.immune = 4; pop('YOU WERE HIT!'); beep(90, 0.4, 'sawtooth'); } }
@@ -394,6 +413,14 @@ function update(dt) {
   if (G.mode === 'race' || G.mode === 'end') for (const b of bots) {
     if (b.ghost) replay(b, dt); else driveRival(b, dt, c.z, traffic, tz, LANES, GOAL, [...bots, c]);
     if (b.finishTime === null && -b.z >= GOAL) { b.finishTime = G.T; G.fin[b.name] = G.T; renderResults(); }
+  }
+  // Live race positions: the car furthest along the course is #1.
+  if (G.mode === 'count' || G.mode === 'race' || G.mode === 'end') {
+    const standings = [{ mesh: player, progress: -c.z, key: 'player' },
+      ...bots.map((b, i) => ({ mesh: b.mesh, progress: -b.z, key: 'bot' + i })),
+      ...[...remote.entries()].map(([id, r]) => ({ mesh: r.mesh, progress: -(r.z ?? r.tz ?? 0), key: 'remote' + id }))];
+    standings.sort((a, b) => b.progress - a.progress);
+    standings.forEach((entry, i) => setRaceNumber(entry.mesh, i + 1));
   }
   crowd.cheer(performance.now() / 1000, G.mode === 'end' || -c.z > GOAL - 200);
   gun.update(dt, performance.now() / 1000, c.z);
