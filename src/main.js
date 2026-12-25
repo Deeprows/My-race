@@ -58,7 +58,7 @@ const fx = makeFx(scene);
 // Compact live minimap: player, rivals, traffic and pursuit units.
 const mini = document.createElement('canvas'); mini.width = 150; mini.height = 190;
 mini.id = 'raceMinimap';
-mini.style.cssText = 'position:fixed;right:12px;top:74px;width:112px;height:142px;z-index:30;pointer-events:none;border:1px solid #ffffff55;border-radius:12px;background:#07111dcc;box-shadow:0 5px 20px #0008;display:none';
+mini.style.cssText = 'position:fixed;right:12px;top:clamp(276px,42vh,320px);width:112px;height:142px;z-index:30;pointer-events:none;border:0;outline:0;border-radius:12px;background:transparent;box-shadow:none;display:none';
 document.body.appendChild(mini);
 const miniCtx = mini.getContext('2d');
 const slipHud = document.createElement('div'); slipHud.id = 'slipstreamHud'; slipHud.textContent = '⚡ SLIPSTREAM'; slipHud.hidden = true;
@@ -68,9 +68,9 @@ let miniClock = 0, slipstream = false, driftCharge = 0;
 function drawMinimap(dt, car) {
   miniClock -= dt; if (miniClock > 0) return; miniClock = 0.12;
   const g = miniCtx, w = mini.width, h = mini.height;
-  g.clearRect(0, 0, w, h); g.fillStyle = '#07111d'; g.fillRect(0, 0, w, h);
-  g.fillStyle = '#283746'; g.fillRect(37, 0, 76, h);
-  g.strokeStyle = '#b8c6d455'; g.setLineDash([7, 8]); g.lineWidth = 2; g.beginPath(); g.moveTo(75, 0); g.lineTo(75, h); g.stroke(); g.setLineDash([]);
+  g.clearRect(0, 0, w, h); g.fillStyle = 'rgba(7,17,29,0.28)'; g.fillRect(0, 0, w, h);
+  g.fillStyle = 'rgba(40,55,70,0.32)'; g.fillRect(37, 0, 76, h);
+  g.strokeStyle = 'rgba(184,198,212,0.28)'; g.setLineDash([7, 8]); g.lineWidth = 2; g.beginPath(); g.moveTo(75, 0); g.lineTo(75, h); g.stroke(); g.setLineDash([]);
   const dot = (x, z, color, radius=4) => { const y = clamp(155 - (car.z - z) * 1.55, 5, 185); g.fillStyle = color; g.beginPath(); g.arc(75 + x * 4.1, y, radius, 0, Math.PI * 2); g.fill(); };
   for (const t of traffic) if (!t.gone) { const z = tz(t); if (Math.abs(z - car.z) < 95) dot(t.x, z, t.dir > 0 ? '#ff9d4d' : '#e7e7e7', 3); }
   for (const b of bots) if (!b.eliminated && Math.abs(b.z - car.z) < 95) dot(b.x, b.z, '#54c9ff', 4);
@@ -267,7 +267,7 @@ function begin(seed, ids, th = 'desert', vsComputer = false, duel = null) {
   for (const id of [...remote.keys()]) dropRemote(id);
   G.ids = [...ids].sort(); G.idx = Math.max(0, G.ids.indexOf(net.id));
   Object.assign(G, { T: 0, cd: 3, coins: 0, over: 0, crashes: 0, hits: 0, ai: vsComputer, cool: 0, shake: 0, fin: {}, mode: 'count' });
-  Object.assign(G, { nitro: 0.3, boost: false, warn: false, duel, seed, track: [], sliding: false, punch: 0, driftTotal: 0, driftCombo: 1, driftTime: 0, elimTimer: 0, nearMisses: 0, nearScore: 0, hornDown: false, airY: 0, airV: 0, airtime: 0, jumps: 0, jumpScore: 0, speedTrapBest: 0, oilHits: 0, raceMode: duel ? 'duel' : (ids.length > 1 ? 'online' : selectedMode) });
+  Object.assign(G, { nitro: save.nitroStart ? 0.65 : 0.3, boost: false, warn: false, duel, seed, track: [], sliding: false, punch: 0, driftTotal: 0, driftCombo: 1, driftTime: 0, elimTimer: 0, nearMisses: 0, nearScore: 0, hornDown: false, airY: 0, airV: 0, airtime: 0, jumps: 0, jumpScore: 0, speedTrapBest: 0, oilHits: 0, raceMode: duel ? 'duel' : (ids.length > 1 ? 'online' : selectedMode) });
   applyConditions();
   police.reset(GOAL);
   Object.assign(G.car, { x: vsComputer ? LANES[2] : LANES[G.idx % 4], z: 0, v: 0, st: 0 });
