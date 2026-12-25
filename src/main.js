@@ -46,6 +46,30 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(65, viewW() / viewH(), 0.1, 2500);
 scene.fog = new THREE.Fog(0xc9d6e3, 120, 700);
 const fx = makeFx(scene);
+// Compact live minimap: player, rivals, traffic and pursuit units.
+const mini = document.createElement('canvas'); mini.width = 150; mini.height = 190;
+mini.id = 'raceMinimap';
+mini.style.cssText = 'position:fixed;right:12px;top:74px;width:112px;height:142px;z-index:30;pointer-events:none;border:1px solid #ffffff55;border-radius:12px;background:#07111dcc;box-shadow:0 5px 20px #0008;display:none';
+document.body.appendChild(mini);
+const miniCtx = mini.getContext('2d');
+const slipHud = document.createElement('div'); slipHud.id = 'slipstreamHud'; slipHud.textContent = '⚡ SLIPSTREAM'; slipHud.hidden = true;
+slipHud.style.cssText = 'position:fixed;left:50%;top:104px;transform:translateX(-50%);z-index:31;padding:6px 12px;border-radius:20px;background:#07334add;border:1px solid #55dfff;color:#a8f2ff;font:900 12px system-ui;letter-spacing:1px;pointer-events:none';
+document.body.appendChild(slipHud);
+let miniClock = 0, slipstream = false, driftCharge = 0;
+function drawMinimap(dt, car) {
+  miniClock -= dt; if (miniClock > 0) return; miniClock = 0.12;
+  const g = miniCtx, w = mini.width, h = mini.height;
+  g.clearRect(0, 0, w, h); g.fillStyle = '#07111d'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#283746'; g.fillRect(37, 0, 76, h);
+  g.strokeStyle = '#b8c6d455'; g.setLineDash([7, 8]); g.lineWidth = 2; g.beginPath(); g.moveTo(75, 0); g.lineTo(75, h); g.stroke(); g.setLineDash([]);
+  const dot = (x, z, color, radius=4) => { const y = clamp(155 - (car.z - z) * 1.55, 5, 185); g.fillStyle = color; g.beginPath(); g.arc(75 + x * 4.1, y, radius, 0, Math.PI * 2); g.fill(); };
+  for (const t of traffic) if (!t.gone) { const z = tz(t); if (Math.abs(z - car.z) < 95) dot(t.x, z, t.dir > 0 ? '#ff9d4d' : '#e7e7e7', 3); }
+  for (const b of bots) if (!b.eliminated && Math.abs(b.z - car.z) < 95) dot(b.x, b.z, '#54c9ff', 4);
+  for (const r of remote.values()) if (Math.abs(r.z - car.z) < 95) dot(r.x, r.z, '#c58bff', 4);
+  g.fillStyle = '#ffcc3d'; g.beginPath(); g.moveTo(75 + car.x * 4.1, 169); g.lineTo(70 + car.x * 4.1, 179); g.lineTo(80 + car.x * 4.1, 179); g.fill();
+  g.fillStyle = '#fff'; g.font = 'bold 10px system-ui'; g.fillText('TRACK RADAR', 8, 13);
+}
+
 scene.environment = skyReflections(renderer);
 scene.environmentIntensity = 0.75;
 const sky = makeSky(); scene.add(sky);
@@ -322,6 +346,13 @@ function drive(dt) {
   G.boost = !!i.nitro && G.nitro > 0 && (G.boost || G.nitro > 0.15);
   G.nitro = clamp(G.nitro + (G.boost ? -(0.3 - k.nitro * 0.05) : 0.02) * dt, 0, 1);
   if (G.boost && !wasBoost) sfx.nitro();
+  // Slipstream: draft directly behind a rival or same-direction traffic to gain speed and nitro.
+  const draftTargets = [...bots.filter(b => !b.eliminated), ...traffic.filter(t => !t.gone && t.dir < 0)];
+  slipstream = draftTargets.some(v => {
+    const dz = c.z - (v.z ?? tz(v));
+    return dz > 5 && dz < 27 && Math.abs(c.x - v.x) < 1.65 && c.v > 24;
+  });
+  if (slipstream && G.mode === 'race') { c.v += 7.5 * dt; G.nitro = Math.min(1, G.nitro + 0.035 * dt); }
   const top = k.max * (G.boost ? 1.25 : 1);
   c.v += i.gas || G.boost ? k.acc * (G.boost ? 2 : 1) * (1 - c.v / (top * 1.15)) * dt : -5 * dt;
   const turning = Math.abs(i.steer) > 0.35;
@@ -333,13 +364,23 @@ function drive(dt) {
   c.x += c.st * 9 * Math.min(1, c.v / 18) * (1 - (c.v / MAXV) * 0.35) * dt * 1.6 * k.grip * (G.sliding ? 0.65 : 1) * (weather === 'rain' ? 0.78 : 1);
   if (Math.abs(c.x) > 8.6) { c.v *= 1 - 0.8 * dt; G.shake = Math.max(G.shake, 0.3); } c.x = clamp(c.x, -9, 9);
   c.z -= c.v * dt;
-  const drifting = G.sliding;
-  if (drifting) G.nitro = Math.min(1, G.nitro + 0.18 * dt);
+  const drifting = G.sliding && Math.abs(c.st) > 0.28;
   if (drifting) {
+    // Build a drift charge only while the car is moving quickly and the driver is holding a controlled slide.
+    driftCharge = Math.min(1, driftCharge + dt * (0.22 + Math.abs(c.st) * 0.2));
     G.driftTime += dt; G.driftCombo = Math.min(5, 1 + Math.floor(G.driftTime / 1.1));
     G.driftTotal += Math.round(c.v * Math.abs(c.st) * G.driftCombo * dt * 2.2);
+    G.nitro = Math.min(1, G.nitro + (0.035 + Math.abs(c.st) * 0.055) * dt);
     $('#driftHud').hidden = false; $('#driftHud').textContent = `DRIFT ×${G.driftCombo}  ${Math.floor(G.driftTotal).toLocaleString()} PTS`;
-  } else { G.driftTime = 0; G.driftCombo = 1; $('#driftHud').hidden = true; }
+  } else {
+    if (G.driftTime > 0.45 && driftCharge > 0.12) {
+      const earned = Math.min(0.22, driftCharge * 0.2);
+      G.nitro = Math.min(1, G.nitro + earned);
+      pop(`DRIFT BANKED · +${Math.round(earned * 100)}% NITRO`);
+      beep(680 + G.driftCombo * 90, 0.13, 'triangle');
+    }
+    driftCharge = 0; G.driftTime = 0; G.driftCombo = 1; $('#driftHud').hidden = true;
+  }
   while (G.track.length <= G.T * 5) G.track.push([Math.round(c.x * 10), Math.round(c.z * 10)]); // 5 samples a second, for ghost challenges
   G.warn = false;
   G.reload -= dt; G.immune -= dt;
@@ -589,12 +630,16 @@ function update(dt) {
     G.send = 0; net.send({ t: 's', id: net.id, x: +c.x.toFixed(2), z: +c.z.toFixed(1), yaw: +player.rotation.y.toFixed(3), sp: Math.round(c.v), c: COLORS[G.idx % COLORS.length] });
   }
   updateImpacts(dt); updateRain(dt);
+  drawMinimap(dt, c);
+  mini.style.display = (G.mode === 'race' || G.mode === 'count') ? 'block' : 'none';
+  $('#driftHud').style.borderColor = slipstream ? '#55dfff' : '';
   const sh = G.shake; G.shake = Math.max(0, sh - dt * 2);
   updateCamera(c, sh);
   sky.position.copy(camera.position); mountains.position.set(camera.position.x, 0, camera.position.z);
   dl.position.set(c.x + sun.x * 60, sun.y * 60, c.z + sun.z * 60); dl.target.position.set(c.x, 0, c.z);
   sfx.engine(c.v, G.mode === 'race', G.boost, G.mode === 'race' && G.driftTime > 0);
   syncAudioSettings();
+  if ($('#slipstreamHud')) { $('#slipstreamHud').hidden = !slipstream; }
   $('#coins').textContent = G.coins; $('#time').textContent = fmt(G.T); $('#dist').textContent = (-c.z / 1000).toFixed(2);
   $('#over').textContent = G.over; $('#crash').textContent = `${G.crashes}/${MAX_CRASH}`; $('#kmh').textContent = Math.round(c.v * 3.6); $('#spd').style.setProperty('--a', clamp(c.v * 3.6 / 380, 0, 1) * 270 - 135 + 'deg');
   const others = [...remote.values(), ...bots];
