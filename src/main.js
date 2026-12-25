@@ -65,7 +65,7 @@ loadSkies(renderer, name => { if (name === theme) applySky(theme); });
 function buildTiles(th) {
   theme = th; scene.fog.color.setHex(LOOK[th][0]); dl.color.setHex(LOOK[th][1]); for (const t of tiles) scene.remove(t);
   applySky(th);
-  tiles = Array.from({ length: TILES }, (_, i) => { const t = makeTile(th); th === 'coast' ? dressCoast(t, i) : decorate(t, th, i); t.position.z = TILE - i * TILE; scene.add(t); fillHill(t); return t; });
+  tiles = Array.from({ length: TILES }, (_, i) => { const t = makeTile(th, i); th === 'coast' ? dressCoast(t, i) : decorate(t, th, i); t.position.z = TILE - i * TILE; scene.add(t); fillHill(t); return t; });
 }
 buildTiles('coast');
 

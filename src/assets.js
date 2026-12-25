@@ -110,7 +110,7 @@ function building(w, h, d, mat) {
   const m = new THREE.Mesh(g, mat); m.position.y = h / 2; return m;
 }
 
-export function makeTile(theme) {
+export function makeTile(theme, tileIndex = 999) {
   const g = new THREE.Group(), road = new THREE.Mesh(new THREE.PlaneGeometry(20, TILE), roadMat);
   road.rotation.x = -Math.PI / 2; road.receiveShadow = true; g.add(road);
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(900, TILE), theme === 'coast' ? lawnMat : theme === 'city' ? concreteMat : theme === 'industrial' ? grassMat : sandMat);
@@ -121,7 +121,7 @@ export function makeTile(theme) {
     if (theme === 'city') {
       const curb = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.25, TILE), concreteMat); curb.position.set(s * 10.15, 0.12, 0); g.add(curb);
       const bol = new THREE.Mesh(bollardGeo, yellowMat); bol.position.x = s * 9.7; bol.castShadow = true; g.add(bol);
-      for (let i = 0; i < 2; i++) { const b = building(10 + rnd() * 10, 15 + rnd() * 35, 12 + rnd() * 8, wallMats[(rnd() * 4) | 0]); b.position.x = s * (20 + rnd() * 6); b.position.z = -TILE / 4 + i * (TILE / 2) + (rnd() - 0.5) * 8; b.castShadow = true; g.add(b); }
+      if (Math.abs(tileIndex - 1) > 1) for (let i = 0; i < 2; i++) { const b = building(10 + rnd() * 10, 15 + rnd() * 35, 12 + rnd() * 8, wallMats[(rnd() * 4) | 0]); b.position.x = s * (20 + rnd() * 6); b.position.z = -TILE / 4 + i * (TILE / 2) + (rnd() - 0.5) * 8; b.castShadow = true; g.add(b); }
       const pz = (rnd() - 0.5) * TILE, tr = new THREE.Mesh(trunkGeo, trunkMat), cr = new THREE.Mesh(crownGeo, leafMat); tr.position.set(s * 12.5, 0, pz); cr.position.copy(tr.position); tr.castShadow = cr.castShadow = true; g.add(tr, cr);
     } else if (theme === 'industrial') {
       const rail = new THREE.Mesh(railGeo, railMat); rail.position.x = s * 10.3; rail.scale.x = s; rail.castShadow = true; g.add(rail);

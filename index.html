@@ -256,6 +256,35 @@ button.lb-pod{padding:0;border:0;background:none;text-align:center;align-items:s
 .settings-actions{display:flex;gap:8px}.settings-actions>*{flex:1}
 @media(max-width:520px){#settings .panel{padding:14px}.settings-grid{grid-template-columns:1fr 1fr}.setting{padding:8px}}
 
+
+/* Compact, balanced race HUD and fixed home menu */
+#spd{width:82px;height:82px;top:10px;bottom:auto;left:50%;transform:translateX(-50%);font-size:8px;border-width:2px}
+#spd #kmh{font-size:16px;bottom:1px;margin:0}
+#spd::before{height:29px;top:8px;width:3px;left:calc(50% - 1.5px)}
+#pos{top:28px;left:calc(50% + 52px);transform:none;min-width:56px;text-align:center;font-size:13px;line-height:1;padding:7px 9px;border-radius:9px;white-space:nowrap}
+#prog{top:101px}
+#menu{overflow:hidden}
+#menu .panel{overflow:hidden;justify-content:center;gap:clamp(5px,1.5vh,10px);height:100dvh;min-height:0;padding-top:max(8px,env(safe-area-inset-top));padding-bottom:max(8px,env(safe-area-inset-bottom))}
+#menu h1{font-size:clamp(27px,8vh,46px)}
+#menu .lane{height:3px;flex:none}
+#menu #solo{height:clamp(42px,11vh,54px);min-height:42px}
+#menu .menu-grid{gap:6px}
+#menu button,#menu input{height:clamp(36px,9vh,44px);min-height:36px;padding:0 10px;font-size:12px}
+#menu #go{height:clamp(38px,9vh,46px)}
+#menu #msg{display:none!important}
+@media(max-height:520px){
+ #menu .panel{gap:4px;padding-top:4px;padding-bottom:4px}
+ #menu h1{font-size:26px}
+ #menu #solo{height:36px;min-height:36px}
+ #menu button,#menu input{height:32px;min-height:32px}
+}
+@media(max-width:520px){
+ #pos{left:calc(50% + 45px);top:20px;font-size:11px;padding:6px 7px}
+ #spd{width:74px;height:74px}
+ #spd #kmh{font-size:14px}
+ #spd::before{height:25px}
+}
+
 </style>
 </head>
 <body>
@@ -280,7 +309,7 @@ button.lb-pod{padding:0;border:0;background:none;text-align:center;align-items:s
     <div class="row"><input id="code" maxlength="4" placeholder="CODE" aria-label="Room code"><button id="join" class="sec">Join</button></div>
   </div>
   <button id="go" hidden>Start multiplayer race</button>
-  <div id="msg">3 km sprint against 11 computer rivals <br><small>Car model: "V12 Grand Coupe" and "Mid-Engine Sports Coupe" by vinish.dev, CC BY 4.0</small></div>
+  <div id="msg" aria-live="polite"></div>
 </div></div>
 <div class="ov" id="settings" hidden><div class="panel">
   <div class="g-head"><button id="settingsBack" class="sec">‹ Back</button><span class="lb-tag">GAME OPTIONS</span></div>
