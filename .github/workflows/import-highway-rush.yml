@@ -1,0 +1,42 @@
+name: Import Highway Rush update bundle
+on:
+  push:
+    paths:
+      - "My upload/IMPORT-HIGHWAY-RUSH.txt"
+permissions:
+  contents: write
+concurrency:
+  group: highway-rush-bundle-import
+  cancel-in-progress: false
+jobs:
+  import:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+      - name: Extract the uploaded update bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          git show 8efedfa542f1b8e783a956d517acefd53774f977:"My upload/highway-rush-all-updates.zip" > /tmp/highway-rush-all-updates.zip
+          unzip -o /tmp/highway-rush-all-updates.zip -d .
+          rm -f "My upload/IMPORT-HIGHWAY-RUSH.txt"
+      - name: Install and production-build
+        run: |
+          npm ci
+          npm run build
+      - name: Commit imported files
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add CREDITS.md index.html src public/models/garage
+          if git diff --cached --quiet; then
+            echo "Bundle contents already match the repository."
+            exit 0
+          fi
+          git commit -m "Import Highway Rush all-updates bundle"
+          git push
