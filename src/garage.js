@@ -1,0 +1,67 @@
+// Garage: buy cars, upgrade them, and earn missing cash from an ad.
+import { GARAGE } from './race.js';
+import { showAd, adsLeft, toast } from './ad.js';
+import { GUN_PRICE } from './gun.js';
+
+const $ = s => document.querySelector(s);
+const PRICE = [0, 1500, 3000, 2000], MAX_LEVEL = 3, AD_REWARD = 300;
+const PARTS = [['max', 'Speed', 3, 90], ['acc', 'Acceleration', 2, 34], ['grip', 'Handling', 0.07, 1.46], ['nitro', 'Nitro', 1, 3]];
+const owned = save => (save.owned ||= [...new Set([0, save.car])]); // whatever a returning player already drives stays theirs
+const levels = (save, i) => ((save.up ||= {})[i] ||= { max: 0, acc: 0, grip: 0, nitro: 0 });
+
+// The car with its upgrades applied.
+export function carStats(save, i = save.car) {
+  const base = GARAGE[i % GARAGE.length], lv = levels(save, i);
+  return { ...base, max: base.max + lv.max * 3, acc: base.acc + lv.acc * 2, grip: base.grip + lv.grip * 0.07, nitro: lv.nitro };
+}
+
+export function initGarage({ getSave, persist, preview, onClose }) {
+  let view = 0;
+  function render() {
+    const save = getSave(), k = carStats(save, view), lv = levels(save, view), mine = owned(save).includes(view);
+    $('#gCash').textContent = `🪙 ${save.cash}`;
+    $('#carName').textContent = k.name + (mine ? '' : ' 🔒');
+    $('#carStats').innerHTML = PARTS.map(([key, name, , top]) => {
+      const price = 400 * (lv[key] + 1), full = lv[key] >= MAX_LEVEL, value = key === 'nitro' ? lv.nitro / top : k[key] / top;
+      return `<div class="stat"><span>${name}</span><i><b style="width:${Math.max(4, value * 100)}%"></b></i><button data-part="${key}" ${!mine || full ? 'disabled' : ''}>${full ? 'MAX' : '+ ' + price}</button></div>`;
+    }).join('');
+    const buy = $('#carDone');
+    buy.textContent = mine ? (save.car === view ? '✓ Selected · Done' : 'Use this car') : `Buy for ${PRICE[view]}`;
+    const need = mine ? Math.min(...PARTS.filter(([key]) => lv[key] < MAX_LEVEL).map(([key]) => 400 * (lv[key] + 1))) : PRICE[view];
+    const cheapest = save.gun ? need : Math.min(need, GUN_PRICE);
+    const short = Number.isFinite(cheapest) ? cheapest - save.cash : 0, offer = $('#gAd');
+    $('#gGun').textContent = save.gun ? '🔫 Gun ready ✓' : `🔫 Gun · ${GUN_PRICE}`; $('#gGun').disabled = !!save.gun;
+    offer.hidden = short <= 0 || adsLeft(save) <= 0;
+    offer.textContent = `📺 ${short} short? Watch ad · +${AD_REWARD}`;
+  }
+  const spend = cost => {
+    const save = getSave();
+    if (save.cash < cost) { toast(`You need ${cost - save.cash} more cash`); return false; }
+    save.cash -= cost; return true;
+  };
+  const browse = d => { view = (view + d + GARAGE.length) % GARAGE.length; preview(view); render(); };
+  $('#prevCar').onclick = () => browse(-1); $('#nextCar').onclick = () => browse(1);
+  $('#carStats').onclick = e => {
+    const key = e.target.closest('[data-part]')?.dataset.part; if (!key) return;
+    const lv = levels(getSave(), view);
+    if (lv[key] < MAX_LEVEL && spend(400 * (lv[key] + 1))) { lv[key]++; persist(); toast('Upgraded!'); render(); }
+  };
+  $('#carDone').onclick = () => {
+    const save = getSave();
+    if (!owned(save).includes(view)) {
+      if (spend(PRICE[view])) { owned(save).push(view); save.car = view; persist(); toast('New car unlocked! 🎉'); render(); }
+      return;
+    }
+    save.car = view; persist(); onClose();
+  };
+  $('#gBack').onclick = onClose;
+  $('#gGun').onclick = () => {
+    const save = getSave();
+    if (!save.gun && spend(GUN_PRICE)) { save.gun = true; persist(); preview(view); toast('Gun unlocked! Load it at the red crates'); render(); }
+  };
+  $('#gAd').onclick = async () => {
+    const save = getSave();
+    if (await showAd(save, AD_REWARD)) { save.cash += AD_REWARD; persist(); toast(`+${AD_REWARD} cash`); render(); }
+  };
+  return { open() { view = getSave().car; preview(view); render(); } };
+}
