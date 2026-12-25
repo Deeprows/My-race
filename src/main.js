@@ -356,22 +356,58 @@ function drive(dt) {
       if (dx >= 2.2 && dx < 3.6 && c.v > 30 && G.cool <= 0) { G.nitro = Math.min(1, G.nitro + (t.dir > 0 ? 0.25 : 0.12)); G.nearMisses++; G.combo = G.comboT > 0 ? Math.min(5, G.combo + 1) : 1; G.comboT = 5; G.nearScore += Math.round(c.v * 10) * G.combo; const tight = dx < 2.6; if (tight && !net.active) G.slow = 0.6; pop(`${tight ? 'RAZOR CLOSE!' : t.dir > 0 ? 'HEAD-ON NEAR MISS!' : 'NEAR MISS!'} ×${G.combo}`); beep(900 + G.combo * 150, 0.1, 'triangle'); }
     }
     if (t.dir < 0 && !t.passed && z > c.z + 3) { t.passed = true; G.over++; }
-    if (G.cool <= 0 && Math.abs(z - c.z) < t.len / 2 + 2.2 && Math.abs(t.x - c.x) < 2.2) {
-      G.cool = 0.7;
+    const dz = c.z - z, overlapX = 2.15 - Math.abs(t.x - c.x), overlapZ = (t.len / 2 + 2.15) - Math.abs(dz);
+    if (overlapX > 0 && overlapZ > 0) {
+      const impactSide = Math.sign(c.x - t.x) || (c.x <= 0 ? -1 : 1);
       if (powers.shielded()) {
-        t.x = clamp(t.x + Math.sign(t.x - c.x || 1) * 3.2, -8.5, 8.5); collisionImpact(t.x, z, false);
-      } else if (t.dir > 0) {
-        G.crashes++; G.comboT = 0; collisionImpact((c.x + t.x) / 2, (c.z + z) / 2, true); if (settings().vibrationEnabled && navigator.vibrate) navigator.vibrate(180); c.v *= 0.48; c.x = clamp(c.x + (c.x <= t.x ? -1 : 1) * 1.1, -9, 9); G.shake = 1.15;
+        t.x = clamp(t.x - impactSide * (overlapX + 1.8), -8.7, 8.7);
+        collisionImpact((c.x + t.x) / 2, (c.z + z) / 2, false);
       } else {
-        t.x = clamp(t.x + Math.sign(t.x - c.x || 1) * 3.2, -8.5, 8.5);
-        collisionImpact((c.x + t.x) / 2, (c.z + z) / 2, false); c.v = Math.max(c.v * 0.82, t.v * 0.62); G.hits++; G.shake = 0.8;
+        // Separate the vehicles immediately so their bodywork can never interpenetrate.
+        const rearEnd = t.dir < 0 && dz > 0 && c.v > t.v + 2;
+        const headOn = t.dir > 0;
+        if (overlapX < overlapZ || rearEnd || headOn) {
+          const shove = Math.max(1.8, overlapX + 1.35);
+          t.x = clamp(t.x - impactSide * shove, -8.7, 8.7);
+          if (rearEnd) {
+            t.x = clamp(t.x + (t.x >= c.x ? 1 : -1) * 1.25, -8.7, 8.7);
+            c.v *= 0.9;
+            G.hits++;
+          } else if (headOn) {
+            G.crashes++; G.comboT = 0; c.v *= 0.48; G.crashes = Math.min(MAX_CRASH, G.crashes);
+            if (settings().vibrationEnabled && navigator.vibrate) navigator.vibrate(180);
+          } else c.v *= 0.82;
+        } else {
+          // A front/rear overlap is resolved longitudinally when a lateral escape is not possible.
+          c.z += dz > 0 ? overlapZ + 0.08 : -(overlapZ + 0.08);
+          c.v *= headOn ? 0.52 : 0.78;
+        }
+        if (G.cool <= 0) {
+          G.cool = 0.38; collisionImpact((c.x + t.x) / 2, (c.z + z) / 2, headOn);
+          G.shake = headOn ? 1.2 : 0.85;
+          if (headOn) pop('HARD COLLISION!');
+          else if (rearEnd) pop('REAR-END HIT · CAR PUSHED ASIDE');
+        }
       }
     }
   }
   for (const b of bots) {
-    if (!b.ghost && Math.abs(b.z - c.z) < 4.6 && Math.abs(b.x - c.x) < 2.5 && b.hit <= 0) {
-      const side = Math.sign(b.x - c.x) || (c.x < 0 ? 1 : -1);
-      collisionImpact((c.x + b.x) / 2, (c.z + b.z) / 2, false); b.x = clamp(b.x + side * 2.5, -8.7, 8.7); b.v *= 0.72; b.hit = 1; c.v *= 0.88; G.hits++; G.shake = 1;
+    if (!b.ghost) {
+      const dx = c.x - b.x, dz = c.z - b.z;
+      const ox = 2.25 - Math.abs(dx), oz = 4.9 - Math.abs(dz);
+      if (ox > 0 && oz > 0) {
+        const side = Math.sign(b.x - c.x) || (c.x < 0 ? 1 : -1);
+        const rearEnd = dz > 0 && c.v > b.v + 1;
+        // Push the rival out of the player's path. Keep its steering target displaced too.
+        const shove = Math.max(2.1, ox + 1.2);
+        b.x = clamp(b.x + side * shove, -8.7, 8.7);
+        b.lane = clamp((b.lane ?? b.x) + side * 1.5, -8.7, 8.7);
+        b.v *= rearEnd ? 0.82 : 0.68; b.hit = 0.55;
+        if (rearEnd) { c.v *= 0.94; G.hits++; pop('RIVAL HIT · PUSHED ASIDE'); }
+        else { c.v *= 0.82; G.hits++; }
+        if (G.cool <= 0) { G.cool = 0.38; collisionImpact((c.x + b.x) / 2, (c.z + b.z) / 2, false); }
+        G.shake = 0.9;
+      }
     }
     if (b.z > c.z + 3 && !b.passed) { b.passed = true; G.over++; }
   }
@@ -383,8 +419,13 @@ function drive(dt) {
   if (G.raceMode === 'police') for (const e of police.update(dt, c, G.crashes)) {
     if (e.text) pop(e.text);
     if (e.ram || e.crash) {
-      collisionImpact(e.x, e.z, !!e.crash); G.shake = 1;
-      if (!powers.shielded()) { c.v *= e.crash ? 0.35 : 0.8; if (e.crash) G.crashes++; }
+      collisionImpact(e.x, e.z, !!e.crash); G.shake = e.crash ? 1.25 : 1;
+      if (!powers.shielded()) {
+        c.x = clamp(c.x + (e.pushX || 0), -8.7, 8.7);
+        c.v *= e.crash ? 0.38 : (e.speedLoss || 0.78);
+        if (e.crash) G.crashes++;
+        if (settings().vibrationEnabled && navigator.vibrate) navigator.vibrate(e.crash ? 220 : 130);
+      }
     }
     if (e.busted) return end('busted');
   }
