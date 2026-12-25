@@ -118,7 +118,7 @@ function begin(seed, ids, th = 'desert', vsComputer = false, duel = null) {
   Object.assign(G.car, { x: vsComputer ? LANES[2] : LANES[G.idx % 4], z: 0, v: 0, st: 0 });
   setPlayer(G.idx);
   if (duel) { // 1-on-1: the challenged driver starts beside you
-    const mesh = makeCar(duel.color, false, 'sport'); // opponents use the same -Z-facing car geometry as traffic mesh.position.set(LANES[3], 0, 0); scene.add(mesh);
+    const mesh = makeCar(duel.color, false, 'sport'); mesh.position.set(LANES[3], 0, 0); scene.add(mesh); // opponents use the same -Z-facing geometry as traffic
     if (duel.ghost) mesh.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity *= 0.5; o.castShadow = false; } });
     bots.push({ ...duel, mesh, x: LANES[3], lane: LANES[3], z: 0, v: 0, think: 0, hit: 0, finishTime: null });
   } else if (G.ai) { // 3 x 4 starting grid; you start on the back row
