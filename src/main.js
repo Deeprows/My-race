@@ -562,7 +562,7 @@ function end(kind) {
   }
   sfx.fanfare(done);
   $('#end').classList.toggle('victory', kind === 'finish');
-  G.cash = G.coins * 10 + G.over * 5 + Math.floor(G.driftTotal / 100) + Math.floor(G.nearScore / 100) + Math.floor(G.jumpScore / 80) + (kind === 'finish' ? (chase ? 700 : bossRace ? 900 : 200) : 0);
+  G.cash = Math.round((G.coins * 10 + G.over * 5 + Math.floor(G.driftTotal / 100) + Math.floor(G.nearScore / 100) + Math.floor(G.jumpScore / 80) + (kind === 'finish' ? (chase ? 700 : bossRace ? 900 : 200) : 0)) * (save.coinBonus ? 1.25 : 1));
   const field = 1 + bots.length + remote.size;
   save.cash += G.cash; save.races++; if (done && place === 1) save.wins++;
   if (bossRace && done && place === 1) {
