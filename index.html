@@ -285,6 +285,37 @@ button.lb-pod{padding:0;border:0;background:none;text-align:center;align-items:s
  #spd::before{height:25px}
 }
 
+
+/* Settings is a fixed, non-scrolling viewport */
+#settings{position:fixed;inset:0;width:100%;height:100dvh;min-height:0;overflow:hidden;box-sizing:border-box;display:flex;align-items:center;justify-content:center;padding: max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+#settings .panel{width:min(560px,100%);height:auto;max-height:none;min-height:0;overflow:hidden;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;gap:clamp(5px,1.1vh,10px);padding:clamp(10px,2.2vh,18px);margin:0}
+#settings .g-head{flex:none;display:flex;align-items:center;justify-content:space-between}
+#settings h2{flex:none;font-size:clamp(20px,3.8vh,28px);line-height:1}
+#settings .subtitle{flex:none;margin:0;font-size:clamp(10px,1.5vh,12px)}
+#settings .settings-grid{flex:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(5px,1vh,9px)}
+#settings .setting{min-width:0;gap:4px;padding:clamp(6px,1.1vh,10px);border-radius:9px}
+#settings .setting label,#settings .setting b{font-size:clamp(10px,1.5vh,12px);line-height:1.15}
+#settings .setting small{font-size:clamp(8px,1.15vh,10px);line-height:1.15}
+#settings .setting select{padding:6px 8px;font-size:12px}
+#settings .setting input[type=range]{height:15px;margin:0}
+#settings .setting input[type=checkbox]{width:15px;height:15px}
+#settings .settings-actions{flex:none;gap:8px}
+#settings .settings-actions button{min-height:34px;padding:7px 10px;font-size:12px}
+@media(max-height:560px){
+ #settings .panel{gap:4px;padding:6px 10px}
+ #settings .settings-grid{gap:4px}
+ #settings .setting{padding:5px;gap:2px}
+ #settings .setting small{display:none}
+ #settings .setting select{padding:4px}
+ #settings .subtitle{display:none}
+ #settings .settings-actions button{min-height:30px;padding:5px}
+}
+@media(max-width:420px){
+ #settings .settings-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #settings .setting{padding:5px}
+ #settings .setting label,#settings .setting b{font-size:10px}
+}
+
 </style>
 </head>
 <body>
