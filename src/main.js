@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { dressCoast, makeSky, makeMountains } from './coast.js';
 import { skyReflections, makeComposer, skies, loadSkies } from './real.js';
 import { Net } from './net.js';
-import { loadModels, loadGarageCars } from './models.js';
+import { loadModels, loadGarageCars, CAR_MODELS } from './models.js';
 import { makeCar, spinCar, makeTile, fillHill, CAR_LEN, TILE } from './assets.js';
 import { GARAGE, RIVALS, driveRival, makeCrowd, confetti } from './race.js';
 import { makePowerups } from './powerups.js';
@@ -18,6 +18,8 @@ import { showAd, toast } from './ad.js';
 import { initGarage, carStats } from './garage.js';
 import { carThumb, clearThumbs } from './thumbs.js';
 import { initSettingsUI } from './settingsui.js';
+import { makeShowroom } from './showroom.js';
+import { enrich } from './realism.js';
 import { makeGun, addBarrels, MAX_AMMO, CRATE_AMMO, RANGE } from './gun.js';
 
 const $ = s => document.querySelector(s);
@@ -65,28 +67,42 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(65, viewW() / viewH(), 0.1, 2500);
 scene.fog = new THREE.Fog(0xc9d6e3, 120, 700);
 const fx = makeFx(scene);
-// Compact live minimap: player, rivals, traffic and pursuit units.
-const mini = document.createElement('canvas'); mini.width = 150; mini.height = 190;
-mini.id = 'raceMinimap';
-mini.style.cssText = 'position:fixed;right:12px;top:clamp(276px,42vh,320px);width:112px;height:142px;z-index:30;pointer-events:none;border:0;outline:0;border-radius:12px;background:transparent;box-shadow:none;display:none';
-document.body.appendChild(mini);
+// Track radar: a round forward-looking scope on the left of the race HUD.
+const mini = document.createElement('canvas'); mini.width = mini.height = 240;
+mini.id = 'raceMinimap'; mini.setAttribute('aria-hidden', 'true');
+$('#hud').appendChild(mini);
 const miniCtx = mini.getContext('2d');
 const slipHud = document.createElement('div'); slipHud.id = 'slipstreamHud'; slipHud.textContent = '⚡ SLIPSTREAM'; slipHud.hidden = true;
 slipHud.style.cssText = 'position:fixed;left:50%;top:104px;transform:translateX(-50%);z-index:31;padding:6px 12px;border-radius:20px;background:#07334add;border:1px solid #55dfff;color:#a8f2ff;font:900 12px system-ui;letter-spacing:1px;pointer-events:none';
 document.body.appendChild(slipHud);
 let miniClock = 0, slipstream = false, driftCharge = 0;
 function drawMinimap(dt, car) {
-  miniClock -= dt; if (miniClock > 0) return; miniClock = 0.12;
-  const g = miniCtx, w = mini.width, h = mini.height;
-  g.clearRect(0, 0, w, h); g.fillStyle = 'rgba(7,17,29,0.28)'; g.fillRect(0, 0, w, h);
-  g.fillStyle = 'rgba(40,55,70,0.32)'; g.fillRect(37, 0, 76, h);
-  g.strokeStyle = 'rgba(184,198,212,0.28)'; g.setLineDash([7, 8]); g.lineWidth = 2; g.beginPath(); g.moveTo(75, 0); g.lineTo(75, h); g.stroke(); g.setLineDash([]);
-  const dot = (x, z, color, radius=4) => { const y = clamp(155 - (car.z - z) * 1.55, 5, 185); g.fillStyle = color; g.beginPath(); g.arc(75 + x * 4.1, y, radius, 0, Math.PI * 2); g.fill(); };
-  for (const t of traffic) if (!t.gone) { const z = tz(t); if (Math.abs(z - car.z) < 95) dot(t.x, z, t.dir > 0 ? '#ff9d4d' : '#e7e7e7', 3); }
-  for (const b of bots) if (!b.eliminated && Math.abs(b.z - car.z) < 95) dot(b.x, b.z, '#54c9ff', 4);
-  for (const r of remote.values()) if (Math.abs(r.z - car.z) < 95) dot(r.x, r.z, '#c58bff', 4);
-  g.fillStyle = '#ffcc3d'; g.beginPath(); g.moveTo(75 + car.x * 4.1, 169); g.lineTo(70 + car.x * 4.1, 179); g.lineTo(80 + car.x * 4.1, 179); g.fill();
-  g.fillStyle = '#fff'; g.font = 'bold 10px system-ui'; g.fillText('TRACK RADAR', 8, 13);
+  miniClock -= dt; if (miniClock > 0) return; miniClock = 0.08;
+  const g = miniCtx, X = x => 120 + x * 9.5, Y = z => 170 - (car.z - z) * 1.2; // ahead is up
+  const block = (x, z, color, w = 11, h = 19) => { g.fillStyle = color; g.beginPath(); g.roundRect(X(x) - w / 2, Y(z) - h / 2, w, h, 4); g.fill(); };
+  const line = (x, color, width, dash = []) => { g.strokeStyle = color; g.lineWidth = width; g.setLineDash(dash); g.beginPath(); g.moveTo(X(x), 0); g.lineTo(X(x), 240); g.stroke(); g.setLineDash([]); };
+  let danger = false;
+  g.clearRect(0, 0, 240, 240); g.save();
+  g.beginPath(); g.arc(120, 120, 112, 0, Math.PI * 2); g.fillStyle = 'rgba(7,10,18,0.78)'; g.fill(); g.clip();
+  g.fillStyle = 'rgba(255,255,255,0.07)'; g.fillRect(X(-8.7), 0, X(8.7) - X(-8.7), 240);
+  for (const x of [-8.7, 8.7]) line(x, 'rgba(255,255,255,0.45)', 3);
+  for (const x of [-4.2, 4.2]) line(x, 'rgba(255,255,255,0.25)', 2, [10, 12]);
+  line(0, '#ffd21f99', 3);
+  g.strokeStyle = 'rgba(79,220,255,0.2)'; g.lineWidth = 2;
+  for (const r of [50, 100, 150]) { g.beginPath(); g.arc(120, 170, r, 0, Math.PI * 2); g.stroke(); }
+  for (const t of traffic) {
+    if (t.gone) continue;
+    const z = tz(t), ahead = car.z - z; if (ahead > 140 || ahead < -50) continue;
+    const threat = t.dir > 0 && ahead > 0 && ahead < 70 && Math.abs(t.x - car.x) < 2.4; // oncoming, in your lane
+    danger ||= threat; block(t.x, z, threat ? '#ff3b30' : t.dir > 0 ? '#ff9d4d' : '#c5cedd', 11, t.len > 6 ? 30 : 19);
+  }
+  for (const b of bots) if (!b.eliminated) block(b.x, clamp(b.z, car.z - 135, car.z + 45), '#4fdcff'); // far rivals sit on the rim
+  for (const r of remote.values()) block(r.x, clamp(r.z, car.z - 135, car.z + 45), '#c58bff');
+  g.fillStyle = '#ffd21f'; g.strokeStyle = '#070a12'; g.lineWidth = 3;
+  g.beginPath(); g.moveTo(X(car.x), 156); g.lineTo(X(car.x) + 11, 182); g.lineTo(X(car.x), 176); g.lineTo(X(car.x) - 11, 182); g.closePath(); g.fill(); g.stroke();
+  g.restore();
+  g.strokeStyle = danger ? '#ff3b30' : '#ffd21f'; g.lineWidth = danger ? 10 : 5;
+  g.beginPath(); g.arc(120, 120, 113, 0, Math.PI * 2); g.stroke();
 }
 
 scene.environment = skyReflections(renderer);
@@ -138,6 +154,7 @@ function buildTiles(th) {
   theme = th; scene.fog.color.setHex(LOOK[th][0]); dl.color.setHex(LOOK[th][1]); for (const t of tiles) scene.remove(t);
   applySky(th);
   tiles = Array.from({ length: TILES }, (_, i) => { const t = makeTile(th, i); th === 'coast' ? dressCoast(t, i) : decorate(t, th, i); t.position.z = TILE - i * TILE; scene.add(t); fillHill(t); return t; });
+  if (settings().graphicsQuality !== 'low') tiles.forEach(enrich);
 }
 buildTiles('city');
 
@@ -266,7 +283,22 @@ const gun = makeGun(scene, GOAL, LANES);
 const powers = makePowerups(scene, LANES);
 buildWorld(7); setPlayer(0);
 // Refresh the showroom player once the detailed car assets are ready; the procedural car remains visible while loading.
-const showNewModels = () => { clearThumbs(); if (!$('#garage').hidden) garage.refresh(); else if (G.mode === 'menu') setPlayer(G.idx); };
+// ---------- home showroom ----------
+const SHOW = GARAGE.map((car, i) => ({ car, i })).filter(x => CAR_MODELS[x.car.name]);
+const studio = makeShowroom(renderer, n => {
+  const { car, i } = SHOW[n], best = key => Math.max(...GARAGE.map(x => x[key]));
+  const status = save.car === i ? 'Your car' : (save.owned || [0]).includes(i) ? 'In your garage' : 'Locked';
+  $('#showcase').innerHTML = `<h3>${car.name}</h3><p>${status}</p>` +
+    [['Top speed', 'max'], ['Acceleration', 'acc'], ['Handling', 'grip']].map(([label, key]) => `<div>${label}<i><b style="width:${car[key] / best(key) * 100}%"></b></i></div>`).join('') +
+    `<nav aria-label="Showroom cars">${SHOW.map((x, k) => `<button data-show="${k}" aria-label="${x.car.name}" aria-pressed="${k === n}"></button>`).join('')}</nav>`;
+});
+const buildStudio = () => studio.build(SHOW.map(({ car, i }) => {
+  const paint = (save.paintOwned?.[i] || [0]).includes(save.paint?.[i]) ? [null, 0xe52b35, 0x1677ff, 0x75e044, 0x202638, 0xf1f2f4, 0xffbd32][save.paint[i]] : null;
+  return { name: car.name, color: paint ?? car.color };
+}));
+$('#showcase').onclick = e => { const k = e.target.dataset.show; if (k !== undefined) studio.show(+k); };
+buildStudio();
+const showNewModels = () => { buildStudio(); clearThumbs(); if (!$('#garage').hidden) garage.refresh(); else if (G.mode === 'menu') setPlayer(G.idx); };
 loadModels().then(() => { showNewModels(); return loadGarageCars(showNewModels); }).catch(err => console.warn('Car model loading failed; using built-in cars.', err));
 
 const police = makePolice(scene, { makeCar, lanes: LANES, beep });
@@ -618,7 +650,6 @@ function nextCam() { save.cam = (save.cam + 1) % CAMS.length; showCamName(); per
 $('#cbtn').onclick = nextCam;
 addEventListener('keydown', e => { if (e.code === 'KeyC' && !e.repeat && (G.mode === 'race' || G.mode === 'count')) nextCam(); });
 showCamName();
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
 function updateCamera(c, sh) {
   const view = G.mode === 'menu' ? 'Chase' : CAMS[save.cam % CAMS.length];
   const jx = (Math.random() - 0.5) * sh * 0.4, jy = (Math.random() - 0.5) * sh * 0.2;
@@ -626,12 +657,9 @@ function updateCamera(c, sh) {
   camera.up.set(0, 1, 0);
   player.visible = orbit || view !== 'Driver';
   let fov = 58 + c.v * 0.12;
-  const garageOpen = !$('#garage').hidden, home = G.mode === 'menu' && !garageOpen;
-  if (home || garageOpen) camera.setViewOffset(viewW(), viewH(), 0, viewH() * (home ? 0.07 : 0.02), viewW(), viewH()); else camera.clearViewOffset();
-  if (home) { // rolling tracking shot: swings from the rear quarter, past the side, to the front quarter
-    const t = performance.now() / 1000, a = -1.4 + (calm.matches ? 0 : Math.sin(t / 6) * 0.75);
-    camera.position.set(c.x + Math.sin(a) * 8, 1.7 + Math.sin(t / 9) * 0.35, c.z - Math.cos(a) * 8); camera.lookAt(c.x, 0.75, c.z); fov = 44;
-  } else if (garageOpen) { // slow turntable around the parked car
+  const garageOpen = !$('#garage').hidden;
+  if (garageOpen) camera.setViewOffset(viewW(), viewH(), 0, viewH() * 0.02, viewW(), viewH()); else camera.clearViewOffset();
+  if (garageOpen) { // slow turntable around the parked car
     const a = performance.now() / 4500;
     camera.position.set(c.x + Math.sin(a) * 8, 2.3, c.z + Math.cos(a) * 8); camera.lookAt(c.x, 0.7, c.z); fov = 40;
   } else if (orbit) { // circle the car
@@ -708,20 +736,14 @@ function update(dt) {
   gun.update(dt, performance.now() / 1000, c.z);
   $('#fire').hidden = !save.gun; $('#fire').textContent = `🔫 ${G.ammo}`; $('#fire').classList.toggle('empty-gun', !G.ammo);
   finish.update(performance.now() / 1000, dt, -c.z > GOAL - 120 && G.mode !== 'menu');
-  const showroom = !$('#garage').hidden;
-  if (G.mode === 'menu') { // the home screen car drives and weaves; in the garage it is parked
-    G.T += dt; const t = performance.now() / 1000;
-    c.v = showroom ? 0 : 38; c.z -= c.v * dt;
-    c.x = showroom ? c.x : 2.2 + Math.sin(t / 3.5) * 1.4; c.st = showroom ? 0 : Math.cos(t / 3.5) * 0.3;
-    if (-c.z > GOAL * 0.75) c.z = 0; // loop before the finish line
-  }
+  if (G.mode === 'menu') { G.T += dt; c.v = 0; c.st = 0; } // parked: the home screen shows the studio
   for (const t of tiles) {
     t.position.z -= Math.round((t.position.z - (c.z - TILE * 3.5)) / (TILE * TILES)) * TILE * TILES;
     const f = trackFrame(t.position.z);
     t.position.x = f.x; t.position.y = f.y; t.rotation.set(f.pitch, f.yaw, 0);
   }
   for (const t of traffic) {
-    const z = tz(t), vis = !t.gone && z < c.z + 30 + t.len && z > c.z - 380 && (G.mode !== 'menu' || (!showroom && t.x > 5)); // home: far lanes only
+    const z = tz(t), vis = !t.gone && z < c.z + 30 + t.len && z > c.z - 380 && G.mode !== 'menu';
     if (vis && !t.mesh) { t.mesh = trafficCar(t); scene.add(t.mesh); }
     if (t.mesh) {
       t.mesh.visible = vis;
@@ -780,7 +802,7 @@ function update(dt) {
   $('#pos').textContent = others.length ? `P${1 + others.filter(r => r.z < c.z).length}/${others.length + 1}` : '';
 }
 let last = performance.now();
-renderer.setAnimationLoop(now => { const dt = Math.min((now - last) / 1000, 0.05); last = now; if (G.mode !== 'paused') update(dt); composer.render(); });
+renderer.setAnimationLoop(now => { const dt = Math.min((now - last) / 1000, 0.05); last = now; if (G.mode !== 'paused') update(dt); if (G.mode === 'menu' && $('#garage').hidden) studio.render(dt, viewW(), viewH()); else composer.render(); });
 addEventListener('resize', () => { renderer.setSize(viewW(), viewH()); composer.setSize(viewW(), viewH()); camera.aspect = viewW() / viewH(); });
 
 
@@ -792,7 +814,12 @@ async function lockLandscape() { // browsers only allow the lock in fullscreen
 let pick = 'city';
 let selectedMode = 'grandprix';
 const THEMES = ['coast', 'desert', 'city', 'industrial'];
-$('#theme').onclick = () => { pick = THEMES[(THEMES.indexOf(pick) + 1) % THEMES.length]; $('#theme').textContent = 'Scene: ' + pick[0].toUpperCase() + pick.slice(1); buildTiles(pick); applyConditions(); };
+$('#scene').onchange = e => { pick = e.target.value; buildTiles(pick); applyConditions(); };
+const setupUI = initSettingsUI('#setup');
+const showSetup = on => { $('#setup').hidden = !on; $('#menu').hidden = $('#chip').hidden = on; };
+$('#setupBtn').onclick = () => { openSheet(''); setupUI.sync(); showSetup(true); };
+$('#setupBack').onclick = $('#setupDone').onclick = () => showSetup(false);
+$('#setupStart').onclick = () => { showSetup(false); $('#solo').click(); };
 $('#weather').onchange = e => { weather = e.target.value; applyConditions(); };
 $('#timeOfDay').onchange = e => { timeOfDay = e.target.value; applyConditions(); };
 const showCarName = () => {
@@ -804,21 +831,20 @@ const garage = initGarage({
   getSave: () => save, persist,
   preview: i => setPlayer(G.idx, carStats(save, i), i),
   thumb: carThumb,
-  onClose: () => { $('#garage').hidden = true; setPlayer(G.idx); showCarName(); social.home(); }
+  onClose: () => { $('#garage').hidden = true; setPlayer(G.idx); buildStudio(); showCarName(); social.home(); }
 });
 $('#car').onclick = () => { $('#menu').hidden = $('#chip').hidden = true; $('#garage').hidden = false; garage.open(); };
 showCarName();
-$('#raceMode').onchange = e => { selectedMode = e.target.value; };
+for (const r of document.querySelectorAll('[name=raceMode]')) r.onchange = () => { selectedMode = r.value; };
 $('#solo').onclick = () => { initAudio(); lockLandscape(); begin(Date.now() & 0xffffff, ['me'], pick, selectedMode !== 'timetrial'); };
 $('#host').onclick = async () => { initAudio(); lockLandscape(); try { say('Creating room...'); room = await net.createHost(); say(`Room code: ${room}. Share it with friends.\nPlayers: 1/4`); $('#go').hidden = false; } catch (e) { say('Could not create room: ' + (e.message || e.type)); } };
 $('#join').onclick = async () => { initAudio(); lockLandscape(); try { say('Joining...'); await net.join($('#code').value); say('Connected. Waiting for the host to start...'); } catch (e) { say('Could not join: ' + (e.message || e.type)); } };
 $('#go').onclick = () => { const seed = Date.now() & 0xffffff, ids = net.ids(); net.send({ t: 'start', seed, ids, theme: pick }); begin(seed, ids, pick); };
 let lastStage;
 function startStage(i, stage) {
-  $('#raceMode').value = 'grandprix'; // career stages always race rivals
   const [, th, sky, speed] = (lastStage = stage), mode = selectedMode;
   initAudio(); lockLandscape();
-  pick = th; weather = sky; $('#weather').value = sky; $('#theme').textContent = 'Scene: ' + th[0].toUpperCase() + th.slice(1);
+  pick = th; weather = sky; $('#weather').value = sky; $('#scene').value = th;
   $('#menu').hidden = true; $('#end').hidden = true; confetti(false);
   selectedMode = 'grandprix'; begin(Date.now() & 0xffffff, ['me'], th, true); selectedMode = mode;
   const base = ({ easy: 0.82, normal: 1, hard: 1.16 })[settings().difficulty] || 1;
@@ -896,7 +922,7 @@ $('#settingsReset').onclick = () => { save.settings = { ...DEFAULT_SETTINGS }; a
 applyGraphicsQuality();
 
 const social = initSocial({
-  onUser: () => { save = current(); showCarName(); setPlayer(0); showCamName(); },
+  onUser: () => { save = current(); showCarName(); setPlayer(0); buildStudio(); showCamName(); },
   onDuel: startDuel, onInvite: invite
 });
 const invited = new URLSearchParams(location.search).get('room');
