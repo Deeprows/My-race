@@ -1,6 +1,6 @@
 // Settings page: category tabs, plus segmented buttons that drive the (hidden) <select> elements.
-export function initSettingsUI() {
-  const root = document.querySelector('#settings'), selects = [...root.querySelectorAll('select[data-seg]')];
+export function initSettingsUI(id = '#settings') {
+  const root = document.querySelector(id), selects = [...root.querySelectorAll('select[data-seg]')];
   const sync = () => {
     for (const s of selects) for (const b of s.nextElementSibling.children) b.setAttribute('aria-pressed', b.dataset.value === s.value);
     for (const r of root.querySelectorAll('input[type=range]')) r.style.setProperty('--p', (r.value - r.min) / (r.max - r.min) * 100 + '%');
