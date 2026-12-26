@@ -251,20 +251,29 @@ body .lb-row,body .h-row{border-radius:10px}
 <div class="ov" id="menu">
   <h1 class="wordmark">Highway<br>Rush</h1>
   <div class="sheets">
-<div class="sheet" id="sh-setup" hidden><div class="sheet-head"><b>Race setup</b><button class="sec" data-close aria-label="Close">✕</button></div><div class="condition-row"><select id="weather" aria-label="Weather"><option value="clear">☀ Clear</option><option value="rain">🌧 Rain</option><option value="fog">🌫 Fog</option></select><select id="timeOfDay" aria-label="Time of day"><option value="day">☀ Day</option><option value="sunset">🌇 Sunset</option><option value="night">🌙 Night</option></select></div><select id="raceMode" class="race-mode" aria-label="Race mode"><option value="grandprix">🏆 Grand Prix</option><option value="timetrial">⏱ Time Trial</option><option value="elimination">☠ Elimination</option><option value="police">🚓 Police chase</option><option value="boss">👑 Boss challenge</option></select><button id="theme" class="sec">Scene: City</button></div>
 <div class="sheet" id="sh-career" hidden><div class="sheet-head"><b>My career</b><button class="sec" data-close aria-label="Close">✕</button></div><button id="careerBtn" class="sec">📈 Progress &amp; challenges</button><button id="leaderboardBtn" class="sec">🏆 Leaderboard</button></div>
 <div class="sheet" id="sh-friends" hidden><div class="sheet-head"><b>Play with friends</b><button class="sec" data-close aria-label="Close">✕</button></div><button id="host" class="sec">Create room</button><div class="row"><input id="code" maxlength="4" placeholder="CODE" aria-label="Room code"><button id="join" class="sec">Join</button></div><button id="go" hidden>Start multiplayer race</button></div>
 <div id="msg" aria-live="polite"></div>
   </div>
-  <div class="hm-info"><div id="spec"></div><div id="stats"></div></div>
+  <div class="hm-info"><div id="showcase"></div><div id="spec" hidden></div><div id="stats"></div></div>
   <nav class="menu-grid">
     <button id="car">Garage</button>
-    <button data-open="setup">Race setup</button>
+    <button id="setupBtn">Race setup</button>
     <button data-open="career">Career</button>
     <button data-open="friends">Friends</button>
     <button id="settingsBtn">Settings</button>
   </nav>
   <button id="solo">Start race</button>
+</div>
+<div class="ov" id="setup" hidden>
+  <header class="bar"><button id="setupBack" class="back">Back</button><h2>Race setup</h2></header>
+  <nav class="st-tabs" role="tablist"><button role="tab" data-tab="mode" aria-selected="true">Mode</button><button role="tab" data-tab="weather" aria-selected="false">Conditions</button><button role="tab" data-tab="scene" aria-selected="false">Scene</button></nav>
+  <div class="st-body">
+    <section data-page="mode"><div class="st-row"><div class="st-label"><label for="m-grandprix">Grand Prix</label><small>Race the field to the finish</small></div><input id="m-grandprix" type="radio" name="raceMode" value="grandprix" checked></div><div class="st-row"><div class="st-label"><label for="m-timetrial">Time Trial</label><small>Just you against the clock</small></div><input id="m-timetrial" type="radio" name="raceMode" value="timetrial"></div><div class="st-row"><div class="st-label"><label for="m-elimination">Elimination</label><small>Last place drops out every 15 seconds</small></div><input id="m-elimination" type="radio" name="raceMode" value="elimination"></div><div class="st-row"><div class="st-label"><label for="m-police">Police chase</label><small>Outrun the police</small></div><input id="m-police" type="radio" name="raceMode" value="police"></div><div class="st-row"><div class="st-label"><label for="m-boss">Boss challenge</label><small>Take on the Boss</small></div><input id="m-boss" type="radio" name="raceMode" value="boss"></div></section>
+    <section data-page="weather" hidden><div class="st-row"><div class="st-label"><label for="weather">Weather</label><small>Rain and fog change the view</small></div><select id="weather" data-seg><option value="clear">Clear</option><option value="rain">Rain</option><option value="fog">Fog</option></select></div><div class="st-row"><div class="st-label"><label for="timeOfDay">Time of day</label><small>Lighting for the race</small></div><select id="timeOfDay" data-seg><option value="day">Day</option><option value="sunset">Sunset</option><option value="night">Night</option></select></div></section>
+    <section data-page="scene" hidden><div class="st-row"><div class="st-label"><label for="scene">Scene</label><small>Where you race</small></div><select id="scene" data-seg><option value="coast">Coast</option><option value="desert">Desert</option><option value="city" selected>City</option><option value="industrial">Industrial</option></select></div></section>
+  </div>
+  <footer class="st-foot"><span>Used for your next race</span><button id="setupDone">Done</button><button id="setupStart">Start race</button></footer>
 </div>
 <div class="ov" id="settings" hidden>
   <header class="bar"><button id="settingsBack" class="back">Back</button><h2>Settings</h2></header>
