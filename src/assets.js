@@ -47,7 +47,7 @@ function sandTexture() {
   return tex(c, true, [112, 12]);
 }
 const rt = roadTextures();
-const roadMat = new THREE.MeshStandardMaterial({ ...rt, roughness: 1, normalScale: new THREE.Vector2(0.8, 0.8) });
+const roadMat = new THREE.MeshStandardMaterial({ ...rt, roughness: 1, normalScale: new THREE.Vector2(1.6, 1.6), envMapIntensity: 0.8 }); // deeper asphalt grain
 // Photographed asphalt (ambientCG Road011A, CC0) with four-lane markings; the drawn road stays if a file is missing.
 for (const [slot, file] of [['map', 'color'], ['normalMap', 'normal'], ['roughnessMap', 'rough']]) new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}road/${file}.jpg`, t => {
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, TILE / 20); t.anisotropy = 8;
@@ -96,8 +96,21 @@ export function fillHill(tile) {
 
 // ---------- city pieces ----------
 function winTex(wall) {
-  const c = cv(256, 256), g = c.getContext('2d'); g.fillStyle = wall; g.fillRect(0, 0, 256, 256);
-  for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { const lit = rnd() < 0.3; g.fillStyle = lit ? '#ffe3a0' : '#25323f'; g.fillRect(x * 64 + 12, y * 64 + 10, 40, 40); g.fillStyle = 'rgba(255,255,255,.16)'; g.fillRect(x * 64 + 12, y * 64 + 10, 40, 8); }
+  const c = cv(512, 512), g = c.getContext('2d'); g.fillStyle = wall; g.fillRect(0, 0, 512, 512);
+  const box = (color, x, y, w, h) => { g.fillStyle = color; g.fillRect(x, y, w, h); };
+  for (let i = 0; i < 9000; i++) box(rnd() < 0.5 ? 'rgba(0,0,0,.09)' : 'rgba(255,255,255,.07)', rnd() * 512, rnd() * 512, 3, 3); // render grain
+  for (let y = 0; y < 4; y++) {
+    const top = y * 128;
+    box('rgba(0,0,0,.28)', 0, top + 120, 512, 5); box('rgba(255,255,255,.22)', 0, top + 116, 512, 4); // floor slab
+    for (let x = 0; x < 4; x++) {
+      const l = x * 128 + 24, t = top + 20, glassFill = g.createLinearGradient(l, t, l + 60, t + 80), lit = rnd() < 0.25;
+      glassFill.addColorStop(0, lit ? '#fff0c4' : '#8fa9c2'); glassFill.addColorStop(0.45, lit ? '#e8b866' : '#2b3c4e'); glassFill.addColorStop(1, lit ? '#b98a45' : '#141d28');
+      box('rgba(0,0,0,.45)', l - 6, t - 6, 92, 92); box('#d9d6cf', l - 3, t - 3, 86, 86); box(glassFill, l + 2, t + 2, 76, 76); // recess, frame, glass
+      box('#c9c6bf', l + 38, t + 2, 4, 76); box('rgba(0,0,0,.35)', l + 2, t + 2, 76, 7); // mullion, lintel shadow
+      box('#e6e2da', l - 8, t + 83, 96, 7); box('rgba(0,0,0,.3)', l - 8, t + 90, 96, 5); // sill
+      box('rgba(60,45,30,.12)', l + rnd() * 70, t + 95, 4 + rnd() * 6, 12 + rnd() * 14); // rain streak
+    }
+  }
   return tex(c, true);
 }
 const wallMats = ['#b9a58a', '#8c97a3', '#a1624a', '#d8d2c4'].map(w => new THREE.MeshStandardMaterial({ map: winTex(w), roughness: 0.85 }));
