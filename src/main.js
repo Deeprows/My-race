@@ -156,12 +156,24 @@ function skyline(tile, s) {
   for (const [mat, list] of groups) { const mesh = new THREE.Mesh(mergeGeometries(list), mat); mesh.castShadow = true; tile.add(mesh); }
 }
 export function makeTile(theme, tileIndex = 999) {
-  const g = new THREE.Group(), importedRoad = modelRoadPiece('road-straight');
-  // Imported straight-road mesh is used when available; keep the textured four-lane
-  // road as fallback so the race remains playable if a model fails to load.
-  const road = importedRoad || new THREE.Mesh(new THREE.PlaneGeometry(20, TILE, 1, 25), roadMat);
-  if (!importedRoad) road.rotation.x = -Math.PI / 2;
-  road.receiveShadow = true; g.add(road);
+  const g = new THREE.Group(), importedRoad = modelRoadPiece('road-straight'), road = new THREE.Group();
+  // Each imported road tile is 16 m long and wide. Five scaled segments make a
+  // continuous 100 m race tile; the textured road remains the safe fallback.
+  if (importedRoad) {
+    for (let i = 0; i < 5; i++) {
+      const segment = i === 0 ? importedRoad : modelRoadPiece('road-straight');
+      if (!segment) continue;
+      segment.scale.setScalar(1.25);
+      segment.position.z = (i - 2) * 20;
+      road.add(segment);
+    }
+  } else {
+    const fallback = new THREE.Mesh(new THREE.PlaneGeometry(20, TILE, 1, 25), roadMat);
+    fallback.rotation.x = -Math.PI / 2;
+    road.add(fallback);
+  }
+  road.traverse(o => { if (o.isMesh) o.receiveShadow = true; });
+  g.add(road);
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(900, TILE, 8, 25), theme === 'coast' ? lawnMat : theme === 'city' ? concreteMat : theme === 'industrial' ? grassMat : sandMat);
   ground.rotation.x = -Math.PI / 2; ground.position.y = -0.02; ground.receiveShadow = true; g.add(ground);
   g.userData.hills = [];
