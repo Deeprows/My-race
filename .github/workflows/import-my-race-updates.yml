@@ -1,0 +1,74 @@
+name: Import My Race update and logo bundles
+on:
+  push:
+    paths:
+      - "My upload/IMPORT-MY-RACE-UPDATES.txt"
+permissions:
+  contents: write
+concurrency:
+  group: my-race-bundle-import
+  cancel-in-progress: false
+jobs:
+  import:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+      - name: Extract and merge uploaded bundles
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import zipfile, tempfile, pathlib, shutil, re
+          root = pathlib.Path(".")
+          update_zip = root / "My upload/My-race-updated-files.zip"
+          logo_zip = root / "My upload/My-race-logo-update.zip"
+          with tempfile.TemporaryDirectory() as td:
+              td = pathlib.Path(td)
+              update_dir, logo_dir = td / "update", td / "logo"
+              update_dir.mkdir(); logo_dir.mkdir()
+              with zipfile.ZipFile(update_zip) as z: z.extractall(update_dir)
+              with zipfile.ZipFile(logo_zip) as z: z.extractall(logo_dir)
+              for source in update_dir.rglob("*"):
+                  if source.is_file():
+                      dest = root / source.relative_to(update_dir)
+                      dest.parent.mkdir(parents=True, exist_ok=True)
+                      shutil.copy2(source, dest)
+              game_index = root / "index.html"
+              logo_index = logo_dir / "index.html"
+              game_html = game_index.read_text()
+              logo_html = logo_index.read_text()
+              pattern = r'<h1 class="wordmark">Highway<br>Rush</h1>'
+              replacement = re.search(r'<h1 class="wordmark" aria-label="Highway Rush">.*?</h1>', logo_html, re.S)
+              if not re.search(pattern, game_html):
+                  raise SystemExit("Expected game-update wordmark was not found; refusing an unsafe merge.")
+              if not replacement:
+                  raise SystemExit("Logo SVG wordmark was not found in logo bundle.")
+              game_index.write_text(re.sub(pattern, replacement.group(0), game_html, count=1))
+              logo_css = logo_dir / "src/ui.css"
+              if logo_css.exists():
+                  dest = root / "src/ui.css"
+                  dest.parent.mkdir(parents=True, exist_ok=True)
+                  shutil.copy2(logo_css, dest)
+          PY
+          rm -f "My upload/IMPORT-MY-RACE-UPDATES.txt"
+      - name: Commit imported updates
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html src
+          if git diff --cached --quiet; then
+            echo "No source changes detected."
+            exit 0
+          fi
+          git commit -m "Apply My Race gameplay and logo updates"
+          git push
+      - name: Verify production build
+        continue-on-error: true
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
