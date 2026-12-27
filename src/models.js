@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 // Kenney Car Kit + City Kit Industrial (CC0). Files live in public/models/ and public/models/ind/.
-// Missing files are skipped and the built-in procedural art is used instead.
+// Missing files are skipped; road vehicles always use imported GLB models.
 const S = 1.7; // Kenney units -> metres for cars
 const CARS = { sport: ['sedan-sports', 'hatchback-sports', 'race'], sedan: ['sedan', 'taxi'], suv: ['suv', 'suv-luxury', 'van'], bus: ['delivery', 'garbage-truck', 'firetruck'], truck: ['truck', 'truck-flat'] };
 const PROPS = { 'building-a': 10, 'building-b': 10, 'building-c': 10, 'building-e': 10, 'building-f': 10, 'building-g': 10, 'building-l': 10, 'building-m': 10, 'chimney-large': 10, 'water-tower': 10, 'shipping-container-a': 4, 'shipping-container-b': 4, windmill: 10 };
@@ -52,10 +52,14 @@ export const CAR_MODELS = {
 };
 // Loaded one at a time after the race assets, so these big files don't hold up the rest.
 export const loadCar = name => CAR_MODELS[name] ? get(cars, CAR_MODELS[name], 'garage/' + CAR_MODELS[name]) : Promise.resolve();
+const RIVAL_MODELS = Object.values(CAR_MODELS);
+export const loadRivalCars = async onLoad => { for (const n of RIVAL_MODELS) { if (!cars[n]) { await get(cars, n, 'garage/' + n); if (cars[n]) onLoad?.(n); } } };
+export function rivalCar(color, identity = 0) { const n = typeof identity === 'string' ? [...identity].reduce((a, c) => a + c.charCodeAt(0), 0) : Math.abs(Number(identity) || 0); const key = RIVAL_MODELS[n % RIVAL_MODELS.length]; return heroCar(color, key) || heroCar(color, 'rival'); }
 export async function loadGarageCars(onLoad) {
   for (const n of Object.values(CAR_MODELS)) { if (cars[n]) continue; await get(cars, n, 'garage/' + n); if (cars[n]) onLoad(); }
 }
 export function modelCar(type, color) {
+  if (type !== 'bus' && type !== 'truck') return heroCar(color, 'rival');
   const names = CARS[type].filter(n => cars[n]); if (!names.length) return null;
   const { m, wrap } = normalise(cars[names[Math.abs(color) % names.length]], S, FLIP ? 0 : Math.PI), wheels = [];
   m.traverse(o => {
