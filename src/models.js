@@ -48,7 +48,10 @@ function normalise(src, scale, rotY) {
 // Champion keeps hero.glb. The SUVs and Volt use the built-in bodies.
 export const CAR_MODELS = {
   Viper: 'sharp-yellow-wedge', Comet: 'pearl-electric-supercar', Blaze: 'orange-track-special',
-  Nightfall: 'violet-bubble-supercar', 'Phantom GT': 'green-modern-classic', 'Apex X': 'flowing-red-supercar'
+  Nightfall: 'violet-bubble-supercar', 'Phantom GT': 'green-modern-classic', 'Apex X': 'flowing-red-supercar',
+  'Fifties Roadster': 'fifties-sports-roadster', 'Luxury Convertible': 'modern-luxury-convertible',
+  'Riviera Speedster': 'riviera-boat-tail-speedster', 'Electric Grand': 'electric-grand-roadster',
+  'Modern Roadster': 'modern-sports-roadster', 'Track Barchetta': 'track-barchetta', 'Beach Speedster': 'beach-speedster'
 };
 // Loaded one at a time after the race assets, so these big files don't hold up the rest.
 export const loadCar = name => CAR_MODELS[name] ? get(cars, CAR_MODELS[name], 'garage/' + CAR_MODELS[name]) : Promise.resolve();
