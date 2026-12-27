@@ -1,0 +1,26 @@
+name: Import seven new Highway Rush cars
+on:
+  push:
+    paths:
+      - '.github/workflows/import-new-cars.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install new car models
+        run: |
+          mkdir -p public/models/garage
+          for f in fifties-sports-roadster modern-luxury-convertible riviera-boat-tail-speedster electric-grand-roadster modern-sports-roadster track-barchetta beach-speedster; do
+            cp "My upload/$f.glb" "public/models/garage/$f.glb"
+          done
+      - name: Commit imported models
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/models/garage/*.glb
+          git commit -m "Import seven new garage car models" || exit 0
+          git push
