@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { modelProp, propList, heroCar, modelCar, CAR_MODELS } from './models.js';
+import { modelProp, propList, heroCar, modelCar, rivalCar, CAR_MODELS } from './models.js';
 import { grassMat as lawnMat } from './coast.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 export const TILE = 100;
@@ -204,7 +204,7 @@ export function makeCar(color, hero = false, type = 'sport', detailed = false, n
     ? modelCar(type, Math.abs(color))
     : hero
       ? heroCar(color, customModel || 'hero')
-      : modelCar(type, Math.abs(color));
+      : (name ? rivalCar(color, name) : modelCar(type, Math.abs(color)));
   if (vehicle) {
     g.add(vehicle);
     g.userData.wheels = vehicle.userData.wheels || [];
