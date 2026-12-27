@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 // Missing files are skipped; road vehicles always use imported GLB models.
 const S = 1.7; // Kenney units -> metres for cars
 const CARS = { sport: ['sedan-sports', 'hatchback-sports', 'race'], sedan: ['sedan', 'taxi'], suv: ['suv', 'suv-luxury', 'van'], bus: ['delivery', 'garbage-truck', 'firetruck'], truck: ['truck', 'truck-flat'] };
-const PROPS = { 'building-a': 10, 'building-b': 10, 'building-c': 10, 'building-e': 10, 'building-f': 10, 'building-g': 10, 'building-l': 10, 'building-m': 10, 'apartment-block-01': 12, 'apartment-block-02': 12, 'street-light': 4, 'traffic-signal': 3, 'chimney-large': 10, 'water-tower': 10, 'shipping-container-a': 4, 'shipping-container-b': 4, windmill: 10 };
+const PROPS = { 'building-a': 10, 'building-b': 10, 'building-c': 10, 'building-e': 10, 'building-f': 10, 'building-g': 10, 'building-l': 10, 'building-m': 10, 'apartment-block-01': 1, 'apartment-block-02': 1, 'street-light': 1, 'traffic-signal': 1, 'chimney-large': 10, 'water-tower': 10, 'shipping-container-a': 4, 'shipping-container-b': 4, windmill: 10 };
 const FLIP = new URLSearchParams(location.search).has('flip'); // use if cars drive backwards
 const loader = new GLTFLoader(), cars = {}, props = {}, roads = {};
 const url = p => `${import.meta.env.BASE_URL}models/${p}.glb`;
