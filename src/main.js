@@ -323,13 +323,18 @@ const buildStudio = () => studio.build(SHOW.map(({ car, i }) => {
 $('#showcase').onclick = e => { const k = e.target.dataset.show; if (k !== undefined) studio.show(+k); };
 buildStudio();
 const showNewModels = () => { buildStudio(); clearThumbs(); if (!$('#garage').hidden) garage.refresh(); else if (G.mode === 'menu') setPlayer(G.idx); };
-// Cover the screen until the player's upgraded car is ready, so the old stand-in never shows first.
-const cover = document.createElement('div');
-cover.textContent = 'Loading your car…';
-cover.style.cssText = 'position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:#0b1020;color:#fff;font:700 20px sans-serif';
-document.body.appendChild(cover);
-const reveal = () => { if (cover.isConnected) { showNewModels(); cover.remove(); } };
-setTimeout(reveal, 20000); // never trap the player on a very slow connection
+// The branded boot screen is in index.html, so it appears before this module and 3D assets load.
+const cover = document.querySelector('#boot-screen');
+let bootFallback;
+const reveal = () => {
+  if (!cover || !cover.isConnected) return;
+  showNewModels();
+  cover.style.transition = 'opacity .45s ease, transform .45s ease';
+  cover.style.opacity = '0'; cover.style.transform = 'scale(1.025)';
+  clearTimeout(bootFallback);
+  setTimeout(() => cover.remove(), 480);
+};
+bootFallback = setTimeout(reveal, 20000); // safety fallback for slow or unavailable model downloads
 Promise.all([loadModels(), loadCar(GARAGE[save.car || 0]?.name)]).finally(reveal).then(() => { return loadGarageCars(showNewModels); }).catch(err => console.warn('Car model loading failed; using built-in cars.', err));
 
 const police = makePolice(scene, { makeCar, lanes: LANES, beep });
