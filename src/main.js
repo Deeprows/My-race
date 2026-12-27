@@ -45,7 +45,12 @@ const RAM = { easy: 0, normal: 0.35, hard: 0.8, expert: 1.4 }; // rival attacks 
 const COLORS = [0xd01818, 0x1f6fe0, 0x20a040, 0xf2c200, 0xeeeeee, 0x222222, 0xff7a00, 0x18b5d6];
 let save = current(); // the signed-in driver
 const DEFAULT_SETTINGS = { difficulty: 'normal', graphicsQuality: 'auto', musicEnabled: true, musicVolume: 55, sfxEnabled: true, sfxVolume: 70, sensitivity: 100, vibrationEnabled: true };
-const settings = () => (save.settings ||= { ...DEFAULT_SETTINGS });
+const settings = () => {
+  if (!save.settings) save.settings = { ...DEFAULT_SETTINGS };
+  // Older saves used High as the default; move that legacy default to automatic detection.
+  if (save.settings.graphicsQuality === 'high') save.settings.graphicsQuality = 'auto';
+  return save.settings;
+};
 settings();
 save.xp ||= 0; save.level ||= 1; save.drift ||= 0; save.achievements ||= [];
 const myCar = () => carStats(save); // includes upgrades
