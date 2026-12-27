@@ -12,9 +12,11 @@ export function skyReflections(renderer) {
   for (const x of [-9, 0, 9]) { const l = new THREE.Mesh(new THREE.BoxGeometry(2, 0.2, 30), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 3, 3) })); l.position.set(x, 12, 0); s.add(l); }
   return new THREE.PMREMGenerator(renderer).fromScene(s, 0, 0.1, 2500).texture;
 }
-export function makeComposer(renderer, scene, camera, w, h) {
-  const ratio = Math.min(devicePixelRatio, 1.5);
-  const c = new EffectComposer(renderer, new THREE.WebGLRenderTarget(w * ratio, h * ratio, { type: THREE.HalfFloatType, samples: 4 }));
+export function makeComposer(renderer, scene, camera, w, h, tier = 'high') {
+  // Keep the full visual pipeline on every device; scale its render cost to the detected GPU.
+  const ratio = tier === 'low' ? 0.85 : tier === 'medium' ? 1.1 : Math.min(devicePixelRatio || 1, 1.5);
+  const samples = tier === 'low' ? 0 : tier === 'medium' ? 2 : 4;
+  const c = new EffectComposer(renderer, new THREE.WebGLRenderTarget(Math.max(1, Math.round(w * ratio)), Math.max(1, Math.round(h * ratio)), { type: THREE.HalfFloatType, samples }));
   c.setPixelRatio(ratio); c.setSize(w, h);
   c.addPass(new RenderPass(scene, camera)); c.addPass(new UnrealBloomPass(new THREE.Vector2(w, h), 0.3, 0.45, 1.1)); c.addPass(new OutputPass());
   return c;
