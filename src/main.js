@@ -289,7 +289,7 @@ const powers = makePowerups(scene, LANES);
 buildWorld(7); setPlayer(0);
 // Refresh the showroom player once the detailed car assets are ready; the procedural car remains visible while loading.
 // ---------- home showroom ----------
-const SHOW = GARAGE.map((car, i) => ({ car, i })).filter(x => CAR_MODELS[x.car.name]);
+const SHOW = GARAGE.map((car, i) => ({ car, i })).filter(x => CAR_MODELS[x.car.name]).slice(0, 4);
 const studio = makeShowroom(renderer, n => {
   const { car, i } = SHOW[n], best = key => Math.max(...GARAGE.map(x => x[key]));
   const status = save.car === i ? 'Your car' : (save.owned || [0]).includes(i) ? 'In your garage' : 'Locked';
