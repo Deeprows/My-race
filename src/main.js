@@ -1,7 +1,6 @@
 import * as THREE from 'three';
-import { modelProp, propList, heroCar, CAR_MODELS } from './models.js';
+import { modelProp, propList, heroCar, modelCar, rivalCar, CAR_MODELS } from './models.js';
 import { grassMat as lawnMat } from './coast.js';
-import { realCar } from './realcar.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 export const TILE = 100;
 export const CAR_LEN = { sport: 4.6, sedan: 4.6, suv: 4.8, bus: 5.8, truck: 5.0 };
@@ -225,49 +224,17 @@ function addWheel(g, x, z, r) {
   w.add(t, f); g.add(w); g.userData.wheels.push(w);
 }
 export function makeCar(color, hero = false, type = 'sport', detailed = false, name = '') {
-  const g = new THREE.Group(); g.userData.wheels = []; g.userData.len = CAR_LEN[type]; g.scale.setScalar(1.12); // bolder on the road
-  const add = (geo, mat, x, y, z, cast = true) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = cast; g.add(m); return m; };
-  const sh = new THREE.Mesh(new THREE.PlaneGeometry(3, CAR_LEN[type] + 1.6), shadowMat); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.03; g.add(sh);
-  if (type !== 'bus' && type !== 'truck') {
-    const own = CAR_MODELS[name]; // this car's own body, once it has loaded
-    const real = type !== 'suv' && ((own && heroCar(color, own)) || heroCar(color, detailed ? 'hero' : 'rival')); // modern bodies for player, rivals and traffic
-    if (real) { g.add(real); g.userData.wheels = real.userData.wheels; } else realCar(g, type, color);
-    if (hero) { g.userData.fz = 2.4; g.userData.fl = [-0.45, 0.45].map(x => { const f = new THREE.Mesh(flameGeo, flameMat); f.rotation.x = Math.PI / 2; f.position.set(x, 0.45, 3.1); g.add(f); return f; }); }
-    return g;
-  }
-  if (type === 'bus' || type === 'truck') return bigVehicle(g, type, color, add);
-  const S = SPEC[type], p = paint(color), geo = carGeo(type), L = S.body[5][0] + 0.1, half = S.w / 2 + 0.12, [a, b] = [S.cab[1], S.cab[2]];
-  add(geo.body, p, 0, 0, 0); add(geo.cab, glass, 0, 0, 0);
-  add(new THREE.BoxGeometry(S.cw * 0.9, 0.05, (b[0] - a[0]) * 0.9), p, 0, (a[1] + b[1]) / 2 + 0.055, (a[0] + b[0]) / 2);
-  for (const sx of [-1, 1]) {
-    addWheel(g, sx * S.w / 2, -S.wb, S.r); addWheel(g, sx * S.w / 2, S.wb, S.r);
-    add(mirGeo, p, sx * (half + 0.1), S.my, S.mz); add(lampGeo, headMat, sx * 0.55, S.body[1][1] + 0.02, -L + 0.02, false);
-    if (!S.bar) add(lampGeo, tailMat, sx * 0.62, S.body[5][1] - 0.15, L - 0.02, false);
-  }
-  if (S.bar) add(barGeo, tailMat, 0, S.body[5][1] - 0.12, L - 0.02, false);
-  const pl = add(plateGeo, plates[(rnd() * 6) | 0], 0, 0.52, L + 0.01, false); pl.castShadow = false;
+  const g = new THREE.Group(); g.userData.wheels = []; g.userData.len = CAR_LEN[type] || CAR_LEN.sport; g.scale.setScalar(1.12);
+  const sh = new THREE.Mesh(new THREE.PlaneGeometry(3, g.userData.len + 1.6), shadowMat);
+  sh.rotation.x = -Math.PI / 2; sh.position.y = 0.03; g.add(sh);
+  let vehicle = null;
+  if (type === 'bus' || type === 'truck') vehicle = modelCar(type, Math.abs(color));
+  else if (hero) vehicle = heroCar(color, CAR_MODELS[name] || 'hero');
+  else vehicle = name ? rivalCar(color, name) : heroCar(color, 'rival');
+  if (vehicle) { g.add(vehicle); g.userData.wheels = vehicle.userData.wheels || []; }
   if (hero) {
-    add(new THREE.BoxGeometry(1.7, 0.05, 0.35), p, 0, S.body[5][1] + 0.35, L - 0.35); for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.05, 0.3, 0.2), dark, sx * 0.7, S.body[5][1] + 0.2, L - 0.35);
-    g.userData.fz = L + 0.1;
-    g.userData.fl = [-0.5, 0.5].map(x => { add(pipeGeo, dark, x, 0.36, L, false); const f = new THREE.Mesh(flameGeo, flameMat); f.rotation.x = Math.PI / 2; f.position.set(x, 0.36, L + 0.7); g.add(f); return f; });
-  }
-  return g;
-}
-function bigVehicle(g, type, color, add) {
-  const p = paint(color), box = (w, h, d, mat, x, y, z) => add(new THREE.BoxGeometry(w, h, d), mat, x, y, z, false);
-  if (type === 'bus') {
-    add(ext(poly([[-5.4, .4], [-5.4, 2.9], [-5, 3.2], [5.4, 3.2], [5.4, .4]]), 2.1, 0.15), p, 0, 0, 0);
-    for (const sx of [-1, 1]) { const w = add(new THREE.PlaneGeometry(8.6, 0.95).rotateY(sx * Math.PI / 2), glass, sx * 1.22, 2.3, 0.1, false); void w; }
-    add(new THREE.PlaneGeometry(2.1, 1.2).rotateY(Math.PI), glass, 0, 2.3, -5.56, false);
-    box(2, 0.15, 0.05, tailMat, 0, 0.9, 5.52); box(1.6, 0.15, 0.05, headMat, 0, 0.7, -5.56);
-    for (const sx of [-1, 1]) for (const z of [-3.6, 3.6]) addWheel(g, sx * 1.0, z, 0.5);
-  } else {
-    add(ext(poly([[-7, .5], [-7, 2.4], [-6.4, 3.0], [-5, 3.1], [-4.6, .5]]), 2.2, 0.1), p, 0, 0, 0);
-    add(ext(poly([[-4.3, .9], [-4.3, 3.8], [7, 3.8], [7, .9]]), 2.3, 0.08), whiteMat, 0, 0, 0);
-    for (const sx of [-1, 1]) add(new THREE.PlaneGeometry(1.4, 0.75).rotateY(sx * Math.PI / 2), glass, sx * 1.22, 2.4, -5.8, false);
-    add(new THREE.PlaneGeometry(2.1, 0.9).rotateY(Math.PI), glass, 0, 2.5, -7.1, false);
-    box(2, 0.2, 0.05, tailMat, 0, 1.0, 7.1);
-    for (const sx of [-1, 1]) for (const z of [-5.8, 4.6, 6.0]) addWheel(g, sx * 1.0, z, 0.5);
+    g.userData.fz = 2.4;
+    g.userData.fl = [-0.45, 0.45].map(x => { const f = new THREE.Mesh(flameGeo, flameMat); f.rotation.x = Math.PI / 2; f.position.set(x, 0.45, 3.1); g.add(f); return f; });
   }
   return g;
 }
