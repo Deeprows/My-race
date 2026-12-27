@@ -1,0 +1,1 @@
+Import My-race-updated-files.zip and My-race-logo-update.zip from this repository commit into the application source. The workflow removes this marker after processing.
