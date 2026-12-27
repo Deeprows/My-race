@@ -213,6 +213,25 @@ body{position:fixed;top:0;left:100dvw;width:100dvh;height:100dvw;transform:rotat
 </style>
 <style>
 
+
+#boot-screen{position:fixed;inset:0;z-index:100000;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at 50% 42%,#172b49 0%,#0b1425 42%,#050811 100%);color:#fff;font-family:"Chakra Petch",system-ui,sans-serif}
+#boot-screen:before,#boot-screen:after{content:"";position:absolute;width:75vw;height:75vw;border:1px solid #ff9d3b20;border-radius:50%;animation:bootOrbit 18s linear infinite}
+#boot-screen:after{width:105vw;height:105vw;border-color:#42dfff12;animation-direction:reverse}
+.boot-card{position:relative;z-index:1;width:min(82vw,390px);text-align:center;padding:34px 24px;border:1px solid #ffffff20;border-radius:24px;background:linear-gradient(145deg,#17243bdd,#080e1ce8);box-shadow:0 24px 90px #000b,0 0 55px #ff8a2520;backdrop-filter:blur(16px)}
+.boot-mark{width:66px;height:66px;margin:0 auto 17px;display:grid;place-items:center;border-radius:19px;background:linear-gradient(145deg,#ffc44d,#ff6125);color:#101522;font-size:25px;font-weight:1000;font-style:italic;box-shadow:0 8px 35px #ff782d55;transform:skewX(-7deg)}
+.boot-kicker{font-size:10px;letter-spacing:.34em;font-weight:900;color:#ffbd67}
+.boot-title{margin:8px 0 5px;font-size:clamp(28px,8vw,42px);font-weight:1000;font-style:italic;letter-spacing:-.055em;line-height:1;text-transform:uppercase}
+.boot-sub{margin:0;color:#aab9ce;font-size:12px;letter-spacing:.08em}
+.boot-track{height:4px;margin:25px 0 12px;border-radius:8px;background:#ffffff18;overflow:hidden}
+.boot-track i{display:block;width:38%;height:100%;border-radius:8px;background:linear-gradient(90deg,#ff6b25,#ffd16a,#49dfff);box-shadow:0 0 14px #ff9b42;animation:bootLoad 1.35s ease-in-out infinite}
+.boot-status{font-size:10px;font-weight:800;letter-spacing:.22em;color:#e2eaf5}
+.boot-lights{display:flex;justify-content:center;gap:6px;margin-top:18px}
+.boot-lights i{width:4px;height:4px;border-radius:50%;background:#ffb34d;animation:bootPulse .9s ease-in-out infinite alternate}
+.boot-lights i:nth-child(2){animation-delay:.2s}.boot-lights i:nth-child(3){animation-delay:.4s}
+@keyframes bootLoad{0%{transform:translateX(-110%)}100%{transform:translateX(300%)}}
+@keyframes bootPulse{to{opacity:.25;transform:scale(.7)}}
+@keyframes bootOrbit{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#boot-screen:before,#boot-screen:after,.boot-track i,.boot-lights i{animation:none}}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,600;0,700;1,700&display=swap" rel="stylesheet">
 <style>
@@ -240,6 +259,7 @@ body .lb-row,body .h-row{border-radius:10px}
 <link rel="stylesheet" href="/src/ui.css">
 </head>
 <body>
+<div id="boot-screen" role="status" aria-live="polite"><div class="boot-card"><div class="boot-mark">HR</div><div class="boot-kicker">HIGHWAY RUSH PRESENTS</div><h1 class="boot-title">GET READY<br>TO RACE</h1><p class="boot-sub">Building your world. Tuning your ride.</p><div class="boot-track"><i></i></div><div class="boot-status">STARTING ENGINES</div><div class="boot-lights"><i></i><i></i><i></i></div></div></div>
 <div id="app"></div>
 <div id="hud" hidden>
   <div class="hud" id="tl"><button id="pbtn">Ⅱ</button> <button id="cbtn" aria-label="Change camera">🎥 Chase</button><div class="pill">Overtakes <span id="over">0</span></div><div class="pill">Damage <span id="crash">0/5</span></div></div>
