@@ -37,7 +37,7 @@ export const loadModels = () => Promise.all([
   get(cars, 'hero', 'hero'), get(cars, 'rival', 'rival'),
   ...Object.values(CARS).flat().map(n => get(cars, n, n)),
   ...Object.keys(PROPS).map(n => get(props, n, 'ind/' + n))
-]);
+]).then(result => { loadRivalCars(); return result; });
 function normalise(src, scale, rotY) {
   const m = src.clone(true), root = new THREE.Group(), box = new THREE.Box3(), wrap = new THREE.Group();
   m.rotation.y = rotY; root.add(m); root.scale.setScalar(scale); root.updateMatrixWorld(true); box.setFromObject(root);
