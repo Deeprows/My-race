@@ -10,7 +10,14 @@ export const GARAGE = [ // top speed m/s, acceleration, handling; higher-tier ca
   { name: 'Phantom GT', type: 'sport', color: 0x171c29, max: 89, acc: 33, grip: 1.32 },
   { name: 'Volt', type: 'sedan', color: 0x19d6c5, max: 92, acc: 35, grip: 1.37 },
   { name: 'Apex X', type: 'sport', color: 0xff3b80, max: 96, acc: 37, grip: 1.43 },
-  { name: 'Desert King', type: 'suv', color: 0xc78a45, max: 99, acc: 39, grip: 1.50 }
+  { name: 'Desert King', type: 'suv', color: 0xc78a45, max: 99, acc: 39, grip: 1.50 },
+  { name: 'Fifties Roadster', type: 'sport', color: 0xd7d0bd, max: 91, acc: 34, grip: 1.36 },
+  { name: 'Luxury Convertible', type: 'sport', color: 0x202b43, max: 93, acc: 35, grip: 1.39 },
+  { name: 'Riviera Speedster', type: 'sport', color: 0x174f83, max: 95, acc: 36, grip: 1.42 },
+  { name: 'Electric Grand', type: 'sport', color: 0x39c9c2, max: 98, acc: 39, grip: 1.48 },
+  { name: 'Modern Roadster', type: 'sport', color: 0xd83c45, max: 97, acc: 38, grip: 1.46 },
+  { name: 'Track Barchetta', type: 'sport', color: 0xe8a52b, max: 101, acc: 41, grip: 1.54 },
+  { name: 'Beach Speedster', type: 'sport', color: 0x56a7a0, max: 94, acc: 36, grip: 1.43 }
 ];
 // name, paint, top speed m/s, acceleration
 export const RIVALS = [
