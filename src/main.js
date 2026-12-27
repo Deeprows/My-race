@@ -48,7 +48,10 @@ const DEFAULT_SETTINGS = { difficulty: 'normal', graphicsQuality: 'auto', musicE
 const settings = () => {
   if (!save.settings) save.settings = { ...DEFAULT_SETTINGS };
   // Older saves used High as the default; move that legacy default to automatic detection.
-  if (save.settings.graphicsQuality === 'high') save.settings.graphicsQuality = 'auto';
+  if (!save.settings._graphicsAutoMigrated) {
+    if (save.settings.graphicsQuality === 'high') save.settings.graphicsQuality = 'auto';
+    save.settings._graphicsAutoMigrated = true;
+  }
   return save.settings;
 };
 settings();
