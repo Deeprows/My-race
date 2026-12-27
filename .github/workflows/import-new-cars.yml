@@ -24,3 +24,4 @@ jobs:
           git add public/models/garage/*.glb
           git commit -m "Import seven new garage car models" || exit 0
           git push
+
