@@ -27,7 +27,7 @@ function board(text, bg, w, h) {
 
 export function decorate(tile, theme, i) {
   const parts = [], lights = [];
-  const box = (w, h, d, c, x, y, z, list = parts) => list.push(paintGeo(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c));
+  const box = (w, h, d, c, x, y, z, list = parts) => list.push(paintGeo(new THREE.BoxGeometry(w, h, d, 1, 1, d > 8 ? Math.ceil(d / 4) : 1).translate(x, y, z), c));
   const cyl = (a, b, h, c, x, y, z, seg = 7) => parts.push(paintGeo(new THREE.CylinderGeometry(a, b, h, seg).translate(x, y, z), c));
   const ball = (r, c, x, y, z, list = parts, sy = 1) => list.push(paintGeo(new THREE.IcosahedronGeometry(r, 1).scale(1, sy, 1).translate(x, y, z), c));
 

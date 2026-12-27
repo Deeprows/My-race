@@ -1,6 +1,7 @@
 // Surface detail for the scenery: grain, relief and uneven shine, projected in world space so it
 // never stretches on big boxes. One small generated texture; no downloads.
 import * as THREE from 'three';
+import { bend } from './bend.js';
 
 function noiseTexture(size = 512) { // tileable: R = fine-to-medium grain, G = broad patches
   const data = new Uint8Array(size * size * 4);
@@ -29,7 +30,7 @@ const done = new WeakSet();
 
 function patch(mat, scale, contrast, bump) {
   mat.onBeforeCompile = shader => {
-    shader.uniforms.uDetail = { value: detail };
+    shader.uniforms.uBend = bend; shader.uniforms.uDetail = { value: detail };
     shader.uniforms.uK = { value: new THREE.Vector3(scale, contrast, bump) };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vDetailPos;')

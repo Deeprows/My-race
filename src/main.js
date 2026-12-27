@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { dressCoast, makeSky, makeMountains } from './coast.js';
 import { skyReflections, makeComposer, skies, loadSkies } from './real.js';
 import { Net } from './net.js';
+import { bend, curveAt } from './bend.js';
 import { addTrees } from './trees.js';
 import { addFlowers } from './flowers.js';
 import { loadModels, loadCar, loadGarageCars, CAR_MODELS } from './models.js';
@@ -38,7 +39,9 @@ const trackFrame = z => {
   const dy = 5 / 310 * Math.cos(z / 310) + 2 / 150 * Math.cos(z / 150);
   return { x: trackX(z), y: trackY(z), yaw: Math.atan(dx), pitch: -Math.atan(dy) };
 };
-const TILES = 10, GOAL = 3000, MAXV = 75, MAX_CRASH = 5;
+const TILES = 10, GOAL = 3000, MAXV = 75, LIVES = { easy: 7, normal: 5, hard: 4, expert: 3 };
+let MAX_CRASH = 5;
+const RAM = { easy: 0, normal: 0.35, hard: 0.8, expert: 1.4 }; // rival attacks per second when alongside
 const COLORS = [0xd01818, 0x1f6fe0, 0x20a040, 0xf2c200, 0xeeeeee, 0x222222, 0xff7a00, 0x18b5d6];
 let save = current(); // the signed-in driver
 const DEFAULT_SETTINGS = { difficulty: 'normal', graphicsQuality: 'high', musicEnabled: true, musicVolume: 55, sfxEnabled: true, sfxVolume: 70, sensitivity: 100, vibrationEnabled: true };
@@ -318,6 +321,7 @@ function begin(seed, ids, th = 'desert', vsComputer = false, duel = null) {
   for (const b of bots) scene.remove(b.mesh); bots = [];
   for (const id of [...remote.keys()]) dropRemote(id);
   G.ids = [...ids].sort(); G.idx = Math.max(0, G.ids.indexOf(net.id));
+  MAX_CRASH = LIVES[settings().difficulty] || 5;
   Object.assign(G, { T: 0, cd: 3, coins: 0, over: 0, crashes: 0, hits: 0, ai: vsComputer, cool: 0, shake: 0, fin: {}, mode: 'count' });
   Object.assign(G, { nitro: save.nitroStart ? 0.65 : 0.3, boost: false, warn: false, duel, seed, track: [], sliding: false, punch: 0, driftTotal: 0, driftCombo: 1, driftTime: 0, elimTimer: 0, nearMisses: 0, nearScore: 0, draftTime: 0, draftScore: 0, hornDown: false, airY: 0, airV: 0, airtime: 0, jumps: 0, jumpScore: 0, speedTrapBest: 0, oilHits: 0, raceMode: duel ? 'duel' : (ids.length > 1 ? 'online' : selectedMode) });
   applyConditions();
@@ -331,11 +335,11 @@ function begin(seed, ids, th = 'desert', vsComputer = false, duel = null) {
   } else if (G.ai && G.raceMode === 'boss') {
     const x = LANES[1], z = -12, mesh = makeCar(0x9b42ff, false, 'sport');
     addRaceNumber(mesh); mesh.position.set(x, 0, z); scene.add(mesh);
-    const scale = ({ easy: 0.94, normal: 1.08, hard: 1.2 })[settings().difficulty] || 1.08;
+    const scale = ({ easy: 0.94, normal: 1.08, hard: 1.2, expert: 1.3 })[settings().difficulty] || 1.08;
     bots.push({ name: 'OVERLORD', color: 0x9b42ff, top: 82 * scale, acc: 30 * scale, mesh, x, lane: x, z, v: 0, think: 0.2, hit: 0, finishTime: null, boss: true });
   } else if (G.ai && G.raceMode !== 'police') { // 3 x 4 starting grid; you start on the back row
     const grid = [-14, -7, 0].flatMap(z => LANES.map(x => ({ x, z }))).filter(p => !(p.z === 0 && p.x === LANES[2]));
-    const difficultyScale = ({ easy: 0.82, normal: 1, hard: 1.16 })[settings().difficulty] || 1;
+    const difficultyScale = ({ easy: 0.82, normal: 1, hard: 1.16, expert: 1.25 })[settings().difficulty] || 1;
     RIVALS.forEach((d, i) => { const { x, z } = grid[i], mesh = makeCar(d.color, false, 'sport'); addRaceNumber(mesh); mesh.position.set(x, 0, z); scene.add(mesh); bots.push({ ...d, top: d.top * difficultyScale, acc: d.acc * difficultyScale, mesh, x, lane: x, z, v: 0, think: Math.random() * 0.4, hit: 0, finishTime: null }); });
   }
   clearTimeout(endTimer); confetti(false); lastBeep = 0;
@@ -471,6 +475,7 @@ function drive(dt) {
   if (!turning || c.v < 18 || G.boost || Math.abs(c.x) >= 8.6) G.sliding = false;
   if (i.brake) c.v -= (G.sliding ? 8 : 45) * dt;
   c.v = clamp(c.v, 0, Math.max(top, Math.min(c.v, k.max * 1.25) - 20 * dt)); // boost speed fades out smoothly
+  c.x -= (curveAt(-c.z) / 0.0005) * (c.v / MAXV) ** 2 * 2.8 * dt; // corners push you outward
   c.st += (i.steer - c.st) * Math.min(1, dt * 8);
   c.x += c.st * 9 * Math.min(1, c.v / 18) * (1 - (c.v / MAXV) * 0.35) * dt * 1.6 * k.grip * (G.sliding ? 0.65 : 1) * (weather === 'rain' ? 0.78 : 1);
   if (Math.abs(c.x) > 8.6) { c.v *= 1 - 0.8 * dt; G.shake = Math.max(G.shake, 0.3); } c.x = clamp(c.x, -9, 9);
@@ -568,14 +573,34 @@ function drive(dt) {
       }
     }
   }
+  for (const r of remote.values()) { // other players are solid too
+    const dx = c.x - r.x, dz = c.z - r.z;
+    if (Math.abs(dx) < 2.2 && Math.abs(dz) < 4.9 && G.airY < 1.15) {
+      c.x = clamp(r.x + (Math.sign(dx) || 1) * 2.25, -8.7, 8.7);
+      if (G.cool <= 0) { G.cool = 0.38; c.v *= 0.86; G.shake = 0.9; collisionImpact((c.x + r.x) / 2, (c.z + r.z) / 2, false); pop('PLAYER CONTACT!'); }
+    }
+  }
   for (const b of bots) {
+    if (b.eliminated) continue;
     if (!b.ghost) {
+      b.ram = Math.max(0, (b.ram || 0) - dt);
+      if (!b.ram && b.finishTime === null && Math.abs(c.z - b.z) < 5 && Math.abs(c.x - b.x) < 5.5 && Math.random() < (RAM[settings().difficulty] ?? 0.35) * dt) { b.ram = 1; pop(`${b.name} IS ATTACKING!`); }
+      if (b.ram) { b.lane = c.x; b.x += clamp(c.x - b.x, -5 * dt, 5 * dt); }
+      for (const t of traffic) { // rivals crash into traffic and knock it aside
+        if (t.gone || b.crash > 0) continue;
+        const z = tz(t), dx = t.x - b.x;
+        if (Math.abs(dx) < 2.1 && Math.abs(z - b.z) < t.len / 2 + 2.1) {
+          t.x = clamp(t.x + (Math.sign(dx) || 1) * 2.4, -8.7, 8.7); b.v *= t.dir > 0 ? 0.5 : 0.75; b.crash = 0.9;
+          if (Math.abs(b.z - c.z) < 60) collisionImpact((b.x + t.x) / 2, (b.z + z) / 2, false);
+        }
+      }
       const dx = c.x - b.x, dz = c.z - b.z;
       const ox = 2.25 - Math.abs(dx), oz = 4.9 - Math.abs(dz);
       if (ox > 0 && oz > 0 && G.airY < 1.15) {
         const side = Math.sign(b.x - c.x) || (c.x < 0 ? 1 : -1);
         const rearEnd = dz > 0 && c.v > b.v + 1;
         // Push the rival out of the player's path. Keep its steering target displaced too.
+        if (b.ram && !powers.shielded()) { c.x = clamp(c.x - side * 1.8, -8.7, 8.7); c.v *= 0.9; b.ram = 0; pop(`${b.name} RAMMED YOU!`); }
         const shove = Math.max(2.1, ox + 1.2);
         b.x = clamp(b.x + side * shove, -8.7, 8.7);
         b.lane = clamp((b.lane ?? b.x) + side * 1.5, -8.7, 8.7);
@@ -589,7 +614,7 @@ function drive(dt) {
         G.shake = 0.9;
       }
     }
-    if (b.z > c.z + 3 && !b.passed) { b.passed = true; G.over++; }
+    if (b.z > c.z + 3 && !b.passed) { b.passed = true; G.over++; G.nitro = Math.min(1, G.nitro + 0.15); pop(`OVERTOOK ${b.name}! +NITRO`); }
   }
   powers.update(dt, c, coinList, name => {
     if (name === 'nitro') G.nitro = 1;
@@ -811,7 +836,7 @@ function update(dt) {
   $('#pos').textContent = others.length ? `P${1 + others.filter(r => r.z < c.z).length}/${others.length + 1}` : '';
 }
 let last = performance.now();
-renderer.setAnimationLoop(now => { const dt = Math.min((now - last) / 1000, 0.05); last = now; if (G.mode !== 'paused') update(dt); if (G.mode === 'menu' && $('#garage').hidden) studio.render(dt, viewW(), viewH()); else composer.render(); });
+renderer.setAnimationLoop(now => { const dt = Math.min((now - last) / 1000, 0.05); last = now; if (G.mode !== 'paused') update(dt); bend.value = G.mode === 'menu' ? 0 : curveAt(-G.car.z); if (G.mode === 'menu' && $('#garage').hidden) studio.render(dt, viewW(), viewH()); else composer.render(); });
 addEventListener('resize', () => { renderer.setSize(viewW(), viewH()); composer.setSize(viewW(), viewH()); camera.aspect = viewW() / viewH(); });
 
 
@@ -856,7 +881,7 @@ function startStage(i, stage) {
   pick = th; weather = sky; $('#weather').value = sky; $('#scene').value = th;
   $('#menu').hidden = true; $('#end').hidden = true; confetti(false);
   selectedMode = 'grandprix'; begin(Date.now() & 0xffffff, ['me'], th, true); selectedMode = mode;
-  const base = ({ easy: 0.82, normal: 1, hard: 1.16 })[settings().difficulty] || 1;
+  const base = ({ easy: 0.82, normal: 1, hard: 1.16, expert: 1.25 })[settings().difficulty] || 1;
   bots.forEach((b, n) => { b.top = RIVALS[n].top * base * speed; b.acc = RIVALS[n].acc * base * speed; });
   G.stage = i;
 }

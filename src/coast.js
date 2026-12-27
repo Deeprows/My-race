@@ -10,7 +10,7 @@ const solid = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.
 const color = (g, hex) => { if (g.index) g = g.toNonIndexed(); const c = new THREE.Color(hex), a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) a.set([c.r, c.g, c.b], i); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
 
 export function dressCoast(tile, i) {
-  const parts = [], box = (w, h, d, c, x, y, z) => parts.push(color(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c));
+  const parts = [], box = (w, h, d, c, x, y, z) => parts.push(color(new THREE.BoxGeometry(w, h, d, 1, 1, d > 8 ? Math.ceil(d / 4) : 1).translate(x, y, z), c));
   // Repeated centre-line arrows make the forward racing direction unmistakable.
   const arrowMat = new THREE.MeshBasicMaterial({ color: 0xf7f9fc, transparent: true, opacity: 0.82, depthWrite: false });
   for (let z = -TILE / 2 + 5; z < TILE / 2; z += 12) {
@@ -25,7 +25,7 @@ export function dressCoast(tile, i) {
     for (let k = 0; k < 25; k++) { const z = -TILE / 2 + 2 + k * 4, c = k % 2 ? 0xf4f4f0 : 0xd8251c; box(0.55, 0.85, 3.9, c, s * 10.45, 0.43, z); box(0.3, 0.2, 3.9, c, s * 10.45, 0.95, z); }
     for (let z = -TILE / 2; z < TILE / 2; z += 5) box(0.1, 3.2, 0.1, 0x8d99a6, s * 11.1, 1.6, z);
     box(0.08, 0.08, TILE, 0x8d99a6, s * 11.1, 3.2, 0);
-    const fence = new THREE.Mesh(new THREE.PlaneGeometry(TILE, 2.2).rotateY(Math.PI / 2), fenceMat); fence.position.set(s * 11.1, 2.05, 0); tile.add(fence);
+    const fence = new THREE.Mesh(new THREE.PlaneGeometry(TILE, 2.2, 25, 1).rotateY(Math.PI / 2), fenceMat); fence.position.set(s * 11.1, 2.05, 0); tile.add(fence);
     for (let k = 0; k < 5; k++) { // palms
       const x = s * (13 + Math.random() * 5), z = -TILE / 2 + k * 20 + Math.random() * 8, h = 5.5 + Math.random() * 2.5;
       parts.push(color(new THREE.CylinderGeometry(0.16, 0.3, h, 7).translate(x, h / 2, z), 0x8a6236));

@@ -1,1 +1,0 @@
-Import My-race-curves-update.zip from commit 2d7e64f37d405daf7b3ea0524f6dfcbb611ebbca into the application source.
