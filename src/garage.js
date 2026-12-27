@@ -6,7 +6,7 @@ import { GUN_PRICE } from './gun.js';
 const $ = s => document.querySelector(s);
 const PRICE = [0, 1500, 3000, 2000, Infinity, 4500, 5200, 6200, 7000, 8200, 9500], MAX_LEVEL = 3, AD_REWARD = 300;
 const EXTRAS = [{ key: 'nitroStart', name: 'Nitro Starter', price: 1800, note: 'Start each race with extra nitro' }, { key: 'extraAmmo', name: 'Ammo Pack', price: 2200, note: 'Start races with 3 shots' }, { key: 'coinBonus', name: 'Coin Magnet', price: 3000, note: 'Earn 25% more race cash' }];
-const PARTS = [['max', 'Speed', 3, 90], ['acc', 'Acceleration', 2, 34], ['grip', 'Handling', 0.07, 1.46], ['nitro', 'Nitro', 1, 3]];
+const PARTS = [['max', 'Speed', 3, 105], ['acc', 'Acceleration', 2, 42], ['grip', 'Handling', 0.07, 1.65], ['nitro', 'Nitro', 1, 3]];
 const PAINTS = [{name:'Factory',color:null,price:0},{name:'Racing Red',color:0xe52b35,price:350},{name:'Electric Blue',color:0x1677ff,price:350},{name:'Neon Green',color:0x75e044,price:450},{name:'Midnight',color:0x202638,price:450},{name:'Pearl White',color:0xf1f2f4,price:500},{name:'Sunset Gold',color:0xffbd32,price:500}];
 const owned = save => (save.owned ||= [...new Set([0, save.car])]); // whatever a returning player already drives stays theirs
 const levels = (save, i) => ((save.up ||= {})[i] ||= { max: 0, acc: 0, grip: 0, nitro: 0 });
