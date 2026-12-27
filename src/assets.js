@@ -114,13 +114,32 @@ function winTex(wall) {
   return tex(c, true);
 }
 const wallMats = ['#b9a58a', '#8c97a3', '#a1624a', '#d8d2c4'].map(w => new THREE.MeshStandardMaterial({ map: winTex(w), roughness: 0.85 }));
+const stripes = (bg, line, step, rep) => { const c = cv(256, 256), g = c.getContext('2d'); g.fillStyle = bg; g.fillRect(0, 0, 256, 256); g.fillStyle = line; for (let x = 0; x < 256; x += step) g.fillRect(x, 0, 4, 256); return new THREE.MeshStandardMaterial({ map: tex(c, true, rep), roughness: 0.7 }); };
+const shopMat = stripes('#1d2a36', '#c9c6bf', 64, [3, 1]);
+const sheds = ['#9aa3ab', '#8a5a44', '#5f7f8f'].map(c => stripes(c, 'rgba(0,0,0,.28)', 16, [6, 1]));
+const doorMat = stripes('#3d4650', '#232a31', 12);
+function warehouse(side) {
+  const g = new THREE.Group(), h = 7 + rnd() * 4, part = (w, ph, d, m, x, y, z) => { const p = new THREE.Mesh(new THREE.BoxGeometry(w, ph, d), m); p.position.set(x, y, z); p.castShadow = p.receiveShadow = true; g.add(p); };
+  part(12, h, 22, sheds[(rnd() * 3) | 0], 0, h / 2, 0);
+  part(12.6, 0.4, 22.6, concreteMat, 0, h + 0.2, 0);
+  part(3, 1.2, 14, railMat, 0, h + 1, 0); // roof vent
+  for (const z of [-6, 0, 6]) { part(0.2, 4, 4, doorMat, -side * 6.05, 2, z); part(0.2, 1.1, 4, shopMat, -side * 6.05, h - 1.4, z); }
+  return g;
+}
 const trunkGeo = new THREE.CylinderGeometry(0.14, 0.24, 6, 8).translate(0, 3, 0);
 const crownGeo = mergeGeometries(Array.from({ length: 8 }, (_, i) => new THREE.BoxGeometry(0.35, 0.03, 3.2).translate(0, 0, 1.6).rotateX(-0.5).rotateY((i * Math.PI) / 4).translate(0, 6, 0)));
 const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b4a2b, roughness: 1 }), leafMat = new THREE.MeshStandardMaterial({ color: 0x2f7a2f, roughness: 0.8, side: THREE.DoubleSide });
 function building(w, h, d, mat) {
   const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv, nr = g.attributes.normal;
   for (let i = 0; i < uv.count; i++) { const side = Math.abs(nr.getX(i)) > 0.5 ? d : w; uv.setXY(i, (uv.getX(i) * side) / 14, (uv.getY(i) * h) / 14); }
-  const m = new THREE.Mesh(g, mat); m.position.y = h / 2; return m;
+  const m = new THREE.Mesh(g, mat); m.position.y = h / 2;
+  const part = (pw, ph, pd, pm, x, y, z) => { const p = new THREE.Mesh(new THREE.BoxGeometry(pw, ph, pd), pm); p.position.set(x, y - h / 2, z); p.castShadow = true; m.add(p); };
+  part(w + 0.8, 0.5, d + 0.8, concreteMat, 0, h, 0); // cornice
+  part(w + 0.5, 0.35, d + 0.5, concreteMat, 0, 4.2, 0); // ledge over the shops
+  part(w + 0.15, 3.6, d + 0.15, shopMat, 0, 1.9, 0); // glazed ground floor
+  for (let y = 11; y < h - 3; y += 7) part(w + 0.35, 0.18, d + 0.35, concreteMat, 0, y, 0);
+  for (let i = 0; i < 3; i++) part(1.5 + rnd() * 2, 0.8 + rnd() * 1.4, 1.5 + rnd() * 2, railMat, (rnd() - 0.5) * (w - 4), h + 0.9, (rnd() - 0.5) * (d - 4)); // rooftop plant
+  return m;
 }
 
 export function makeTile(theme, tileIndex = 999) {
@@ -139,7 +158,7 @@ export function makeTile(theme, tileIndex = 999) {
     } else if (theme === 'industrial') {
       const rail = new THREE.Mesh(railGeo, railMat); rail.position.x = s * 10.3; rail.scale.x = s; rail.castShadow = true; g.add(rail);
       const names = propList(), bld = names.filter(n => n.startsWith('building')), misc = names.filter(n => !n.startsWith('building')), pick = l => l[(rnd() * l.length) | 0];
-      for (let i = 0; i < 2 && bld.length; i++) { const p = modelProp(pick(bld)); p.position.set(s * (26 + rnd() * 14), 0, -TILE / 4 + i * (TILE / 2) + (rnd() - 0.5) * 8); g.add(p); }
+      for (let i = 0; i < 2; i++) { const p = warehouse(s); p.position.set(s * (26 + rnd() * 14), 0, -TILE / 4 + i * (TILE / 2) + (rnd() - 0.5) * 8); g.add(p); }
       if (misc.length) { const q = modelProp(pick(misc)); q.position.set(s * (15 + rnd() * 6), 0, (rnd() - 0.5) * TILE); g.add(q); }
     } else {
       const rail = new THREE.Mesh(railGeo, railMat); rail.position.x = s * 10.3; rail.scale.x = s; rail.castShadow = true; g.add(rail);
@@ -192,12 +211,12 @@ function addWheel(g, x, z, r) {
   w.add(t, f); g.add(w); g.userData.wheels.push(w);
 }
 export function makeCar(color, hero = false, type = 'sport', detailed = false, name = '') {
-  const g = new THREE.Group(); g.userData.wheels = []; g.userData.len = CAR_LEN[type];
+  const g = new THREE.Group(); g.userData.wheels = []; g.userData.len = CAR_LEN[type]; g.scale.setScalar(1.12); // bolder on the road
   const add = (geo, mat, x, y, z, cast = true) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = cast; g.add(m); return m; };
   const sh = new THREE.Mesh(new THREE.PlaneGeometry(3, CAR_LEN[type] + 1.6), shadowMat); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.03; g.add(sh);
   if (type !== 'bus' && type !== 'truck') {
     const own = CAR_MODELS[name]; // this car's own body, once it has loaded
-    const real = hero && type === 'sport' && ((own && heroCar(color, own)) || heroCar(color, detailed ? 'hero' : 'rival')); // full detail for the player only
+    const real = type !== 'suv' && ((own && heroCar(color, own)) || heroCar(color, detailed ? 'hero' : 'rival')); // modern bodies for player, rivals and traffic
     if (real) { g.add(real); g.userData.wheels = real.userData.wheels; } else realCar(g, type, color);
     if (hero) { g.userData.fz = 2.4; g.userData.fl = [-0.45, 0.45].map(x => { const f = new THREE.Mesh(flameGeo, flameMat); f.rotation.x = Math.PI / 2; f.position.set(x, 0.45, 3.1); g.add(f); return f; }); }
     return g;

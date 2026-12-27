@@ -249,7 +249,15 @@ body .lb-row,body .h-row{border-radius:10px}
   <div id="pedals"><button id="fire" aria-label="Fire gun" hidden></button><button id="nitro" aria-label="Nitro">N₂O</button><button id="horn" aria-label="Horn">📣</button><button class="pedal" id="brake" aria-label="Brake"></button><button class="pedal" id="gas" aria-label="Accelerate"></button></div>
 </div>
 <div class="ov" id="menu">
-  <h1 class="wordmark">Highway<br>Rush</h1>
+  <h1 class="wordmark" aria-label="Highway Rush"><svg viewBox="0 0 360 170" aria-hidden="true">
+<defs><linearGradient id="hrGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff7b0"/><stop offset=".45" stop-color="#ffd21f"/><stop offset=".55" stop-color="#ff9a1f"/><stop offset="1" stop-color="#ff2f3d"/></linearGradient></defs>
+<g font-family="'Chakra Petch',sans-serif" font-weight="700" font-style="italic" paint-order="stroke" stroke-linejoin="round">
+<text x="36" y="55" font-size="52" textLength="280" lengthAdjust="spacingAndGlyphs" fill="#fff" stroke="#070a12" stroke-width="8">HIGHWAY</text>
+<text x="44" y="143" font-size="100" textLength="290" lengthAdjust="spacingAndGlyphs" fill="#7a0f1c" stroke="#7a0f1c" stroke-width="10">RUSH</text>
+<text x="39" y="137" font-size="100" textLength="290" lengthAdjust="spacingAndGlyphs" fill="url(#hrGold)" stroke="#070a12" stroke-width="9">RUSH</text></g>
+<path d="M0 82H40M8 100H36M0 118H26" stroke="#3ee6ff" stroke-width="6" stroke-linecap="round"/>
+<path d="M30 154H336L326 166H20Z" fill="#070a12"/><path d="M36 160H320" stroke="#ffd21f" stroke-width="3" stroke-dasharray="26 14"/>
+</svg></h1>
   <div class="sheets">
 <div class="sheet" id="sh-career" hidden><div class="sheet-head"><b>My career</b><button class="sec" data-close aria-label="Close">✕</button></div><button id="careerBtn" class="sec">📈 Progress &amp; challenges</button><button id="leaderboardBtn" class="sec">🏆 Leaderboard</button></div>
 <div class="sheet" id="sh-friends" hidden><div class="sheet-head"><b>Play with friends</b><button class="sec" data-close aria-label="Close">✕</button></div><button id="host" class="sec">Create room</button><div class="row"><input id="code" maxlength="4" placeholder="CODE" aria-label="Room code"><button id="join" class="sec">Join</button></div><button id="go" hidden>Start multiplayer race</button></div>
@@ -350,5 +358,6 @@ body .lb-row,body .h-row{border-radius:10px}
 </div>
 <div id="toast" hidden></div>
 <script type="module" src="/src/main.js"></script>
+<div style="position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 62%,rgba(0,0,0,.35))"></div>
 </body>
 </html>

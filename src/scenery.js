@@ -43,10 +43,7 @@ export function decorate(tile, theme, i) {
   for (const s of [-1, 1]) for (let k = 0; k < 8; k++) {
     const z = -TILE / 2 + 6 + k * 12.5 + Math.random() * 4;
     if (theme === 'city') {
-      if (k % 2) { // street tree in a planter
-        box(1.4, 0.5, 1.4, 0x8a8278, s * 13, 0.25, z); cyl(0.14, 0.2, 2.4, 0x6b4a2b, s * 13, 1.6, z);
-        ball(1.5, [0x3f8f3a, 0x55a33f, 0xd9779f][(Math.random() * 3) | 0], s * 13, 3.6, z);
-      } else { // shopfront with awning and neon strip
+      if (!(k % 2)) { // shopfront with awning and neon strip
         const c = [0xc0392b, 0x2471a3, 0xd68910, 0x1e8449][(Math.random() * 4) | 0];
         box(2.6, 3.4, 8, 0xcfc6b4, s * 17, 1.7, z); box(1.4, 0.18, 8.2, c, s * 15.2, 3, z);
         box(0.08, 1.6, 6.4, 0xffe2a0, s * 15.66, 1.5, z, lights); box(0.1, 0.22, 7, [0xff3d81, 0x35e0ff, 0xffd23f][k % 3], s * 15.6, 3.6, z, lights);

@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { dressCoast, makeSky, makeMountains } from './coast.js';
 import { skyReflections, makeComposer, skies, loadSkies } from './real.js';
 import { Net } from './net.js';
-import { loadModels, loadGarageCars, CAR_MODELS } from './models.js';
+import { addTrees } from './trees.js';
+import { addFlowers } from './flowers.js';
+import { loadModels, loadCar, loadGarageCars, CAR_MODELS } from './models.js';
 import { makeCar, spinCar, makeTile, fillHill, CAR_LEN, TILE } from './assets.js';
 import { GARAGE, RIVALS, driveRival, makeCrowd, confetti } from './race.js';
 import { makePowerups } from './powerups.js';
@@ -61,7 +63,7 @@ function applyGraphicsQuality() {
   dl.shadow.mapSize.setScalar(q === 'high' ? 2048 : q === 'medium' ? 1024 : 512);
   dl.shadow.needsUpdate = true;
 }
-renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.1; // film-like highlights
 $('#app').appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(65, viewW() / viewH(), 0.1, 2500);
@@ -110,9 +112,9 @@ scene.environmentIntensity = 0.75;
 const sky = makeSky(); scene.add(sky);
 const mountains = makeMountains(); scene.add(mountains);
 const sun = new THREE.Vector3(0.35, 0.8, 0.45).normalize();
-const hemi = new THREE.HemisphereLight(0xcfe3ff, 0xb99a6a, 1.2); scene.add(hemi);
+const hemi = new THREE.HemisphereLight(0xcfe3ff, 0xb99a6a, 0.9); scene.add(hemi);
 const LOOK = { coast: [0xbfe0fa, 0xfff6e6], desert: [0xe8cfae, 0xffe2b8], city: [0xc3d4ea, 0xfff3e2], industrial: [0xc4ccd2, 0xffead0] }; // fog, sunlight
-const dl = new THREE.DirectionalLight(0xfff0d8, 2.6);
+const dl = new THREE.DirectionalLight(0xfff0d8, 3.2);
 dl.castShadow = true; dl.shadow.mapSize.set(2048, 2048); dl.shadow.bias = -0.0004;
 Object.assign(dl.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 200 });
 scene.add(dl, dl.target);
@@ -131,9 +133,9 @@ function applyConditions() {
   scene.fog.color.setHex(weather === 'fog' ? (night ? 0x293142 : 0xb7c0c8) : weather === 'rain' ? (night ? 0x182332 : 0x9baebd) : fogHex);
   scene.fog.near = weather === 'fog' ? 35 : weather === 'rain' ? 65 : 120;
   scene.fog.far = weather === 'fog' ? 250 : weather === 'rain' ? 430 : 700;
-  dl.intensity = night ? 0.38 : sunset ? 1.25 : 2.6;
+  dl.intensity = night ? 0.38 : sunset ? 1.25 : 3.2;
   dl.color.setHex(night ? 0x9bbcff : sunset ? 0xffa16b : base[1]);
-  hemi.intensity = night ? 0.32 : sunset ? 0.8 : 1.2;
+  hemi.intensity = night ? 0.32 : sunset ? 0.8 : 0.9;
   rainPoints.visible = weather === 'rain';
   if (player?.userData?.headlights) player.userData.headlights.forEach(l => { l.intensity = night ? 28 : 0; });
 }
@@ -153,7 +155,7 @@ loadSkies(renderer, name => { if (name === theme) { applySky(theme); applyCondit
 function buildTiles(th) {
   theme = th; scene.fog.color.setHex(LOOK[th][0]); dl.color.setHex(LOOK[th][1]); for (const t of tiles) scene.remove(t);
   applySky(th);
-  tiles = Array.from({ length: TILES }, (_, i) => { const t = makeTile(th, i); th === 'coast' ? dressCoast(t, i) : decorate(t, th, i); t.position.z = TILE - i * TILE; scene.add(t); fillHill(t); return t; });
+  tiles = Array.from({ length: TILES }, (_, i) => { const t = makeTile(th, i); th === 'coast' ? dressCoast(t, i) : decorate(t, th, i); addFlowers(t, th); addTrees(t, th); t.position.z = TILE - i * TILE; scene.add(t); fillHill(t); return t; });
   if (settings().graphicsQuality !== 'low') tiles.forEach(enrich);
 }
 buildTiles('city');
@@ -299,7 +301,14 @@ const buildStudio = () => studio.build(SHOW.map(({ car, i }) => {
 $('#showcase').onclick = e => { const k = e.target.dataset.show; if (k !== undefined) studio.show(+k); };
 buildStudio();
 const showNewModels = () => { buildStudio(); clearThumbs(); if (!$('#garage').hidden) garage.refresh(); else if (G.mode === 'menu') setPlayer(G.idx); };
-loadModels().then(() => { showNewModels(); return loadGarageCars(showNewModels); }).catch(err => console.warn('Car model loading failed; using built-in cars.', err));
+// Cover the screen until the player's upgraded car is ready, so the old stand-in never shows first.
+const cover = document.createElement('div');
+cover.textContent = 'Loading your car…';
+cover.style.cssText = 'position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:#0b1020;color:#fff;font:700 20px sans-serif';
+document.body.appendChild(cover);
+const reveal = () => { if (cover.isConnected) { showNewModels(); cover.remove(); } };
+setTimeout(reveal, 20000); // never trap the player on a very slow connection
+Promise.all([loadModels(), loadCar(GARAGE[save.car || 0]?.name)]).finally(reveal).then(() => { return loadGarageCars(showNewModels); }).catch(err => console.warn('Car model loading failed; using built-in cars.', err));
 
 const police = makePolice(scene, { makeCar, lanes: LANES, beep });
 function begin(seed, ids, th = 'desert', vsComputer = false, duel = null) {

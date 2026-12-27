@@ -20,7 +20,7 @@ export function heroCar(color, key = 'hero') { // 'rival' is a lighter model for
     o.castShadow = true;
     if (/^paint_(?!black)/i.test(o.material.name)) {
       const id = key + color;
-      if (!paints.has(id)) { const p = o.material.clone(); p.color.set(color); paints.set(id, p); }
+      if (!paints.has(id)) { const p = o.material.clone(); p.color.set(color); p.envMapIntensity = 1.6; p.roughness = Math.min(p.roughness, 0.25); paints.set(id, p); }
       o.material = paints.get(id);
     }
   });
@@ -51,8 +51,9 @@ export const CAR_MODELS = {
   Nightfall: 'violet-bubble-supercar', 'Phantom GT': 'green-modern-classic', 'Apex X': 'flowing-red-supercar'
 };
 // Loaded one at a time after the race assets, so these big files don't hold up the rest.
+export const loadCar = name => CAR_MODELS[name] ? get(cars, CAR_MODELS[name], 'garage/' + CAR_MODELS[name]) : Promise.resolve();
 export async function loadGarageCars(onLoad) {
-  for (const n of Object.values(CAR_MODELS)) { await get(cars, n, 'garage/' + n); if (cars[n]) onLoad(); }
+  for (const n of Object.values(CAR_MODELS)) { if (cars[n]) continue; await get(cars, n, 'garage/' + n); if (cars[n]) onLoad(); }
 }
 export function modelCar(type, color) {
   const names = CARS[type].filter(n => cars[n]); if (!names.length) return null;
