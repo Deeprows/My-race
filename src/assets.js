@@ -1,7 +1,6 @@
 import * as THREE from 'three';
-import { modelProp, propList, heroCar, CAR_MODELS } from './models.js';
+import { modelProp, propList, heroCar, modelCar, CAR_MODELS } from './models.js';
 import { grassMat as lawnMat } from './coast.js';
-import { realCar } from './realcar.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 export const TILE = 100;
 export const CAR_LEN = { sport: 4.6, sedan: 4.6, suv: 4.8, bus: 5.8, truck: 5.0 };
@@ -183,91 +182,43 @@ export function makeTile(theme, tileIndex = 999) {
   return g;
 }
 
-// ---------- cars: extruded, bevelled bodies with PBR paint, glass, alloy wheels, plates, blob shadows ----------
-const SPEC = {
-  sport: { w: 1.65, wb: 1.4, r: 0.38, body: [[-2.2, .34], [-2.2, .62], [-1.6, .76], [-.7, .88], [1.5, .92], [2.2, .86], [2.2, .4], [1.9, .3], [-1.9, .3]], cab: [[-.9, .88], [-.25, 1.3], [.85, 1.33], [1.55, .94]], cw: 1.15, bar: true, my: 1.0, mz: -.6 },
-  sedan: { w: 1.65, wb: 1.45, r: 0.38, body: [[-2.3, .34], [-2.3, .66], [-1.7, .8], [-.9, .9], [1.7, .95], [2.3, .9], [2.3, .4], [2, .3], [-2, .3]], cab: [[-1, .9], [-.3, 1.38], [1, 1.4], [1.7, .97]], cw: 1.2, my: 1.05, mz: -.6 },
-  suv: { w: 1.7, wb: 1.5, r: 0.45, body: [[-2.3, .42], [-2.3, .9], [-1.8, 1.05], [-.9, 1.12], [2.2, 1.15], [2.3, 1.05], [2.3, .5], [2, .4], [-2, .4]], cab: [[-1, 1.1], [-.55, 1.7], [2.1, 1.72], [2.25, 1.15]], cw: 1.3, my: 1.3, mz: -.8 }
-};
-const V2 = p => new THREE.Vector2(p[0], p[1]);
-const poly = pts => new THREE.Shape(pts.map(V2));
-const rounded = pts => { const s = new THREE.Shape(), n = pts.length, mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; s.moveTo(...mid(pts[n - 1], pts[0])); for (let i = 0; i < n; i++) { const q = mid(pts[i], pts[(i + 1) % n]); s.quadraticCurveTo(pts[i][0], pts[i][1], q[0], q[1]); } return s; };
-const ext = (shape, depth, bev) => { const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelSegments: 3, curveSegments: 6 }); g.translate(0, 0, -depth / 2); g.rotateY(-Math.PI / 2); return g; };
-const geoCache = {};
-const carGeo = t => geoCache[t] || (geoCache[t] = { body: ext(rounded(SPEC[t].body), SPEC[t].w, 0.12), cab: ext(poly(SPEC[t].cab), SPEC[t].cw, 0.05) });
-const glass = new THREE.MeshPhysicalMaterial({ color: 0x06080c, roughness: 0.04, metalness: 0.3, clearcoat: 1 });
-const tyreMat = new THREE.MeshStandardMaterial({ color: 0x0e0e0f, roughness: 0.95 });
-const dark = new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.6, metalness: 0.5 });
-const tailMat = new THREE.MeshStandardMaterial({ color: 0xff0000, emissive: 0xff1010, emissiveIntensity: 2.2 });
-const headMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff4dd, emissiveIntensity: 2 });
+// ---------- vehicle rendering: use imported GLB models only (no procedural/drawn car bodies) ----------
 const flameMat = new THREE.MeshBasicMaterial({ color: 0x3aa0ff, transparent: true, opacity: 0.8 });
-const whiteMat = new THREE.MeshPhysicalMaterial({ color: 0xe8e8e8, roughness: 0.4, clearcoat: 0.6 });
-const paints = new Map();
-const paint = c => paints.get(c) || (paints.set(c, new THREE.MeshPhysicalMaterial({ color: c, metalness: 0.65, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.04 })), paints.get(c));
-const rimMat = (() => {
-  const c = cv(128, 128), g = c.getContext('2d'); g.fillStyle = '#0d0e10'; g.fillRect(0, 0, 128, 128); g.translate(64, 64);
-  const disc = (r, f) => { g.fillStyle = f; g.beginPath(); g.arc(0, 0, r, 0, 6.3); g.fill(); };
-  disc(62, '#bfc4cc'); disc(50, '#1a1b1e'); g.fillStyle = '#c9ced6';
-  for (let i = 0; i < 5; i++) { g.save(); g.rotate((i * Math.PI * 2) / 5); g.beginPath(); g.moveTo(-9, 0); g.lineTo(-5, -50); g.lineTo(5, -50); g.lineTo(9, 0); g.fill(); g.restore(); }
-  disc(14, '#c9ced6'); disc(6, '#333');
-  return new THREE.MeshStandardMaterial({ map: tex(c, true), metalness: 0.8, roughness: 0.3 });
-})();
-const plates = Array.from({ length: 6 }, () => { const c = cv(128, 32), g = c.getContext('2d'); g.fillStyle = '#f4f4ee'; g.fillRect(0, 0, 128, 32); g.strokeStyle = '#222'; g.lineWidth = 3; g.strokeRect(1, 1, 126, 30); g.fillStyle = '#111'; g.font = 'bold 22px sans-serif'; g.textAlign = 'center'; g.fillText(String(100 + ((rnd() * 900) | 0)) + ' ' + String.fromCharCode(65 + ((rnd() * 26) | 0), 65 + ((rnd() * 26) | 0)), 64, 24); return new THREE.MeshStandardMaterial({ map: tex(c, true), roughness: 0.5 }); });
-const shadowMat = (() => { const c = cv(64, 64), g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 4, 32, 32, 32); r.addColorStop(0, 'rgba(0,0,0,.8)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.MeshBasicMaterial({ map: tex(c), transparent: true, depthWrite: false }); })();
-const tireGeos = {};
-const wheelParts = r => tireGeos[r] || (tireGeos[r] = { tire: new THREE.CylinderGeometry(r, r, 0.28, 20).rotateZ(Math.PI / 2), face: [new THREE.CircleGeometry(r * 0.72, 24).rotateY(-Math.PI / 2), new THREE.CircleGeometry(r * 0.72, 24).rotateY(Math.PI / 2)] });
-const flameGeo = new THREE.ConeGeometry(0.1, 1.2, 8), lampGeo = new THREE.BoxGeometry(0.5, 0.1, 0.06), barGeo = new THREE.BoxGeometry(1.45, 0.07, 0.06), mirGeo = new THREE.BoxGeometry(0.14, 0.1, 0.2), plateGeo = new THREE.PlaneGeometry(0.5, 0.125), pipeGeo = new THREE.CylinderGeometry(0.06, 0.06, 0.2, 8).rotateX(Math.PI / 2);
+const flameGeo = new THREE.ConeGeometry(0.1, 1.2, 8);
 
-function addWheel(g, x, z, r) {
-  const w = new THREE.Group(), p = wheelParts(r), side = x > 0 ? 1 : 0;
-  w.position.set(x, r, z); w.userData.r = r;
-  const t = new THREE.Mesh(p.tire, tyreMat), f = new THREE.Mesh(p.face[side], rimMat); f.position.x = (x > 0 ? 1 : -1) * 0.142; t.castShadow = true;
-  w.add(t, f); g.add(w); g.userData.wheels.push(w);
-}
 export function makeCar(color, hero = false, type = 'sport', detailed = false, name = '') {
-  const g = new THREE.Group(); g.userData.wheels = []; g.userData.len = CAR_LEN[type]; g.scale.setScalar(1.12); // bolder on the road
-  const add = (geo, mat, x, y, z, cast = true) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = cast; g.add(m); return m; };
-  const sh = new THREE.Mesh(new THREE.PlaneGeometry(3, CAR_LEN[type] + 1.6), shadowMat); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.03; g.add(sh);
-  if (type !== 'bus' && type !== 'truck') {
-    const own = CAR_MODELS[name]; // this car's own body, once it has loaded
-    const real = type !== 'suv' && ((own && heroCar(color, own)) || heroCar(color, detailed ? 'hero' : 'rival')); // modern bodies for player, rivals and traffic
-    if (real) { g.add(real); g.userData.wheels = real.userData.wheels; } else realCar(g, type, color);
-    if (hero) { g.userData.fz = 2.4; g.userData.fl = [-0.45, 0.45].map(x => { const f = new THREE.Mesh(flameGeo, flameMat); f.rotation.x = Math.PI / 2; f.position.set(x, 0.45, 3.1); g.add(f); return f; }); }
-    return g;
+  const g = new THREE.Group();
+  g.userData.wheels = [];
+  g.userData.len = CAR_LEN[type] || CAR_LEN.sport;
+  g.scale.setScalar(1.12);
+
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(3, g.userData.len + 1.6), shadowMat);
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = 0.03;
+  g.add(shadow);
+
+  // Player and garage vehicles use their dedicated models; traffic and rivals use the
+  // matching Kenney GLB vehicle. Never substitute a shape assembled from code.
+  const customModel = CAR_MODELS[name];
+  const vehicle = type === 'bus' || type === 'truck'
+    ? modelCar(type, Math.abs(color))
+    : hero
+      ? heroCar(color, customModel || 'hero')
+      : modelCar(type, Math.abs(color));
+  if (vehicle) {
+    g.add(vehicle);
+    g.userData.wheels = vehicle.userData.wheels || [];
   }
-  if (type === 'bus' || type === 'truck') return bigVehicle(g, type, color, add);
-  const S = SPEC[type], p = paint(color), geo = carGeo(type), L = S.body[5][0] + 0.1, half = S.w / 2 + 0.12, [a, b] = [S.cab[1], S.cab[2]];
-  add(geo.body, p, 0, 0, 0); add(geo.cab, glass, 0, 0, 0);
-  add(new THREE.BoxGeometry(S.cw * 0.9, 0.05, (b[0] - a[0]) * 0.9), p, 0, (a[1] + b[1]) / 2 + 0.055, (a[0] + b[0]) / 2);
-  for (const sx of [-1, 1]) {
-    addWheel(g, sx * S.w / 2, -S.wb, S.r); addWheel(g, sx * S.w / 2, S.wb, S.r);
-    add(mirGeo, p, sx * (half + 0.1), S.my, S.mz); add(lampGeo, headMat, sx * 0.55, S.body[1][1] + 0.02, -L + 0.02, false);
-    if (!S.bar) add(lampGeo, tailMat, sx * 0.62, S.body[5][1] - 0.15, L - 0.02, false);
-  }
-  if (S.bar) add(barGeo, tailMat, 0, S.body[5][1] - 0.12, L - 0.02, false);
-  const pl = add(plateGeo, plates[(rnd() * 6) | 0], 0, 0.52, L + 0.01, false); pl.castShadow = false;
+
   if (hero) {
-    add(new THREE.BoxGeometry(1.7, 0.05, 0.35), p, 0, S.body[5][1] + 0.35, L - 0.35); for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.05, 0.3, 0.2), dark, sx * 0.7, S.body[5][1] + 0.2, L - 0.35);
-    g.userData.fz = L + 0.1;
-    g.userData.fl = [-0.5, 0.5].map(x => { add(pipeGeo, dark, x, 0.36, L, false); const f = new THREE.Mesh(flameGeo, flameMat); f.rotation.x = Math.PI / 2; f.position.set(x, 0.36, L + 0.7); g.add(f); return f; });
-  }
-  return g;
-}
-function bigVehicle(g, type, color, add) {
-  const p = paint(color), box = (w, h, d, mat, x, y, z) => add(new THREE.BoxGeometry(w, h, d), mat, x, y, z, false);
-  if (type === 'bus') {
-    add(ext(poly([[-5.4, .4], [-5.4, 2.9], [-5, 3.2], [5.4, 3.2], [5.4, .4]]), 2.1, 0.15), p, 0, 0, 0);
-    for (const sx of [-1, 1]) { const w = add(new THREE.PlaneGeometry(8.6, 0.95).rotateY(sx * Math.PI / 2), glass, sx * 1.22, 2.3, 0.1, false); void w; }
-    add(new THREE.PlaneGeometry(2.1, 1.2).rotateY(Math.PI), glass, 0, 2.3, -5.56, false);
-    box(2, 0.15, 0.05, tailMat, 0, 0.9, 5.52); box(1.6, 0.15, 0.05, headMat, 0, 0.7, -5.56);
-    for (const sx of [-1, 1]) for (const z of [-3.6, 3.6]) addWheel(g, sx * 1.0, z, 0.5);
-  } else {
-    add(ext(poly([[-7, .5], [-7, 2.4], [-6.4, 3.0], [-5, 3.1], [-4.6, .5]]), 2.2, 0.1), p, 0, 0, 0);
-    add(ext(poly([[-4.3, .9], [-4.3, 3.8], [7, 3.8], [7, .9]]), 2.3, 0.08), whiteMat, 0, 0, 0);
-    for (const sx of [-1, 1]) add(new THREE.PlaneGeometry(1.4, 0.75).rotateY(sx * Math.PI / 2), glass, sx * 1.22, 2.4, -5.8, false);
-    add(new THREE.PlaneGeometry(2.1, 0.9).rotateY(Math.PI), glass, 0, 2.5, -7.1, false);
-    box(2, 0.2, 0.05, tailMat, 0, 1.0, 7.1);
-    for (const sx of [-1, 1]) for (const z of [-5.8, 4.6, 6.0]) addWheel(g, sx * 1.0, z, 0.5);
+    g.userData.fz = 2.4;
+    g.userData.fl = [-0.45, 0.45].map(x => {
+      const flame = new THREE.Mesh(flameGeo, flameMat);
+      flame.rotation.x = Math.PI / 2;
+      flame.position.set(x, 0.45, 3.1);
+      g.add(flame);
+      return flame;
+    });
   }
   return g;
 }
