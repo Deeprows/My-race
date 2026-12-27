@@ -4,9 +4,9 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 // Missing files are skipped; road vehicles always use imported GLB models.
 const S = 1.7; // Kenney units -> metres for cars
 const CARS = { sport: ['sedan-sports', 'hatchback-sports', 'race'], sedan: ['sedan', 'taxi'], suv: ['suv', 'suv-luxury', 'van'], bus: ['delivery', 'garbage-truck', 'firetruck'], truck: ['truck', 'truck-flat'] };
-const PROPS = { 'building-a': 10, 'building-b': 10, 'building-c': 10, 'building-e': 10, 'building-f': 10, 'building-g': 10, 'building-l': 10, 'building-m': 10, 'chimney-large': 10, 'water-tower': 10, 'shipping-container-a': 4, 'shipping-container-b': 4, windmill: 10 };
+const PROPS = { 'building-a': 10, 'building-b': 10, 'building-c': 10, 'building-e': 10, 'building-f': 10, 'building-g': 10, 'building-l': 10, 'building-m': 10, 'apartment-block-01': 12, 'apartment-block-02': 12, 'street-light': 4, 'traffic-signal': 3, 'chimney-large': 10, 'water-tower': 10, 'shipping-container-a': 4, 'shipping-container-b': 4, windmill: 10 };
 const FLIP = new URLSearchParams(location.search).has('flip'); // use if cars drive backwards
-const loader = new GLTFLoader(), cars = {}, props = {};
+const loader = new GLTFLoader(), cars = {}, props = {}, roads = {};
 const url = p => `${import.meta.env.BASE_URL}models/${p}.glb`;
 const get = async (store, key, path) => { try { store[key] = (await loader.loadAsync(url(path))).scene; } catch { /* missing file */ } };
 // The player's car: public/models/hero.glb ("V12 Grand Coupe" by vinish.dev, CC BY 4.0). Its nose faces +z, the game drives toward -z.
@@ -36,7 +36,8 @@ export function heroCar(color, key = 'hero') { // 'rival' is a lighter model for
 export const loadModels = () => Promise.all([
   get(cars, 'hero', 'hero'), get(cars, 'rival', 'rival'),
   ...Object.values(CARS).flat().map(n => get(cars, n, n)),
-  ...Object.keys(PROPS).map(n => get(props, n, 'ind/' + n))
+  ...Object.keys(PROPS).map(n => get(props, n, 'ind/' + n)),
+  ...['road-bend', 'road-straight', 'road-t-junction'].map(n => get(roads, n, 'road-pieces/' + n))
 ]).then(result => { loadRivalCars(); return result; });
 function normalise(src, scale, rotY) {
   const m = src.clone(true), root = new THREE.Group(), box = new THREE.Box3(), wrap = new THREE.Group();
@@ -72,6 +73,13 @@ export function modelCar(type, color) {
   wrap.userData.wheels = wheels; wrap.userData.half = wrap.userData.size.z / 2; return wrap;
 }
 export const propList = () => Object.keys(props);
+export const roadPieceList = () => Object.keys(roads);
+export function modelRoadPiece(name) {
+  if (!roads[name]) return null;
+  const m = roads[name].clone(true);
+  m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  return m;
+}
 export function modelProp(name) {
   if (!props[name]) return null;
   const { m, wrap } = normalise(props[name], PROPS[name], Math.floor(Math.random() * 4) * (Math.PI / 2));

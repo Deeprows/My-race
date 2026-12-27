@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { modelProp, propList, heroCar, modelCar, rivalCar, CAR_MODELS } from './models.js';
+import { modelProp, propList, modelRoadPiece, heroCar, modelCar, rivalCar, CAR_MODELS } from './models.js';
 import { grassMat as lawnMat } from './coast.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 export const TILE = 100;
@@ -156,8 +156,12 @@ function skyline(tile, s) {
   for (const [mat, list] of groups) { const mesh = new THREE.Mesh(mergeGeometries(list), mat); mesh.castShadow = true; tile.add(mesh); }
 }
 export function makeTile(theme, tileIndex = 999) {
-  const g = new THREE.Group(), road = new THREE.Mesh(new THREE.PlaneGeometry(20, TILE, 1, 25), roadMat);
-  road.rotation.x = -Math.PI / 2; road.receiveShadow = true; g.add(road);
+  const g = new THREE.Group(), importedRoad = modelRoadPiece('road-straight');
+  // Imported straight-road mesh is used when available; keep the textured four-lane
+  // road as fallback so the race remains playable if a model fails to load.
+  const road = importedRoad || new THREE.Mesh(new THREE.PlaneGeometry(20, TILE, 1, 25), roadMat);
+  if (!importedRoad) road.rotation.x = -Math.PI / 2;
+  road.receiveShadow = true; g.add(road);
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(900, TILE, 8, 25), theme === 'coast' ? lawnMat : theme === 'city' ? concreteMat : theme === 'industrial' ? grassMat : sandMat);
   ground.rotation.x = -Math.PI / 2; ground.position.y = -0.02; ground.receiveShadow = true; g.add(ground);
   g.userData.hills = [];
@@ -167,6 +171,12 @@ export function makeTile(theme, tileIndex = 999) {
       const curb = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.25, TILE, 1, 1, 25), concreteMat); curb.position.set(s * 10.15, 0.12, 0); g.add(curb);
       const bol = new THREE.Mesh(bollardGeo, yellowMat); bol.position.x = s * 9.7; bol.castShadow = true; g.add(bol);
       skyline(g, s);
+      // Imported city assets add recognisable apartments, street lighting and signals.
+      const apartment = modelProp(rnd() < 0.5 ? 'apartment-block-01' : 'apartment-block-02');
+      if (apartment) { apartment.position.set(s * (17 + rnd() * 2), 0, (rnd() - 0.5) * TILE); g.add(apartment); }
+      const lamp = modelProp('street-light');
+      if (lamp) { lamp.position.set(s * 11.6, 0, -TILE / 2 + 12 + rnd() * 76); g.add(lamp); }
+      if (rnd() < 0.7) { const signal = modelProp('traffic-signal'); if (signal) { signal.position.set(s * 10.9, 0, (rnd() - 0.5) * TILE); g.add(signal); } }
       const pz = (rnd() - 0.5) * TILE, tr = new THREE.Mesh(trunkGeo, trunkMat), cr = new THREE.Mesh(crownGeo, leafMat); tr.position.set(s * 12.5, 0, pz); cr.position.copy(tr.position); tr.castShadow = cr.castShadow = true; g.add(tr, cr);
     } else if (theme === 'industrial') {
       const rail = new THREE.Mesh(railGeo, railMat); rail.position.x = s * 10.3; rail.scale.x = s; rail.castShadow = true; g.add(rail);
