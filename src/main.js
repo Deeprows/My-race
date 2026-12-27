@@ -44,7 +44,7 @@ let MAX_CRASH = 5;
 const RAM = { easy: 0, normal: 0.35, hard: 0.8, expert: 1.4 }; // rival attacks per second when alongside
 const COLORS = [0xd01818, 0x1f6fe0, 0x20a040, 0xf2c200, 0xeeeeee, 0x222222, 0xff7a00, 0x18b5d6];
 let save = current(); // the signed-in driver
-const DEFAULT_SETTINGS = { difficulty: 'normal', graphicsQuality: 'high', musicEnabled: true, musicVolume: 55, sfxEnabled: true, sfxVolume: 70, sensitivity: 100, vibrationEnabled: true };
+const DEFAULT_SETTINGS = { difficulty: 'normal', graphicsQuality: 'auto', musicEnabled: true, musicVolume: 55, sfxEnabled: true, sfxVolume: 70, sensitivity: 100, vibrationEnabled: true };
 const settings = () => (save.settings ||= { ...DEFAULT_SETTINGS });
 settings();
 save.xp ||= 0; save.level ||= 1; save.drift ||= 0; save.achievements ||= [];
@@ -58,13 +58,24 @@ const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(viewW(), viewH());
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+function detectGraphicsTier(r) {
+  const gl = r.getContext(), memory = navigator.deviceMemory || 4, cores = navigator.hardwareConcurrency || 4;
+  const maxTexture = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 2048;
+  const maxRenderbuffer = gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) || 2048;
+  const dpr = Math.min(devicePixelRatio || 1, 2), pixels = innerWidth * innerHeight * dpr * dpr;
+  const score = (memory >= 8 ? 2 : memory >= 4 ? 1 : 0) + (cores >= 8 ? 2 : cores >= 4 ? 1 : 0) + (maxTexture >= 8192 ? 2 : maxTexture >= 4096 ? 1 : 0) + (maxRenderbuffer >= 8192 ? 1 : 0) - (pixels > 5000000 ? 1 : 0);
+  return score >= 5 ? 'high' : score >= 2 ? 'medium' : 'low';
+}
+const AUTO_GRAPHICS_TIER = detectGraphicsTier(renderer);
 function applyGraphicsQuality() {
-  const q = settings().graphicsQuality || 'high';
-  const ratio = q === 'low' ? 1 : q === 'medium' ? 1.35 : Math.min(devicePixelRatio, 2);
+  const requested = settings().graphicsQuality || 'auto';
+  const q = requested === 'auto' ? AUTO_GRAPHICS_TIER : requested;
+  const ratio = q === 'low' ? 1 : q === 'medium' ? 1.35 : Math.min(devicePixelRatio || 1, 2);
   renderer.setPixelRatio(Math.min(ratio, devicePixelRatio || 1));
-  renderer.shadowMap.enabled = q !== 'low';
+  renderer.shadowMap.enabled = true;
   dl.shadow.mapSize.setScalar(q === 'high' ? 2048 : q === 'medium' ? 1024 : 512);
   dl.shadow.needsUpdate = true;
+  renderer.domElement.dataset.graphicsTier = q;
 }
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.1; // film-like highlights
 $('#app').appendChild(renderer.domElement);
@@ -122,7 +133,7 @@ dl.castShadow = true; dl.shadow.mapSize.set(2048, 2048); dl.shadow.bias = -0.000
 Object.assign(dl.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 200 });
 scene.add(dl, dl.target);
 
-const composer = makeComposer(renderer, scene, camera, viewW(), viewH());
+const composer = makeComposer(renderer, scene, camera, viewW(), viewH(), AUTO_GRAPHICS_TIER);
 // ---------- road tiles (theme: desert | city) ----------
 let theme = 'coast', tiles = [];
 let weather = 'clear', timeOfDay = 'day';
@@ -924,7 +935,7 @@ const settingsUI = initSettingsUI();
 function openSettings() {
   const s = settings();
   $('#difficulty').value = s.difficulty;
-  $('#graphicsQuality').value = s.graphicsQuality || 'high';
+  $('#graphicsQuality').value = s.graphicsQuality || 'auto';
   $('#cameraSetting').value = String(save.cam || 0);
   $('#musicEnabled').checked = s.musicEnabled; $('#musicVolume').value = s.musicVolume; $('#musicValue').textContent = s.musicVolume + '%';
   $('#sfxEnabled').checked = s.sfxEnabled; $('#sfxVolume').value = s.sfxVolume; $('#sfxValue').textContent = s.sfxVolume + '%';
