@@ -142,6 +142,20 @@ function building(w, h, d, mat) {
   return m;
 }
 
+const glassMats = ['#35597a', '#2f6f78', '#6d7f99'].map(w => new THREE.MeshStandardMaterial({ map: winTex(w), roughness: 0.25, metalness: 0.55 }));
+function skyline(tile, s) {
+  const city = new THREE.Group();
+  const put = (w, h, d, mat, x, z, y = 0) => { const b = building(w, h, d, mat); b.position.set(s * x, y + h / 2, z); city.add(b); };
+  for (let i = 0; i < 4; i++) put(11 + rnd() * 6, 14 + rnd() * 24, 19 + rnd() * 4, wallMats[(rnd() * 4) | 0], 22 + rnd() * 3, -TILE / 2 + 12.5 + i * 25);
+  for (let i = 0; i < 3; i++) { // towers with a stepped-back top
+    const x = 44 + rnd() * 18, z = -TILE / 2 + 16 + i * 33, h = 45 + rnd() * 45, mat = glassMats[(rnd() * 3) | 0];
+    put(16, h, 16, mat, x, z); put(10, 8 + rnd() * 14, 10, mat, x, z, h);
+  }
+  city.updateMatrixWorld(true);
+  const groups = new Map();
+  city.traverse(o => { if (o.isMesh) { const g = o.geometry.clone().applyMatrix4(o.matrixWorld); (groups.get(o.material) || groups.set(o.material, []).get(o.material)).push(g); o.geometry.dispose(); } });
+  for (const [mat, list] of groups) { const mesh = new THREE.Mesh(mergeGeometries(list), mat); mesh.castShadow = true; tile.add(mesh); }
+}
 export function makeTile(theme, tileIndex = 999) {
   const g = new THREE.Group(), road = new THREE.Mesh(new THREE.PlaneGeometry(20, TILE, 1, 25), roadMat);
   road.rotation.x = -Math.PI / 2; road.receiveShadow = true; g.add(road);
@@ -153,7 +167,7 @@ export function makeTile(theme, tileIndex = 999) {
     if (theme === 'city') {
       const curb = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.25, TILE, 1, 1, 25), concreteMat); curb.position.set(s * 10.15, 0.12, 0); g.add(curb);
       const bol = new THREE.Mesh(bollardGeo, yellowMat); bol.position.x = s * 9.7; bol.castShadow = true; g.add(bol);
-      if (Math.abs(tileIndex - 1) > 1) for (let i = 0; i < 2; i++) { const b = building(10 + rnd() * 10, 15 + rnd() * 35, 12 + rnd() * 8, wallMats[(rnd() * 4) | 0]); b.position.x = s * (20 + rnd() * 6); b.position.z = -TILE / 4 + i * (TILE / 2) + (rnd() - 0.5) * 8; b.castShadow = true; g.add(b); }
+      skyline(g, s);
       const pz = (rnd() - 0.5) * TILE, tr = new THREE.Mesh(trunkGeo, trunkMat), cr = new THREE.Mesh(crownGeo, leafMat); tr.position.set(s * 12.5, 0, pz); cr.position.copy(tr.position); tr.castShadow = cr.castShadow = true; g.add(tr, cr);
     } else if (theme === 'industrial') {
       const rail = new THREE.Mesh(railGeo, railMat); rail.position.x = s * 10.3; rail.scale.x = s; rail.castShadow = true; g.add(rail);
