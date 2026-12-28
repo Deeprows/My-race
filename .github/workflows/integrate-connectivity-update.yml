@@ -1,0 +1,39 @@
+name: Integrate My-race connectivity update
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Upload files/My-race-connectivity-update.zip"
+      - ".github/workflows/integrate-connectivity-update.yml"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  integrate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Extract uploaded connectivity update
+        run: |
+          curl -fL "https://raw.githubusercontent.com/Deeprows/My-race/e3ccc2642e46719f377b650d4fc95c76766ce380/Upload%20files/My-race-connectivity-update.zip" -o /tmp/connectivity.zip
+          mkdir -p /tmp/connectivity
+          unzip -o /tmp/connectivity.zip -d /tmp/connectivity
+          for f in connectivity.html controller.html receiver.html src/connectivity.js src/controller.js src/receiver.js src/net.js .github/workflows/build-apk.yml; do
+            mkdir -p "$(dirname "$f")"
+            cp "/tmp/connectivity/$f" "$f"
+          done
+      - name: Verify receiver background dependency
+        run: test -f src/receiverbg.js
+      - name: Install and build
+        run: |
+          npm ci
+          npm run build
+      - name: Commit integration
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add connectivity.html controller.html receiver.html src/connectivity.js src/controller.js src/receiver.js src/net.js .github/workflows/build-apk.yml
+          if git diff --cached --quiet; then echo "No changes"; else git commit -m "Integrate latest connectivity update"; git push origin main; fi
