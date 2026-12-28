@@ -416,10 +416,20 @@ const wheel = $('#wheel'); let sx = 0;
 wheel.addEventListener('pointerdown', e => { wheel.setPointerCapture(e.pointerId); sx = rotated.matches ? e.clientY : e.clientX; touch.steer = 0; });
 wheel.addEventListener('pointermove', e => { if (touch.steer === null) return; touch.steer = clamp(((rotated.matches ? e.clientY : e.clientX) - sx) / 50, -1, 1); wheel.style.transform = `rotate(${touch.steer * 100}deg)`; });
 for (const ev of ['pointerup', 'pointercancel']) wheel.addEventListener(ev, () => { touch.steer = null; wheel.style.transform = ''; });
+let castInput = { gas:false, brake:false, nitro:false, horn:false, steer:0 };
+const tvReceiverMode = new URLSearchParams(location.search).has('tv');
+window.addEventListener('message', e => {
+  if (e.origin !== location.origin || e.data?.type !== 'highway-rush-gamepad') return;
+  const v = e.data.input || {};
+  castInput = { gas:!!v.gas, brake:!!v.brake, nitro:!!v.nitro, horn:!!v.horn, steer:clamp(Number(v.steer)||0,-1,1) };
+  touch.horn = castInput.horn;
+});
+if (tvReceiverMode) document.body.classList.add('tv-receiver-mode');
 const readInput = () => ({
-  gas: touch.gas || keys.ArrowUp || keys.KeyW, brake: touch.brake || keys.ArrowDown || keys.KeyS || keys.Space,
-  nitro: touch.nitro || keys.ShiftLeft || keys.ShiftRight || keys.KeyN,
-  steer: clamp((touch.steer ?? ((keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0))) * settings().sensitivity / 100, -1, 1)
+  gas: touch.gas || castInput.gas || keys.ArrowUp || keys.KeyW,
+  brake: touch.brake || castInput.brake || keys.ArrowDown || keys.KeyS || keys.Space,
+  nitro: touch.nitro || castInput.nitro || keys.ShiftLeft || keys.ShiftRight || keys.KeyN,
+  steer: clamp((touch.steer ?? (castInput.steer || ((keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0)))) * settings().sensitivity / 100, -1, 1)
 });
 
 // ---------- audio ----------
@@ -896,6 +906,11 @@ $('#car').onclick = () => { $('#menu').hidden = $('#chip').hidden = true; $('#ga
 showCarName();
 for (const r of document.querySelectorAll('[name=raceMode]')) r.onchange = () => { selectedMode = r.value; };
 $('#solo').onclick = () => { initAudio(); lockLandscape(); begin(Date.now() & 0xffffff, ['me'], pick, selectedMode !== 'timetrial'); };
+const castButton = document.querySelector('#castScreenBtn');
+if (castButton) {
+  if (tvReceiverMode) castButton.hidden = true;
+  castButton.onclick = () => { location.href = '/controller.html'; };
+}
 $('#host').onclick = async () => { initAudio(); lockLandscape(); try { say('Creating room...'); room = await net.createHost(); say(`Room code: ${room}. Share it with friends.\nPlayers: 1/4`); $('#go').hidden = false; } catch (e) { say('Could not create room: ' + (e.message || e.type)); } };
 $('#join').onclick = async () => { initAudio(); lockLandscape(); try { say('Joining...'); await net.join($('#code').value); say('Connected. Waiting for the host to start...'); } catch (e) { say('Could not join: ' + (e.message || e.type)); } };
 $('#go').onclick = () => { const seed = Date.now() & 0xffffff, ids = net.ids(); net.send({ t: 'start', seed, ids, theme: pick }); begin(seed, ids, pick); };
