@@ -1,4 +1,42 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#080d16"><title>Highway Rush — Gamepad</title><style>
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:radial-gradient(ellipse at top,#18283e,#05080d 70%);color:#fff;font:700 15px system-ui;touch-action:none;user-select:none}#connect{position:absolute;inset:0;display:grid;place-content:center;gap:14px;padding:24px}h1{margin:0;font-size:25px}p{margin:0;color:#aebbd0;font-size:13px}input{width:100%;padding:16px;border-radius:12px;border:1px solid #ffffff35;background:#101d2d;color:white;text-align:center;font-size:24px;letter-spacing:7px;text-transform:uppercase}button{border:1px solid #ffffff25;border-radius:15px;color:white;font-weight:900;background:linear-gradient(145deg,#ff8429,#e84b12);box-shadow:0 8px 25px #ff6b1928}#join{padding:16px}#status{min-height:20px;color:#ffc15a;font-size:13px}#pad{display:none;height:100%;padding:16px;grid-template-rows:auto 1fr auto;gap:12px}.top{display:flex;justify-content:space-between;align-items:center}.top button{padding:9px 13px;background:#26364b}.controls{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:stretch}.steer{display:grid;grid-template-columns:1fr 1fr;gap:10px}.steer button{font-size:42px;background:linear-gradient(145deg,#34465d,#152338)}.pedals{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pedals button{font-size:22px;min-height:110px}.pedals #gas{background:linear-gradient(145deg,#28a96b,#087444)}.pedals #brake{background:linear-gradient(145deg,#e34c4c,#8c1717)}.extras{display:grid;grid-template-columns:1fr 1fr;gap:10px}.extras button{padding:15px;background:linear-gradient(145deg,#31445d,#18263a)}button:active,.active{filter:brightness(1.35);transform:scale(.98)}@media(orientation:landscape){#pad{grid-template-rows:auto 1fr}.controls{grid-template-columns:1fr 1.2fr}.pedals button{min-height:75px}.extras{align-self:end}}
-</style></head><body><section id="connect"><h1>Connect to your TV</h1><p>Enter the 6-character code shown on the TV/PC receiver.</p><input id="code" maxlength="6" autocomplete="one-time-code" placeholder="TV CODE"><button id="join">CONNECT GAMEPAD</button><div id="status">Ready to pair</div></section><main id="pad"><header class="top"><b>HIGHWAY RUSH · GAMEPAD</b><button id="disconnect">Disconnect</button></header><section class="controls"><div class="steer"><button data-steer="-1">◀</button><button data-steer="1">▶</button></div><div class="pedals"><button id="brake">BRAKE</button><button id="gas">ACCELERATE</button></div></section><footer class="extras"><button id="nitro">N₂O · NITRO</button><button id="horn">📣 HORN</button></footer></main><script type="module" src="./src/controller.js"></script></body></html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#070a12"><title>Highway Rush — Gamepad</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#070a12;overscroll-behavior:none}
+body{position:fixed;inset:0;color:#f5f7fb;font:700 14px "Chakra Petch",system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;background:radial-gradient(ellipse at 0 100%,#4fdcff30,transparent 55%),radial-gradient(ellipse at 100% 100%,#ff4d2e3a,transparent 55%),#070a12}
+/* always landscape, even with rotation lock on */
+@media (orientation:portrait){body{inset:auto;top:0;left:100vw;width:100vh;width:100dvh;height:100vw;height:100dvw;transform:rotate(90deg);transform-origin:0 0}}
+[hidden]{display:none!important}
+button,input{font:inherit;color:inherit}
+button{border:1px solid #ffffff26;border-radius:18px;background:linear-gradient(160deg,#27324d,#121a2c);box-shadow:inset 0 1px #ffffff22,0 6px 16px #0008;font-weight:700;touch-action:none}
+button.on,button:active{transform:translateY(2px) scale(.97);filter:brightness(1.5)}
+#connect{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:12px}
+#connect a{position:absolute;left:16px;top:12px;color:#ffd21f;text-decoration:none;padding:8px}
+h1{margin:0;font-style:italic;font-size:24px;text-transform:uppercase}
+input{width:min(300px,70%);padding:10px;border-radius:14px;border:1px solid #ffffff40;background:#0b101d;text-align:center;font-size:26px;letter-spacing:.35em;text-transform:uppercase;user-select:text;touch-action:auto}
+#join{width:min(300px,70%);padding:13px;background:#ffd21f;color:#070a12}
+#status{min-height:18px;color:#ffc15a}
+#pad{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr);gap:10px;padding:8px 26px 14px}
+header{display:flex;gap:8px;align-items:center}
+header b{flex:1;color:#4be3a0}
+header button{padding:8px 14px;border-radius:99px}
+#play{display:grid;grid-template-columns:1.25fr .55fr 1fr;gap:14px;min-height:0}
+#wheel{position:relative;align-self:end;height:78%;border-radius:999px;border:2px solid #4fdcff66;background:#0b101dcc;display:flex;align-items:center;justify-content:space-between;padding:0 18px;font-size:30px;color:#4fdcff}
+#knob{position:absolute;left:50%;top:50%;width:84px;height:84px;margin:-42px;border-radius:50%;border:6px solid #4fdcff;background:#16233c;box-shadow:0 0 28px #4fdcff77;pointer-events:none}
+#actions{display:grid;gap:8px;grid-auto-rows:1fr;min-height:0}
+#nitro{border-color:#4fdcff;color:#4fdcff}
+#pedals{display:grid;grid-template-columns:1fr 1.15fr;gap:12px;align-items:end;min-height:0}
+#brake,#gas{font-size:17px;text-transform:uppercase;background:repeating-linear-gradient(#0000 0 12px,#0004 12px 17px),linear-gradient(160deg,#ff5d5d,#8c1717)}
+#brake{height:72%}
+#gas{height:100%;background:repeating-linear-gradient(#0000 0 12px,#0004 12px 17px),linear-gradient(160deg,#3ddc8c,#066c40)}
+</style></head><body>
+<section id="connect"><a href="./connectivity.html#controller">‹ Back</a><h1>Connect to your TV</h1><input id="code" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="TV CODE" aria-label="TV code"><button id="join">Connect gamepad</button><div id="status" role="status">Enter the 6-character code</div></section>
+<main id="pad" hidden>
+<header><b>● Connected</b><button data-cmd="start">▶ Start</button><button data-cmd="camera">🎥 View</button><button data-cmd="pause">Ⅱ Pause</button><button id="disconnect">✕ Exit</button></header>
+<section id="play">
+<div id="wheel" aria-label="Steering: slide left or right"><span>◀</span><span>▶</span><i id="knob"></i></div>
+<div id="actions"><button id="nitro">N₂O</button><button data-cmd="fire">🔫 Fire</button><button id="horn">📣 Horn</button></div>
+<div id="pedals"><button id="brake">Brake</button><button id="gas">Gas</button></div>
+</section>
+</main>
+<script type="module" src="./src/controller.js"></script></body></html>

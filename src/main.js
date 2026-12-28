@@ -447,11 +447,25 @@ let castInput = { gas:false, brake:false, nitro:false, horn:false, steer:0 };
 const tvReceiverMode = new URLSearchParams(location.search).has('tv');
 window.addEventListener('message', e => {
   if (e.origin !== location.origin || e.data?.type !== 'highway-rush-gamepad') return;
+  if (e.data.cmd) return padCommand(e.data.cmd);
   const v = e.data.input || {};
   castInput = { gas:!!v.gas, brake:!!v.brake, nitro:!!v.nitro, horn:!!v.horn, steer:clamp(Number(v.steer)||0,-1,1) };
   touch.horn = castInput.horn;
 });
 if (tvReceiverMode) document.body.classList.add('tv-receiver-mode');
+// Commands from the paired phone gamepad.
+function padCommand(cmd) {
+  if (!osc) initAudio();
+  const paused = !$('#pause').hidden;
+  if (cmd === 'fire') fire();
+  else if (cmd === 'camera') nextCam();
+  else if (cmd === 'pause') $(paused ? '#resume' : '#pbtn').click();
+  else if (cmd === 'start') {
+    if (paused) $('#resume').click();
+    else if (!$('#end').hidden) $('#retry').click();
+    else if (G.mode === 'menu') $('#solo').click();
+  }
+}
 const readInput = () => ({
   gas: touch.gas || castInput.gas || keys.ArrowUp || keys.KeyW,
   brake: touch.brake || castInput.brake || keys.ArrowDown || keys.KeyS || keys.Space,
