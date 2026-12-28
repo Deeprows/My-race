@@ -228,6 +228,7 @@ const coinMat = new THREE.MeshStandardMaterial({ color: 0xffc400, metalness: 1, 
 // ---------- world & state ----------
 let traffic = [], coinList = [], bots = [], player, room = '';
 const remote = new Map();
+const playerProfiles = new Map();
 const G = { mode: 'menu', T: 0, cd: 0, raceMode: 'grandprix', driftTotal: 0, driftCombo: 1, driftTime: 0, elimTimer: 0, car: { x: 2, z: 0, v: 0, st: 0 }, airY: 0, airV: 0, punch: 0, coins: 0, over: 0, crashes: 0, hits: 0, ai: false, cool: 0, shake: 0, fin: {}, ids: [], idx: 0, send: 0, cash: 0, nitro: save.nitroStart ? 0.65 : 0.3, boost: false, warn: false, ammo: 0, reload: 0, immune: 0 };
 // headlight glare makes oncoming cars readable from far away
 const glareMat = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 2, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,240,1)'); r.addColorStop(1, 'rgba(255,230,150,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), blending: THREE.AdditiveBlending, depthWrite: false }); })();
@@ -377,18 +378,22 @@ function begin(seed, ids, th = 'desert', vsComputer = false, duel = null) {
 const say = s => ($('#msg').textContent = s);
 const net = new Net({
   error: e => say('Multiplayer: ' + (e?.message || 'connection issue')),
-  lobby: players => say(`Connected to room. Players: ${players}/4\nWaiting for the host to start the race…`),
+  lobby: (players, ids = []) => say(`Connected to room. Players: ${players}/4\n${rosterLine(ids)}\nWaiting for the host to start the race…`),
   peers: n => {
+    publishProfile();
     if (net.host) {
-      say(`Room code: ${room}. Share it with friends.\nPlayers: ${n}/4`);
+      say(`Room code: ${room}. Share it with friends.\nPlayers: ${n}/4\n${rosterLine(net.ids())}`);
       $('#go').disabled = n < 2;
       $('#go').textContent = n < 2 ? 'Waiting for another player…' : `Start race · ${n}/4 players`;
     }
   },
   msg: m => {
     if (!m || typeof m !== 'object' || typeof m.t !== 'string') return;
-    if (m.t === 'lobby') {
-      say(`Connected to room. Players: ${m.players}/4\nWaiting for the host to start the race…`);
+    if (m.t === 'profile') {
+      if (typeof m.id === 'string') playerProfiles.set(m.id, { name: String(m.name || 'PLAYER').slice(0, 18), avatar: String(m.avatar || '🏁').slice(0, 180) });
+      if (G.mode === 'menu' && net.active) say(`Room code: ${room || '—'}\nPlayers: ${net.ids().length}/4\n${rosterLine(net.ids())}`);
+    } else if (m.t === 'lobby') {
+      say(`Connected to room. Players: ${m.players}/4\n${rosterLine(m.ids || [])}\nWaiting for the host to start the race…`);
     } else if (m.t === 's') {
       let r = remote.get(m.id);
       if (!r) { const mesh = makeCar(m.c, false, 'sport'); addRaceNumber(mesh); scene.add(mesh); r = { mesh, x: m.x, z: m.z }; remote.set(m.id, r); }
@@ -399,13 +404,26 @@ const net = new Net({
   },
   leave: id => dropRemote(id)
 });
-function dropRemote(id) { const r = remote.get(id); if (r) { scene.remove(r.mesh); remote.delete(id); } }
+function publishProfile() {
+  if (!net.active) return;
+  const u = current();
+  net.send({ t: 'profile', id: net.id, name: u.name || 'PLAYER', avatar: u.avatar === 'google' ? (u.photo || '🏁') : (u.avatar || '🏁') });
+}
+function rosterLine(ids = []) {
+  return ids.map(id => {
+    const p = playerProfiles.get(id);
+    const own = id === net.id;
+    const u = own ? current() : p;
+    return `${u?.avatar || '🏁'} ${u?.name || (own ? 'YOU' : 'Joining…')}`;
+  }).join('  ·  ');
+}
+function dropRemote(id) { const r = remote.get(id); if (r) { scene.remove(r.mesh); remote.delete(id); } playerProfiles.delete(id); }
 function renderPodium(rows) {
   $('#podium').innerHTML = [1, 0, 2].map(i => rows[i] && !rows[i].dnf ? `<div class="p${i + 1}" style="height:${[64, 50, 40][i]}px">${['🥇', '🥈', '🥉'][i]}<br>${rows[i].name}</div>` : '<div style="height:24px">–</div>').join('');
 }
 function renderResults() {
   const rows = Object.entries(G.fin).map(([id, time]) => ({
-    name: id === net.id || id === 'me' ? 'YOU' : (bots.some(b => b.name === id) ? id : 'PLAYER'),
+    name: id === net.id || id === 'me' ? 'YOU' : (playerProfiles.get(id)?.name || (bots.some(b => b.name === id) ? id : 'PLAYER')),
     time, dnf: false
   }));
   if (G.ai) {
