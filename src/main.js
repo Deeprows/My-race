@@ -1014,5 +1014,15 @@ const social = initSocial({
   onUser: () => { save = current(); showCarName(); setPlayer(0); buildStudio(); showCamName(); },
   onDuel: startDuel, onInvite: invite
 });
-const invited = new URLSearchParams(location.search).get('room');
-if (invited) { $('#code').value = invited.slice(0, 4).toUpperCase(); openSheet('friends'); say('You have been challenged! Tap Join to race.'); }
+$('#connectivityBtn')?.addEventListener('click', () => { location.href = '/connectivity.html'; });
+const connectParams = new URLSearchParams(location.search);
+const invited = connectParams.get('room');
+if (invited) {
+  $('#code').value = invited.slice(0, 4).toUpperCase();
+  openSheet('friends');
+  say('Joining your friend’s room…');
+  $('#join').click();
+} else if (connectParams.get('connect') === 'host') {
+  openSheet('friends');
+  $('#host').click();
+}
