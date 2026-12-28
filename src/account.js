@@ -45,3 +45,41 @@ export async function login(name, pin) {
   if (!u || u.pin !== (await digest(u.id + pin))) throw new Error('Wrong name or PIN');
   return enter(u);
 }
+
+
+// Google-backed account sign-in. The token is verified by the existing Deeprowss Worker.
+const AUTH_ENDPOINT = 'https://deeprowss-feed.deeprows.workers.dev/fan/auth';
+export async function signInWithGoogle(idToken, mode = 'login') {
+  const response = await fetch(AUTH_ENDPOINT, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ mode, idToken })
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data.ok || !data.user?.id) {
+    const error = new Error(data.error || 'Google sign-in failed. Please try again.');
+    error.switchTo = data.switchTo;
+    throw error;
+  }
+  const remote = data.user;
+  let u = users.find(x => x.id === remote.id);
+  if (!u) {
+    // Keep progress earned as a guest when the player creates their first online account.
+    const keepGuestProgress = !users.length || (guest.races || guest.cash || guest.wins);
+    u = fill({
+      ...(keepGuestProgress ? { ...guest, history: [...(guest.history || [])] } : {}),
+      id: remote.id, name: (remote.name || remote.email?.split('@')[0] || 'DRIVER').slice(0, 14).toUpperCase(),
+      email: remote.email || '', photo: remote.photo || '', avatar: remote.photo ? 'google' : AVATARS[0],
+      joined: Date.now(), provider: 'google'
+    });
+    users.push(u);
+  } else {
+    u.name = (remote.name || u.name || 'DRIVER').slice(0, 14).toUpperCase();
+    u.email = remote.email || u.email || '';
+    u.photo = remote.photo || u.photo || '';
+    u.provider = 'google';
+    if (!u.avatar) u.avatar = u.photo ? 'google' : AVATARS[0];
+  }
+  persist();
+  return enter(u);
+}
