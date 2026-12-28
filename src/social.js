@@ -100,7 +100,7 @@ export function initSocial({ onUser, onDuel, onInvite }) {
     back = from;
     const d = drivers().find(x => x.id === id), mine = id === current().id;
     $('#pfFace').innerHTML = face(d); $('#pfName').textContent = d.name;
-    $('#pfSub').textContent = `Rank #${d.rank} · ${d.sample ? 'Sample driver' : d.joined ? 'Joined ' + new Date(d.joined).toLocaleDateString() : 'Guest'}`;
+    $('#pfSub').textContent = [d.email || '', `Rank #${d.rank}`, d.sample ? 'Sample driver' : d.joined ? 'Joined ' + new Date(d.joined).toLocaleDateString() : 'Guest'].filter(Boolean).join(' · ');
     $('#pfStats').innerHTML = [['Points', d.pts.toLocaleString()], ['Races', d.races], ['Wins', d.wins], ['Win rate', d.races ? Math.round((d.wins / d.races) * 100) + '%' : '—'], ['Best time', fmt(d.bestTime)], ['Overtakes', d.over]].map(([n, v]) => `<div><b>${v}</b><span>${n}</span></div>`).join('');
     const rows = d.history.slice(0, 6);
     $('#pfHistory').innerHTML = '<div class="h-row header"><span>Result</span><span>Race</span><span>Time</span><span>Date</span></div>' + (rows.length ? rows.map(r => `<div class="h-row"><span class="badge ${r.place === 1 ? 'win' : r.place ? '' : 'dnf'}">${r.place ? `P${r.place}/${r.field}` : 'DNF'}</span><span>${r.opp ? 'vs ' + r.opp : r.mode} · ${r.theme[0].toUpperCase() + r.theme.slice(1)}</span><span>${r.place ? fmt(r.time) : '—'}</span><span class="lb-muted">${new Date(r.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</span></div>`).join('') : '<p class="empty">No races yet. Finish one and it appears here.</p>');
