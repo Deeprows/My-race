@@ -18,7 +18,7 @@ export class Net {
         if (settled) return;
         settled = true; this.peer = p;
         p.on('error', e => this.on.error?.(e));
-        p.on('disconnected', () => this.on.error?.(new Error('Connection to multiplayer server was lost')));
+        p.on('disconnected', () => setTimeout(() => { if (!p.destroyed) p.reconnect(); }, 2000));
         res();
       });
       p.on('error', fail);
@@ -36,7 +36,7 @@ export class Net {
     const room = String(code || '').trim().toUpperCase();
     if (!/^[A-Z0-9]{4}$/.test(room)) throw new Error('Enter a valid 4-character room code');
     await this._open();
-    const peer = this.peer, c = peer.connect(PFX + room, { serialization: 'json', reliable: true });
+    const peer = this.peer, c = peer.connect(PFX + room, { serialization: 'json', reliable: false });
     try {
       await new Promise((res, rej) => {
         let settled = false;
@@ -77,6 +77,11 @@ export class Net {
       if (!d || typeof d !== 'object' || Array.isArray(d) || typeof d.t !== 'string') return;
       if (d.t === 'room-full') { this.on.error?.(new Error(d.message || 'Room is full')); return; }
       if (d.t === 'lobby') { this.on.lobby?.(d.players, d.ids); return; }
+      if (d.t === 's') {
+        const seen = (this.seen ||= new Map());
+        if (d.n <= seen.get(d.id)) return; // drop late positions
+        seen.set(d.id, d.n);
+      }
       if (this.host) for (const [id, o] of this.conns) if (id !== c.peer && o.open) {
         try { o.send(d); } catch (e) { this.on.error?.(e); }
       }
@@ -100,13 +105,16 @@ export class Net {
   }
   send(d) {
     if (!d || typeof d !== 'object' || Array.isArray(d)) return;
+    const state = d.t === 's';
+    if (state) d = { ...d, n: (this.seq = (this.seq || 0) + 1) };
     for (const c of this.conns.values()) if (c.open) {
+      if (state && c.dataChannel?.bufferedAmount > 16000) continue; // skip rather than queue lag
       try { c.send(d); } catch (e) { this.on.error?.(e); }
     }
   }
   close() {
     for (const c of this.conns.values()) c.close();
-    this.conns.clear(); this.peer?.destroy(); this.peer = null; this.host = false;
+    this.conns.clear(); this.seen?.clear(); this.peer?.destroy(); this.peer = null; this.host = false;
     this.on.peers?.(0);
   }
 }

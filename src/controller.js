@@ -1,10 +1,12 @@
 import { Peer } from 'peerjs';
+import jsQR from 'jsqr';
 const $ = s => document.querySelector(s);
 const state = { gas: false, brake: false, nitro: false, horn: false, steer: 0 };
 const status = s => ($('#status').textContent = s);
 const portrait = matchMedia('(orientation:portrait)');
 let peer, conn, timeout;
-const send = (msg = { t: 'input', input: { ...state } }) => { if (conn?.open) conn.send(msg); };
+let seq = 0, tries = 0, path = '';
+const send = (msg = { t: 'input', input: { ...state }, n: ++seq }) => { if (conn?.open) conn.send(msg); };
 const buzz = () => navigator.vibrate?.(15);
 
 function drop(message) {
@@ -22,9 +24,14 @@ function connect() {
   const p = (peer = new Peer());
   timeout = setTimeout(() => drop('TV not found. Check the code and try again.'), 12000);
   p.on('open', () => {
-    conn = p.connect('hrtv-' + code.toLowerCase(), { reliable: true });
-    conn.on('open', () => { clearTimeout(timeout); $('#connect').hidden = true; $('#pad').hidden = false; send(); });
-    conn.on('close', () => { if (p === peer) drop('Connection closed. Connect again.'); });
+    conn = p.connect('hrtv-' + code.toLowerCase(), { reliable: false, serialization: 'json' }); // unordered: a late packet never blocks newer steering
+    conn.on('open', () => { clearTimeout(timeout); $('#connect').hidden = true; $('#pad').hidden = false; tries = 0; path = ''; send(); navigator.wakeLock?.request('screen').catch(() => {}); });
+    conn.on('data', d => { if (d?.t === 'pong') $('#link').textContent = `● ${path || 'Connected'} · ${Math.round(performance.now() - d.at)} ms`; });
+    conn.on('close', () => {
+      if (p !== peer) return;
+      drop('Connection lost. Reconnecting…');
+      if (tries++ < 3) setTimeout(() => { if (!peer) connect(); }, 1000);
+    });
   });
   p.on('error', e => { if (p === peer) drop('Could not connect: ' + e.type); });
 }
@@ -59,8 +66,49 @@ $('#join').onclick = async () => {
   try { await document.documentElement.requestFullscreen(); await screen.orientation.lock('landscape'); } catch {}
   connect();
 };
-$('#disconnect').onclick = () => drop('Disconnected.');
+$('#disconnect').onclick = () => { tries = 3; drop('Disconnected.'); };
+setInterval(async () => {
+  if (!conn?.open) return;
+  send({ t: 'ping', at: performance.now() });
+  try {
+    const stats = await conn.peerConnection.getStats();
+    stats.forEach(s => {
+      if (s.type === 'candidate-pair' && s.nominated && s.state === 'succeeded')
+        path = [s.localCandidateId, s.remoteCandidateId].some(id => stats.get(id)?.candidateType === 'relay') ? 'Relayed, join the same Wi-Fi' : 'Direct link';
+    });
+  } catch { /* stats are optional */ }
+}, 2000);
+
+// QR scanner. It sits outside <body> so the forced-landscape rotation never turns the camera picture.
+let stopScan = () => {};
+async function scan() {
+  stopScan();
+  const box = document.createElement('div'); box.id = 'scanner';
+  box.innerHTML = '<p>Point the camera at the code on your TV</p><video playsinline muted></video><button>Cancel</button>';
+  document.documentElement.append(box);
+  const video = box.querySelector('video'), canvas = document.createElement('canvas'), g = canvas.getContext('2d', { willReadFrequently: true });
+  let stream, timer, done = false;
+  const stop = (stopScan = () => { done = true; clearInterval(timer); stream?.getTracks().forEach(t => t.stop()); box.remove(); });
+  box.querySelector('button').onclick = stop;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    if (done) return stream.getTracks().forEach(t => t.stop());
+    video.srcObject = stream; await video.play();
+  } catch { stop(); return status('Camera unavailable. Allow camera access or type the code.'); }
+  timer = setInterval(() => {
+    if (!video.videoWidth) return;
+    const k = Math.min(1, 640 / video.videoWidth);
+    canvas.width = video.videoWidth * k; canvas.height = video.videoHeight * k;
+    g.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const hit = jsQR(g.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height);
+    const code = hit?.data.match(/[?&]code=([A-Z0-9]{6})(?![A-Z0-9])/i)?.[1];
+    if (!code) return;
+    stop(); buzz(); $('#code').value = code.toUpperCase(); tries = 0; if (peer) drop(''); connect();
+  }, 200);
+}
+$('#scan').onclick = scan;
 document.addEventListener('visibilitychange', () => { if (document.hidden) { release(); send(); } });
 document.addEventListener('contextmenu', e => e.preventDefault());
 $('#code').value = new URLSearchParams(location.search).get('code') || '';
 if ($('#code').value) connect(); // arrived by QR code
+else if (new URLSearchParams(location.search).has('scan')) scan();

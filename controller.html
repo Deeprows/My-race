@@ -14,6 +14,11 @@ button.on,button:active{transform:translateY(2px) scale(.97);filter:brightness(1
 #connect a{position:absolute;left:16px;top:12px;color:#ffd21f;text-decoration:none;padding:8px}
 h1{margin:0;font-style:italic;font-size:24px;text-transform:uppercase}
 input{width:min(300px,70%);padding:10px;border-radius:14px;border:1px solid #ffffff40;background:#0b101d;text-align:center;font-size:26px;letter-spacing:.35em;text-transform:uppercase;user-select:text;touch-action:auto}
+#scan{width:min(300px,70%);padding:11px}
+#scanner{position:fixed;inset:0;z-index:9;background:#000;display:flex;flex-direction:column}
+#scanner video{flex:1;min-height:0;width:100%;object-fit:contain}
+#scanner p{margin:0;padding:12px;text-align:center;color:#fff;font:700 15px system-ui}
+#scanner button{margin:0 16px max(16px,env(safe-area-inset-bottom));padding:14px}
 #join{width:min(300px,70%);padding:13px;background:#ffd21f;color:#070a12}
 #status{min-height:18px;color:#ffc15a}
 #pad{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr);gap:10px;padding:8px 26px 14px}
@@ -30,9 +35,9 @@ header button{padding:8px 14px;border-radius:99px}
 #brake{height:72%}
 #gas{height:100%;background:repeating-linear-gradient(#0000 0 12px,#0004 12px 17px),linear-gradient(160deg,#3ddc8c,#066c40)}
 </style></head><body>
-<section id="connect"><a href="./connectivity.html#controller">‹ Back</a><h1>Connect to your TV</h1><input id="code" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="TV CODE" aria-label="TV code"><button id="join">Connect gamepad</button><div id="status" role="status">Enter the 6-character code</div></section>
+<section id="connect"><a href="./connectivity.html#controller">‹ Back</a><h1>Connect to your TV</h1><input id="code" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="TV CODE" aria-label="TV code"><button id="join">Connect gamepad</button><button id="scan">Scan TV QR code</button><div id="status" role="status">Enter the 6-character code</div></section>
 <main id="pad" hidden>
-<header><b>● Connected</b><button data-cmd="start">▶ Start</button><button data-cmd="camera">🎥 View</button><button data-cmd="pause">Ⅱ Pause</button><button id="disconnect">✕ Exit</button></header>
+<header><b id="link">● Connected</b><button data-cmd="start">▶ Start</button><button data-cmd="camera">🎥 View</button><button data-cmd="pause">Ⅱ Pause</button><button id="disconnect">✕ Exit</button></header>
 <section id="play">
 <div id="wheel" aria-label="Steering: slide left or right"><span>◀</span><span>▶</span><i id="knob"></i></div>
 <div id="actions"><button id="nitro">N₂O</button><button data-cmd="fire">🔫 Fire</button><button id="horn">📣 Horn</button></div>

@@ -1,6 +1,14 @@
 const $ = s => document.querySelector(s);
 $('#back').onclick = () => { location.href = './'; };
-$('#receiver').onclick = () => { location.href = './receiver.html'; };
+$('#receiver').onclick = () => { location.href = './controller.html?scan=1'; };
+$('#astv').onclick = () => { location.href = './receiver.html'; };
+$('#copy').onclick = async () => {
+  const url = 'https://deeprows.github.io/My-race/receiver.html';
+  try { await navigator.clipboard.writeText(url); $('#copy').textContent = 'Copied'; }
+  catch { $('#copy').textContent = 'Copy failed'; }
+};
+const online = () => { $('#net').textContent = navigator.onLine ? '● Online' : '● Offline: pairing needs internet'; };
+addEventListener('online', online); addEventListener('offline', online); online();
 $('#controller').onclick = () => { location.href = './controller.html'; };
 $('#create').onclick = () => { location.href = './?connect=host'; };
 $('#join').onclick = () => {
