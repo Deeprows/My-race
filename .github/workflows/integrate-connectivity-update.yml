@@ -27,9 +27,9 @@ jobs:
           done
       - name: Verify receiver background dependency
         run: test -f src/receiverbg.js
-      - name: Add missing QR-code dependency and build
+      - name: Install connectivity QR dependencies and build
         run: |
-          npm install qrcode --save
+          npm install qrcode jsqr --save
           npm ci
           npm run build
       - name: Commit integration
