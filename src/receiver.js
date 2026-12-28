@@ -8,7 +8,7 @@ async function start() {
   peer = new Peer(id);
   peer.on('open', () => {
     $('#pin').textContent = code;
-    const url = location.origin + '/controller.html?code=' + code;
+    const url = new URL('./controller.html?code=' + code, location.href).href;
     $('#qr').src = 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=' + encodeURIComponent(url);
     $('#status').textContent = 'Waiting for phone controller…';
   });
