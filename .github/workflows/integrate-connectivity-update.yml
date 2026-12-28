@@ -27,15 +27,16 @@ jobs:
           done
       - name: Verify receiver background dependency
         run: test -f src/receiverbg.js
-      - name: Install and build
+      - name: Add missing QR-code dependency and build
         run: |
+          npm install qrcode --save
           npm ci
           npm run build
       - name: Commit integration
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add connectivity.html controller.html receiver.html src/connectivity.js src/controller.js src/receiver.js src/net.js .github/workflows/build-apk.yml
+          git add connectivity.html controller.html receiver.html src/connectivity.js src/controller.js src/receiver.js src/net.js .github/workflows/build-apk.yml package.json package-lock.json
           if git diff --cached --quiet; then echo "No changes"; else git commit -m "Integrate latest connectivity update"; git push origin main; fi
 
 # Trigger integration workflow.
