@@ -1,8 +1,8 @@
 const $ = s => document.querySelector(s);
-$('#back').onclick = () => { location.href = '/'; };
-$('#receiver').onclick = () => { location.href = '/receiver.html'; };
-$('#controller').onclick = () => { location.href = '/controller.html'; };
-$('#create').onclick = () => { location.href = '/?connect=host'; };
+$('#back').onclick = () => { location.href = './'; };
+$('#receiver').onclick = () => { location.href = './receiver.html'; };
+$('#controller').onclick = () => { location.href = './controller.html'; };
+$('#create').onclick = () => { location.href = './?connect=host'; };
 $('#join').onclick = () => {
   const code = $('#room').value.trim().toUpperCase();
   if (!/^[A-Z0-9]{4}$/.test(code)) {
@@ -11,7 +11,7 @@ $('#join').onclick = () => {
     $('#room').setCustomValidity('');
     return;
   }
-  location.href = '/?room=' + encodeURIComponent(code);
+  location.href = './?room=' + encodeURIComponent(code);
 };
 $('#room').addEventListener('input', () => {
   $('#room').value = $('#room').value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
