@@ -86,7 +86,7 @@ export function initSocial({ onUser, onDuel, onInvite }) {
     // 11 rows: you and other accounts on this device always appear (so they can be challenged), the rest are the top drivers
     const local = all.filter(d => !d.sample).sort((a, b) => (b.id === me.id) - (a.id === me.id) || a.rank - b.rank).slice(0, 6);
     const list = [...local, ...all.filter(d => d.sample).slice(0, 11 - local.length)].sort((a, b) => a.rank - b.rank);
-    $('#lbPodium').innerHTML = [1, 0, 2].map(i => { const p = all[i]; return `<button class="lb-pod p${i + 1}" data-id="${p.id}"><span class="lb-face">${p.avatar}</span><span class="lb-name">${p.name}</span><span class="lb-points">${p.pts.toLocaleString()}</span><span class="lb-step">${i + 1}</span></button>`; }).join('');
+    $('#lbPodium').innerHTML = [1, 0, 2].map(i => { const p = all[i]; return `<button class="lb-pod p${i + 1}" data-id="${p.id}"><span class="lb-face">${face(p)}</span><span class="lb-name">${p.name}</span><span class="lb-points">${p.pts.toLocaleString()}</span><span class="lb-step">${i + 1}</span></button>`; }).join('');
     $('#lbMe').innerHTML = [['Your rank', '#' + me.rank], ['Points', me.pts.toLocaleString()], ['Wins', me.wins], ['Races', me.races]].map(([n, v]) => `<div><b>${v}</b><span>${n}</span></div>`).join('');
     $('#lbTable').innerHTML = '<div class="lb-row header"><span>#</span><span>Driver</span><span>Points</span><span>Wins</span><span></span></div>' + list.map(p => `<button class="lb-row ${p.id === me.id ? 'me' : ''}" data-id="${p.id}"><span class="lb-muted">${p.rank}</span><span class="lb-player">${face(p)} ${p.name}</span><span class="lb-score">${p.pts.toLocaleString()}</span><span>${p.wins}</span><span class="lb-muted">›</span></button>`).join('');
     show('leaderboard');
