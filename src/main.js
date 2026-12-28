@@ -918,7 +918,7 @@ $('#solo').onclick = () => { initAudio(); lockLandscape(); begin(Date.now() & 0x
 const castButton = document.querySelector('#castScreenBtn');
 if (castButton) {
   if (tvReceiverMode) castButton.hidden = true;
-  castButton.onclick = () => { location.href = '/controller.html'; };
+  castButton.onclick = () => { location.href = '/connectivity.html'; };
 }
 $('#host').onclick = async () => { initAudio(); lockLandscape(); try { say('Creating room...'); room = await net.createHost(); say(`Room code: ${room}. Share it with friends.\nPlayers: 1/4`); $('#go').hidden = false; $('#go').disabled = true; $('#go').textContent = 'Waiting for another player…'; } catch (e) { say('Could not create room: ' + (e.message || e.type)); } };
 $('#join').onclick = async () => { initAudio(); lockLandscape(); try { say('Joining...'); await net.join($('#code').value); say('Connected. Waiting for the host to start...'); } catch (e) { say('Could not join: ' + (e.message || e.type)); } };
