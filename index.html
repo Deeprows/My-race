@@ -364,12 +364,14 @@ requestAnimationFrame(draw)})();
   <div class="lg-card">
     <div class="lg-head"><h2 id="lgTitle">Create your driver</h2><button id="lgClose" class="sec" aria-label="Close">✕</button></div>
     <div class="lg-tabs"><button id="tabNew">New driver</button><button id="tabIn" class="sec">Sign in</button></div>
+    <div id="googleAuthBtn" style="display:flex;justify-content:center;min-height:42px;margin:2px 0"></div>
+    <div class="lg-note">Continue securely with your Google account</div>
     <label class="lg-field">🏎️<input id="uname" maxlength="14" placeholder="Driver name" autocomplete="off" aria-label="Driver name"></label>
     <label class="lg-field">🔒<input id="pin" type="password" inputmode="numeric" maxlength="4" placeholder="4-digit PIN" autocomplete="off" aria-label="PIN"><button id="eye" type="button" aria-label="Show PIN">👁</button></label>
     <div id="err"></div>
     <button id="auth">Create account  →</button>
     <button id="guest" class="sec">Play as guest</button>
-    <div class="lg-note">Your account is saved on this device only.</div>
+    <div class="lg-note">Google accounts sync your driver identity. Guest and local accounts remain available.</div>
   </div>
 </div>
 <div class="ov" id="profile" hidden>
