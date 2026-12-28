@@ -3,6 +3,7 @@ import { AVATARS, current, signedIn, allUsers, persist, register, login, logout,
 
 const $ = s => document.querySelector(s);
 const fmt = t => (t ? String((t / 60) | 0).padStart(2, '0') + ':' + String(t % 60 | 0).padStart(2, '0') : '—');
+const LINK = '<button class="ac-link" data-go="connect" aria-label="Connectivity">🔗<span> Connectivity</span></button>';
 const points = u => u.wins * 240 + u.races * 45 + u.over * 2;
 const SAMPLE = [['NITRO KING', '👑', 9840, 42, 58], ['APEX HUNTER', '⚡', 9210, 37, 54], ['TURBO ACE', '🏎️', 8870, 33, 49], ['ROAD PHANTOM', '👻', 8420, 29, 51], ['BLAZE 77', '🔥', 7960, 26, 46], ['DRIFT MASTER', '🛞', 7510, 24, 45], ['NOVA SPEED', '🌟', 7180, 21, 43], ['SHADOW X', '🌑', 6840, 19, 40], ['REDLINE', '🚦', 6420, 17, 38], ['STORM RIDER', '🌪️', 5980, 15, 36]];
 const THEMES = ['desert', 'city', 'industrial'];
@@ -26,8 +27,8 @@ export function initSocial({ onUser, onDuel, onInvite }) {
   const home = () => {
     const u = current(), guest = u.id === 'guest';
     $('#chip').innerHTML = guest
-      ? `<div class="ac-top"><span class="ac-face">👤</span><div><b>Join the grid</b><small>Save your record and get ranked</small></div></div><button class="ac-main" data-go="new">Create account</button><button class="sec" data-go="in">I already have one · Sign in</button>`
-      : `<div class="ac-top"><span class="ac-face">${face(u)}</span><div><b>${u.name}</b><small>Rank #${drivers().find(d => d.id === u.id).rank}</small></div></div><div class="ac-stats"><span><b>${u.races}</b>Races</span><span><b>${u.wins}</b>Wins</span><span><b>${u.cash}</b>Cash</span></div><button class="ac-main" data-go="profile">View profile ›</button>`;
+      ? `${LINK}<div class="ac-top"><span class="ac-face">👤</span><div><b>Join the grid</b><small>Save your record and get ranked</small></div></div><button class="ac-main" data-go="new">Create account</button><button class="sec" data-go="in">I already have one · Sign in</button>`
+      : `${LINK}<div class="ac-top"><span class="ac-face">${face(u)}</span><div><b>${u.name}</b><small>Rank #${drivers().find(d => d.id === u.id).rank}</small></div></div><div class="ac-stats"><span><b>${u.races}</b>Races</span><span><b>${u.wins}</b>Wins</span><span><b>${u.cash}</b>Cash</span></div><button class="ac-main" data-go="profile">View profile ›</button>`;
     show('menu');
   };
 
@@ -120,7 +121,8 @@ export function initSocial({ onUser, onDuel, onInvite }) {
   $('#pfOut').onclick = () => { logout(); $('#uname').value = ''; mode(false); show('login'); };
   $('#chip').onclick = e => {
     const go = e.target.closest('[data-go]')?.dataset.go || (current().id !== 'guest' && 'profile'); // a driver's whole card opens the profile
-    if (go === 'profile') profile(current().id, 'menu');
+    if (go === 'connect') location.href = './connectivity.html'; // relative: works on GitHub Pages too
+    else if (go === 'profile') profile(current().id, 'menu');
     else if (go) { mode(go === 'new'); show('login'); }
   };
   $('#lgClose').onclick = () => { if (!signedIn()) playAsGuest(); entered(); };
