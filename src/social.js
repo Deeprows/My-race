@@ -1,11 +1,15 @@
 // Sign-in, leaderboard and driver profile screens.
-import { AVATARS, current, signedIn, allUsers, persist, register, login, logout, playAsGuest } from './account.js';
+import { AVATARS, current, signedIn, allUsers, persist, register, login, logout, playAsGuest, signInWithGoogle } from './account.js';
 
 const $ = s => document.querySelector(s);
 const fmt = t => (t ? String((t / 60) | 0).padStart(2, '0') + ':' + String(t % 60 | 0).padStart(2, '0') : '—');
 const points = u => u.wins * 240 + u.races * 45 + u.over * 2;
 const SAMPLE = [['NITRO KING', '👑', 9840, 42, 58], ['APEX HUNTER', '⚡', 9210, 37, 54], ['TURBO ACE', '🏎️', 8870, 33, 49], ['ROAD PHANTOM', '👻', 8420, 29, 51], ['BLAZE 77', '🔥', 7960, 26, 46], ['DRIFT MASTER', '🛞', 7510, 24, 45], ['NOVA SPEED', '🌟', 7180, 21, 43], ['SHADOW X', '🌑', 6840, 19, 40], ['REDLINE', '🚦', 6420, 17, 38], ['STORM RIDER', '🌪️', 5980, 15, 36]];
 const THEMES = ['desert', 'city', 'industrial'];
+const face = u => {
+  const photo = u?.avatar === 'google' && /^https:\/\/[^"'<>]+$/.test(u.photo || '') ? u.photo : '';
+  return photo ? `<img src="${photo}" alt="" style="width:1em;height:1em;border-radius:50%;object-fit:cover;vertical-align:middle">` : (u?.avatar || '🏁');
+};
 
 function sampleDriver([name, avatar, pts, wins, races], i) {
   const rate = wins / races;
@@ -23,17 +27,49 @@ export function initSocial({ onUser, onDuel, onInvite }) {
     const u = current(), guest = u.id === 'guest';
     $('#chip').innerHTML = guest
       ? `<div class="ac-top"><span class="ac-face">👤</span><div><b>Join the grid</b><small>Save your record and get ranked</small></div></div><button class="ac-main" data-go="new">Create account</button><button class="sec" data-go="in">I already have one · Sign in</button>`
-      : `<div class="ac-top"><span class="ac-face">${u.avatar}</span><div><b>${u.name}</b><small>Rank #${drivers().find(d => d.id === u.id).rank}</small></div></div><div class="ac-stats"><span><b>${u.races}</b>Races</span><span><b>${u.wins}</b>Wins</span><span><b>${u.cash}</b>Cash</span></div><button class="ac-main" data-go="profile">View profile ›</button>`;
+      : `<div class="ac-top"><span class="ac-face">${face(u)}</span><div><b>${u.name}</b><small>Rank #${drivers().find(d => d.id === u.id).rank}</small></div></div><div class="ac-stats"><span><b>${u.races}</b>Races</span><span><b>${u.wins}</b>Wins</span><span><b>${u.cash}</b>Cash</span></div><button class="ac-main" data-go="profile">View profile ›</button>`;
     show('menu');
   };
 
   // ----- sign in -----
+  // Google Identity Services uses the same web client and verified account endpoint as Deeprowss.
+  const GOOGLE_CLIENT_ID = '227439941748-dqcen8jgapsbr7h4ddfl0aooiic5368t.apps.googleusercontent.com';
+  const initGoogle = () => {
+    if (!window.google?.accounts?.id || !$('#googleAuthBtn')) return;
+    window.google.accounts.id.initialize({
+      client_id: GOOGLE_CLIENT_ID,
+      callback: async response => {
+        if (!response?.credential) return;
+        $('#err').textContent = 'Connecting your Google account…';
+        $('#auth').disabled = true;
+        try {
+          await signInWithGoogle(response.credential, creating ? 'signup' : 'login');
+          entered();
+        } catch (e) {
+          if (e.switchTo === 'login') mode(false);
+          else if (e.switchTo === 'signup') mode(true);
+          $('#err').textContent = e.message;
+        } finally { $('#auth').disabled = false; }
+      }
+    });
+    mode(creating);
+  };
+  const gis = document.createElement('script');
+  gis.src = 'https://accounts.google.com/gsi/client';
+  gis.async = true; gis.defer = true; gis.onload = initGoogle;
+  gis.onerror = () => { if ($('#err')) $('#err').textContent = 'Google sign-in could not load. Check your connection.'; };
+  document.head.appendChild(gis);
+
   let creating = !allUsers().length;
   const mode = c => {
     creating = c; $('#err').textContent = '';
     $('#tabNew').classList.toggle('sec', !c); $('#tabIn').classList.toggle('sec', c);
     $('#auth').textContent = c ? 'Create account  →' : 'Sign in  →';
     $('#lgTitle').textContent = c ? 'Create your driver' : 'Welcome back';
+    if (window.google?.accounts?.id && $('#googleAuthBtn')) {
+      $('#googleAuthBtn').innerHTML = '';
+      window.google.accounts.id.renderButton($('#googleAuthBtn'), { theme: 'filled_black', size: 'large', shape: 'pill', text: 'continue_with', width: 280 });
+    }
   };
   $('#tabNew').onclick = () => mode(true); $('#tabIn').onclick = () => mode(false);
   const entered = () => { $('#pin').value = ''; onUser(); home(); };
@@ -52,7 +88,7 @@ export function initSocial({ onUser, onDuel, onInvite }) {
     const list = [...local, ...all.filter(d => d.sample).slice(0, 11 - local.length)].sort((a, b) => a.rank - b.rank);
     $('#lbPodium').innerHTML = [1, 0, 2].map(i => { const p = all[i]; return `<button class="lb-pod p${i + 1}" data-id="${p.id}"><span class="lb-face">${p.avatar}</span><span class="lb-name">${p.name}</span><span class="lb-points">${p.pts.toLocaleString()}</span><span class="lb-step">${i + 1}</span></button>`; }).join('');
     $('#lbMe').innerHTML = [['Your rank', '#' + me.rank], ['Points', me.pts.toLocaleString()], ['Wins', me.wins], ['Races', me.races]].map(([n, v]) => `<div><b>${v}</b><span>${n}</span></div>`).join('');
-    $('#lbTable').innerHTML = '<div class="lb-row header"><span>#</span><span>Driver</span><span>Points</span><span>Wins</span><span></span></div>' + list.map(p => `<button class="lb-row ${p.id === me.id ? 'me' : ''}" data-id="${p.id}"><span class="lb-muted">${p.rank}</span><span class="lb-player">${p.avatar} ${p.name}</span><span class="lb-score">${p.pts.toLocaleString()}</span><span>${p.wins}</span><span class="lb-muted">›</span></button>`).join('');
+    $('#lbTable').innerHTML = '<div class="lb-row header"><span>#</span><span>Driver</span><span>Points</span><span>Wins</span><span></span></div>' + list.map(p => `<button class="lb-row ${p.id === me.id ? 'me' : ''}" data-id="${p.id}"><span class="lb-muted">${p.rank}</span><span class="lb-player">${face(p)} ${p.name}</span><span class="lb-score">${p.pts.toLocaleString()}</span><span>${p.wins}</span><span class="lb-muted">›</span></button>`).join('');
     show('leaderboard');
   }
   $('#leaderboard').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) profile(b.dataset.id, 'leaderboard'); });
@@ -63,7 +99,7 @@ export function initSocial({ onUser, onDuel, onInvite }) {
   function profile(id, from) {
     back = from;
     const d = drivers().find(x => x.id === id), mine = id === current().id;
-    $('#pfFace').textContent = d.avatar; $('#pfName').textContent = d.name;
+    $('#pfFace').innerHTML = face(d); $('#pfName').textContent = d.name;
     $('#pfSub').textContent = `Rank #${d.rank} · ${d.sample ? 'Sample driver' : d.joined ? 'Joined ' + new Date(d.joined).toLocaleDateString() : 'Guest'}`;
     $('#pfStats').innerHTML = [['Points', d.pts.toLocaleString()], ['Races', d.races], ['Wins', d.wins], ['Win rate', d.races ? Math.round((d.wins / d.races) * 100) + '%' : '—'], ['Best time', fmt(d.bestTime)], ['Overtakes', d.over]].map(([n, v]) => `<div><b>${v}</b><span>${n}</span></div>`).join('');
     const rows = d.history.slice(0, 6);
@@ -77,7 +113,7 @@ export function initSocial({ onUser, onDuel, onInvite }) {
       show(''); onDuel(d.sample ? { ...d.rival } : { name: d.name, color: 0x7fd4ff, ghost: d.ghost });
     };
     $('#pfAvatar').hidden = $('#pfOut').hidden = !mine;
-    $('#pfAvatar').onclick = () => { const u = current(); u.avatar = AVATARS[(AVATARS.indexOf(u.avatar) + 1) % AVATARS.length]; persist(); profile(id, from); };
+    $('#pfAvatar').onclick = () => { const u = current(); const choices = u.photo ? ['google', ...AVATARS] : AVATARS; u.avatar = choices[(choices.indexOf(u.avatar) + 1) % choices.length]; persist(); profile(id, from); };
     show('profile');
   }
   $('#pfBack').onclick = () => (back === 'leaderboard' ? leaderboard() : home());
