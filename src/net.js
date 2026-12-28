@@ -63,21 +63,40 @@ export class Net {
   _wire(c) {
     const reg = () => {
       if (this.conns.has(c.peer)) return;
-      if (this.conns.size >= 3) return c.close();
-      this.conns.set(c.peer, c); this.on.peers?.(this.conns.size + 1);
+      if (this.host && this.conns.size >= 3) {
+        try { c.send({ t: 'room-full', message: 'This room already has 4 players.' }); } catch {}
+        setTimeout(() => c.close(), 150);
+        return;
+      }
+      this.conns.set(c.peer, c);
+      this._broadcastLobby();
+      this.on.peers?.(this.conns.size + 1);
     };
     c.open ? reg() : c.on('open', reg);
     c.on('data', d => {
       if (!d || typeof d !== 'object' || Array.isArray(d) || typeof d.t !== 'string') return;
+      if (d.t === 'room-full') { this.on.error?.(new Error(d.message || 'Room is full')); return; }
+      if (d.t === 'lobby') { this.on.lobby?.(d.players, d.ids); return; }
       if (this.host) for (const [id, o] of this.conns) if (id !== c.peer && o.open) {
         try { o.send(d); } catch (e) { this.on.error?.(e); }
       }
       this.on.msg?.(d);
     });
     c.on('close', () => {
-      if (this.conns.delete(c.peer)) { this.on.peers?.(this.conns.size + 1); this.on.leave?.(c.peer); }
+      if (this.conns.delete(c.peer)) {
+        this._broadcastLobby();
+        this.on.peers?.(this.conns.size + 1);
+        this.on.leave?.(c.peer);
+      }
     });
     c.on('error', e => this.on.error?.(e));
+  }
+  _broadcastLobby() {
+    if (!this.host) return;
+    const players = this.conns.size + 1, ids = this.ids();
+    for (const c of this.conns.values()) if (c.open) {
+      try { c.send({ t: 'lobby', players, ids }); } catch (e) { this.on.error?.(e); }
+    }
   }
   send(d) {
     if (!d || typeof d !== 'object' || Array.isArray(d)) return;
