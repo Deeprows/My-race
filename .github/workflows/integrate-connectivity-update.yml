@@ -18,7 +18,7 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
       - name: Extract uploaded connectivity update
         run: |
-          curl -fL "https://raw.githubusercontent.com/Deeprows/My-race/e3ccc2642e46719f377b650d4fc95c76766ce380/Upload%20files/My-race-connectivity-update.zip" -o /tmp/connectivity.zip
+          curl -fL "https://raw.githubusercontent.com/Deeprows/My-race/c8bfeb477c471734d57e6beb06d71223516ead4b/Upload%20files/My-race-connectivity-update.zip" -o /tmp/connectivity.zip
           mkdir -p /tmp/connectivity
           unzip -o /tmp/connectivity.zip -d /tmp/connectivity
           for f in connectivity.html controller.html receiver.html src/connectivity.js src/controller.js src/receiver.js src/net.js .github/workflows/build-apk.yml; do
