@@ -6,6 +6,8 @@
 <meta name="theme-color" content="#080d16">
 <title>Highway Rush — 3D Street Racing</title>
 <style>
+body.tv-receiver-mode #wheel,body.tv-receiver-mode #pedals{display:none!important}
+body.tv-receiver-mode #castScreenBtn{display:none!important}
 :root{color-scheme:dark;--orange:#ff6b19;--gold:#ffc15a;--panel:rgba(10,16,27,.94);--line:rgba(255,255,255,.12)}
 *{box-sizing:border-box}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#05080d;color:#fff;font:700 15px Inter,system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
@@ -306,6 +308,7 @@ requestAnimationFrame(draw)})();
     <button id="settingsBtn">Settings</button>
   </nav>
   <button id="solo">Start race</button>
+  <button id="castScreenBtn" class="sec">📺 Cast to Screen</button>
 </div>
 <div class="ov" id="setup" hidden>
   <header class="bar"><button id="setupBack" class="back">Back</button><h2>Race setup</h2></header>
