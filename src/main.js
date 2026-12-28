@@ -377,10 +377,18 @@ function begin(seed, ids, th = 'desert', vsComputer = false, duel = null) {
 const say = s => ($('#msg').textContent = s);
 const net = new Net({
   error: e => say('Multiplayer: ' + (e?.message || 'connection issue')),
-  peers: n => { if (net.host) say(`Room code: ${room}. Share it with friends.\nPlayers: ${n}/4`); },
+  peers: n => {
+    if (net.host) {
+      say(`Room code: ${room}. Share it with friends.\nPlayers: ${n}/4`);
+      $('#go').disabled = n < 2;
+      $('#go').textContent = n < 2 ? 'Waiting for another player…' : `Start race · ${n}/4 players`;
+    }
+  },
   msg: m => {
     if (!m || typeof m !== 'object' || typeof m.t !== 'string') return;
-    if (m.t === 's') {
+    if (m.t === 'lobby') {
+      say(`Connected to room. Players: ${m.players}/4\nWaiting for the host to start the race…`);
+    } else if (m.t === 's') {
       let r = remote.get(m.id);
       if (!r) { const mesh = makeCar(m.c, false, 'sport'); addRaceNumber(mesh); scene.add(mesh); r = { mesh, x: m.x, z: m.z }; remote.set(m.id, r); }
       Object.assign(r, { tx: m.x, tz: m.z, yaw: m.yaw, sp: m.sp, seen: performance.now() });
@@ -911,9 +919,15 @@ if (castButton) {
   if (tvReceiverMode) castButton.hidden = true;
   castButton.onclick = () => { location.href = '/controller.html'; };
 }
-$('#host').onclick = async () => { initAudio(); lockLandscape(); try { say('Creating room...'); room = await net.createHost(); say(`Room code: ${room}. Share it with friends.\nPlayers: 1/4`); $('#go').hidden = false; } catch (e) { say('Could not create room: ' + (e.message || e.type)); } };
+$('#host').onclick = async () => { initAudio(); lockLandscape(); try { say('Creating room...'); room = await net.createHost(); say(`Room code: ${room}. Share it with friends.\nPlayers: 1/4`); $('#go').hidden = false; $('#go').disabled = true; $('#go').textContent = 'Waiting for another player…'; } catch (e) { say('Could not create room: ' + (e.message || e.type)); } };
 $('#join').onclick = async () => { initAudio(); lockLandscape(); try { say('Joining...'); await net.join($('#code').value); say('Connected. Waiting for the host to start...'); } catch (e) { say('Could not join: ' + (e.message || e.type)); } };
-$('#go').onclick = () => { const seed = Date.now() & 0xffffff, ids = net.ids(); net.send({ t: 'start', seed, ids, theme: pick }); begin(seed, ids, pick); };
+$('#go').onclick = () => {
+  const ids = net.ids();
+  if (!net.host || ids.length < 2 || ids.length > 4) return say('At least 2 players are needed to start.');
+  const seed = Date.now() & 0xffffff;
+  net.send({ t: 'start', seed, ids, theme: pick });
+  begin(seed, ids, pick);
+};
 let lastStage;
 function startStage(i, stage) {
   const [, th, sky, speed] = (lastStage = stage), mode = selectedMode;
