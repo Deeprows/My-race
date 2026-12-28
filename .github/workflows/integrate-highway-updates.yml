@@ -1,0 +1,40 @@
+name: Integrate Highway Rush uploaded updates
+on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/integrate-highway-updates.py"
+      - ".github/workflows/integrate-highway-updates.yml"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  integrate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Integrate uploaded ZIP updates
+        run: python scripts/integrate-highway-updates.py
+      - name: Install dependencies and verify production build
+        run: |
+          npm ci
+          npm run build
+      - name: Commit integrated files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add receiver.html controller.html src/receiver.js src/receiverbg.js src/controller.js src/main.js
+          if git diff --cached --quiet; then
+            echo "No integration changes to commit."
+          else
+            git commit -m "Integrate Highway Rush gamepad and receiver updates"
+            git push origin main
+          fi
