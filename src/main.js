@@ -377,6 +377,7 @@ function begin(seed, ids, th = 'desert', vsComputer = false, duel = null) {
 const say = s => ($('#msg').textContent = s);
 const net = new Net({
   error: e => say('Multiplayer: ' + (e?.message || 'connection issue')),
+  lobby: players => say(`Connected to room. Players: ${players}/4\nWaiting for the host to start the race…`),
   peers: n => {
     if (net.host) {
       say(`Room code: ${room}. Share it with friends.\nPlayers: ${n}/4`);
