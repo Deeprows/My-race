@@ -407,7 +407,7 @@ const net = new Net({
 function publishProfile() {
   if (!net.active) return;
   const u = current();
-  net.send({ t: 'profile', id: net.id, name: u.name || 'PLAYER', avatar: u.avatar === 'google' ? (u.photo || '🏁') : (u.avatar || '🏁') });
+  net.send({ t: 'profile', id: net.id, name: u.name || 'PLAYER', avatar: u.avatar === 'google' ? '🌐' : (u.avatar || '🏁') });
 }
 function rosterLine(ids = []) {
   return ids.map(id => {
