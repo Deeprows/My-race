@@ -8,11 +8,15 @@ const PROPS = { 'building-a': 10, 'building-b': 10, 'building-c': 10, 'building-
 const FLIP = new URLSearchParams(location.search).has('flip'); // use if cars drive backwards
 const loader = new GLTFLoader(), cars = {}, props = {}, roads = {};
 const url = p => `${import.meta.env.BASE_URL}models/${p}.glb`;
-const get = async (store, key, path) => { try { store[key] = (await loader.loadAsync(url(path))).scene; } catch { /* missing file */ } };
+const pending = {}, failed = new Set(); // one download per file, however many callers ask for it
+const get = (store, key, path) => store[key] ? Promise.resolve() : (pending[path] ||= loader.loadAsync(url(path))
+  .then(g => { store[key] = g.scene; failed.delete(key); })
+  .catch(() => { delete pending[path]; failed.add(key); }));
 // The player's car: public/models/hero.glb ("V12 Grand Coupe" by vinish.dev, CC BY 4.0). Its nose faces +z, the game drives toward -z.
 const paints = new Map();
 export function heroCar(color, key = 'hero') { // 'rival' is a lighter model for everyone else
-  if (!cars[key]) return null;
+  // A car that is still loading stays empty: no stand-in is ever shown first.
+  if (!cars[key]) return failed.has(key) && key !== 'rival' ? heroCar(color, 'rival') : null;
   const size = new THREE.Box3().setFromObject(cars[key]).getSize(new THREE.Vector3()), scale = 4.6 / size.z;
   const { m, wrap } = normalise(cars[key], scale, FLIP ? 0 : Math.PI), wheels = [];
   m.traverse(o => {
@@ -38,7 +42,7 @@ export const loadModels = () => Promise.all([
   ...Object.values(CARS).flat().map(n => get(cars, n, n)),
   ...Object.keys(PROPS).map(n => get(props, n, 'ind/' + n)),
   ...['road-bend', 'road-straight', 'road-t-junction'].map(n => get(roads, n, 'road-pieces/' + n))
-]).then(result => { loadRivalCars(); return result; });
+]);
 function normalise(src, scale, rotY) {
   const m = src.clone(true), root = new THREE.Group(), box = new THREE.Box3(), wrap = new THREE.Group();
   m.rotation.y = rotY; root.add(m); root.scale.setScalar(scale); root.updateMatrixWorld(true); box.setFromObject(root);
@@ -57,7 +61,6 @@ export const CAR_MODELS = {
 // Loaded one at a time after the race assets, so these big files don't hold up the rest.
 export const loadCar = name => CAR_MODELS[name] ? get(cars, CAR_MODELS[name], 'garage/' + CAR_MODELS[name]) : Promise.resolve();
 const RIVAL_MODELS = Object.values(CAR_MODELS);
-export const loadRivalCars = async onLoad => { for (const n of RIVAL_MODELS) { if (!cars[n]) { await get(cars, n, 'garage/' + n); if (cars[n]) onLoad?.(n); } } };
 export function rivalCar(color, identity = 0) { const n = typeof identity === 'string' ? [...identity].reduce((a, c) => a + c.charCodeAt(0), 0) : Math.abs(Number(identity) || 0); const key = RIVAL_MODELS[n % RIVAL_MODELS.length]; return heroCar(color, key) || heroCar(color, 'rival'); }
 export async function loadGarageCars(onLoad) {
   for (const n of Object.values(CAR_MODELS)) { if (cars[n]) continue; await get(cars, n, 'garage/' + n); if (cars[n]) onLoad(); }
