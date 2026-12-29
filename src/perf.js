@@ -4,7 +4,7 @@ export const LEVELS = [
   { ratio: 0.7, shadow: 0, bloom: false, view: 260, plants: 0.15 },
   { ratio: 0.9, shadow: 0, bloom: false, view: 340, plants: 0.4 },
   { ratio: 1.15, shadow: 1024, bloom: false, view: 500, plants: 0.7 },
-  { ratio: 1.5, shadow: 2048, bloom: true, view: 1000, plants: 1 }
+  { ratio: 1.35, shadow: 1024, bloom: true, view: 1000, plants: 1 }
 ];
 const FIXED = { low: 1, medium: 2, high: 3 }, KEY = 'hr_perf';
 
@@ -30,11 +30,11 @@ export function makePerf(detected, apply, store = globalThis.localStorage) {
     },
     frame(seconds, racing) { // call once per frame with the true time since the last one
       if (!auto || !racing || seconds > 0.25) return; // pauses and app switches don't count
-      if ((warm += seconds) < 2) return; // shaders are still compiling
+      if ((warm += seconds) < 1.5) return; // shaders are still compiling
       time += seconds; frames++;
-      if (time < 2) return;
+      if (time < 1.5) return;
       const fps = frames / time; time = frames = 0;
-      if (fps < 45 && level > 0) {
+      if (fps < 50 && level > 0) {
         ceiling = level - 1; // don't climb back into a level that was too slow
         set(level - (fps < 28 ? 2 : 1)); reset();
       } else if (fps > 57 && level < ceiling) {
