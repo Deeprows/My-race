@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+export const SPEED = 1.25; // overall game pace
 export const GARAGE = [ // top speed m/s, acceleration, handling; higher-tier cars improve across every core stat
   { name: 'Viper', type: 'sport', color: 0xffc400, max: 75, acc: 24, grip: 1.00 },
   { name: 'Comet', type: 'sport', color: 0x1f6fe0, max: 77, acc: 26, grip: 1.06 },
@@ -70,10 +71,10 @@ export function driveRival(b, dt, playerZ, traffic, tz, lanes, goal, others) {
     if (!b.boost && Math.random() < style.boostChance && b.z > playerZ - 45) b.boost = 2.2 + Math.random() * 0.8;
   }
   const lead = b.z - playerZ; // positive: rival is behind
-  const top = b.top + (lead > 30 ? 9 : lead < -70 ? -8 : 0) + (b.boost ? 10 : 0);
+  const top = b.top * SPEED + (lead > 30 ? 9 : lead < -70 ? -8 : 0) + (b.boost ? 10 : 0);
   const safeGap = 11 + style.patience * 5;
   if (gap(b.x) < safeGap) b.v -= 22 * style.aggression * dt;
-  else b.v += b.acc * (b.boost ? 1.6 : 1) * (1 - b.v / (top * 1.15)) * dt;
+  else b.v += b.acc * SPEED * (b.boost ? 1.6 : 1) * (1 - b.v / (top * 1.15)) * dt;
   b.v = Math.min(top, Math.max(12, b.v));
   for (const o of others) {
     if (o === b) continue;
