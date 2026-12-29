@@ -42,7 +42,26 @@ function start() {
 setInterval(() => { if (last && Date.now() - last > 700) letGo(); }, 200);
 $('#hide').onclick = () => panel(false);
 $('#chip').onclick = () => panel(true);
-$('#copy').onclick = () => navigator.clipboard?.writeText(url).then(() => status('Controller link copied'), () => status('Copy failed'));
+$('#copy').onclick = async () => {
+  if (!url) return status('Pairing link is not ready yet.');
+  try {
+    if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(url);
+    else {
+      const input = document.createElement('textarea');
+      input.value = url; input.style.position = 'fixed'; input.style.opacity = '0';
+      document.body.append(input); input.select();
+      const copied = document.execCommand('copy'); input.remove();
+      if (!copied) throw new Error('Clipboard unavailable');
+    }
+    status('Phone controller link copied ✓');
+  } catch { status('Copy blocked by browser. Scan the QR code instead.'); }
+};
 $('#renew').onclick = () => { const old = connection; connection = null; old?.close(); letGo(); peer.destroy(); $('#qr').hidden = true; $('#pin').innerHTML = ''; status('Making a new code…'); start(); };
-$('#full').onclick = () => document.documentElement.requestFullscreen?.().catch(() => {});
+$('#full').onclick = async () => {
+  try {
+    if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
+    else await document.exitFullscreen();
+    $('#full').textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen';
+  } catch { status('Full screen is not available in this browser.'); }
+};
 start();
