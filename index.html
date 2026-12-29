@@ -232,6 +232,10 @@ body{position:fixed;top:0;left:100dvw;width:100dvh;height:100dvw;transform:rotat
 .boot-track{height:6px;background:#ffffff1a;transform:skewX(-30deg);overflow:hidden}
 .boot-track i{display:block;width:100%;height:100%;transform-origin:0 50%;transform:scaleX(.04);transition:transform .35s ease-out;background:linear-gradient(90deg,#ff6b19,#ffc928)}
 #boot-screen.quick .boot-title,#boot-screen.quick .boot-lines{display:none}
+#boot-screen.quick .boot-foot{right:auto;left:max(14px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));width:190px}
+#boot-screen.quick .boot-foot p{font-size:11px;letter-spacing:.02em;text-transform:none}
+#boot-screen.quick .boot-foot em{font-size:0}
+#boot-screen.quick .boot-foot em::after{content:"Loading menu";font-size:11px}
 @keyframes bootIn{from{opacity:0;transform:translateX(-24px)}}
 @keyframes bootDash{to{transform:translateX(calc(-180 * var(--vw)))}}
 @media(prefers-reduced-motion:reduce){.boot-title{animation:none}.boot-lines{display:none}}
