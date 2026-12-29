@@ -11,6 +11,8 @@ setTimeout(() => done(), 8000); // never hold the game up for longer than this
 function start() {
   const cover = document.querySelector('#boot-screen');
   if (!cover) return done();
+  // The receiver already needs the game renderer. Avoid a second WebGL context on TV screens.
+  if (new URLSearchParams(location.search).has('tv')) return done();
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
