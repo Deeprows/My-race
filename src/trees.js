@@ -22,11 +22,12 @@ export function addTrees(tile, theme) {
   const per = 4, leaves = 70, o = new THREE.Object3D(), tint = new THREE.Color();
   const t = new THREE.InstancedMesh(trunk, barkMat, per * 2), l = new THREE.InstancedMesh(card, leafMat, per * 2 * leaves);
   const x0 = theme === 'coast' ? 15 : theme === 'city' ? 13 : 13.8;
-  let n = 0, k = 0;
+  let n = 0;
   for (const s of [-1, 1]) for (let j = 0; j < per; j++, n++) {
     const x = s * (x0 + Math.random() * (theme === 'coast' ? 5 : 0.6)), z = -TILE / 2 + (j + 0.5) * (TILE / per) + Math.random() * 6, size = 0.85 + Math.random() * 0.4;
     o.position.set(x, 0, z); o.rotation.set(0, Math.random() * 6.3, 0); o.scale.setScalar(size); o.updateMatrix(); t.setMatrixAt(n, o.matrix);
-    for (let i = 0; i < leaves; i++, k++) {
+    for (let i = 0; i < leaves; i++) {
+      const k = i * per * 2 + n; // interleaved, so drawing fewer leaves thins every tree evenly
       const a = Math.random() * 6.3, y = Math.random() * 2 - 1, r = Math.cbrt(Math.random()) * Math.sqrt(1 - y * y);
       o.position.set(x + Math.cos(a) * r * 2.2 * size, (4.5 + y * 1.7) * size, z + Math.sin(a) * r * 2.2 * size);
       o.rotation.set(Math.random() * 3, Math.random() * 6.3, Math.random() * 3); o.updateMatrix(); l.setMatrixAt(k, o.matrix);
