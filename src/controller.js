@@ -13,14 +13,14 @@ function drop(message) {
   clearTimeout(timeout);
   const old = peer; peer = conn = null; old?.destroy();
   release();
-  $('#pad').hidden = true; $('#connect').hidden = false; $('#join').disabled = false;
+  $('#pad').hidden = true; $('#connect').hidden = false; $('#connectBtn').disabled = false;
   status(message);
 }
 
 function connect() {
   const code = $('#code').value.trim().toUpperCase();
   if (!/^[A-Z0-9]{6}$/.test(code)) return status('Enter the 6-character TV code.');
-  $('#join').disabled = true; status('Connecting…');
+  $('#connectBtn').disabled = true; status('Connecting…');
   const p = (peer = new Peer());
   timeout = setTimeout(() => drop('TV not found. Check the code and try again.'), 12000);
   p.on('open', () => {
@@ -62,7 +62,7 @@ hold(wheel, steer, () => { state.steer = 0; knob.style.left = '50%'; }, steer);
 document.querySelectorAll('[data-cmd]').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); buzz(); send({ t: 'cmd', cmd: b.dataset.cmd }); }));
 setInterval(() => send(), 150); // heartbeat: the TV releases the car if this stops
 
-$('#join').onclick = async () => {
+$('#connectBtn').onclick = async () => {
   try { await document.documentElement.requestFullscreen(); await screen.orientation.lock('landscape'); } catch {}
   connect();
 };
@@ -84,12 +84,12 @@ let stopScan = () => {};
 async function scan() {
   stopScan();
   const box = document.createElement('div'); box.id = 'scanner';
-  box.innerHTML = '<p>Point the camera at the code on your TV</p><video playsinline muted></video><button>Cancel</button>';
+  box.innerHTML = '<div class="scan-head"><button type="button" aria-label="Back">‹</button><strong>Scan TV QR code</strong></div><p>Point your phone camera at the QR code displayed on your TV or laptop.</p><div class="view"><video playsinline muted></video></div><div class="scan-foot">Internet is required for secure pairing. Video streams directly between devices.</div>';
   document.documentElement.append(box);
   const video = box.querySelector('video'), canvas = document.createElement('canvas'), g = canvas.getContext('2d', { willReadFrequently: true });
   let stream, timer, done = false;
   const stop = (stopScan = () => { done = true; clearInterval(timer); stream?.getTracks().forEach(t => t.stop()); box.remove(); });
-  box.querySelector('button').onclick = stop;
+  box.querySelector('.scan-head button').onclick = stop;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
     if (done) return stream.getTracks().forEach(t => t.stop());
