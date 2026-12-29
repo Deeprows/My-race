@@ -1,17 +1,14 @@
 const $ = s => document.querySelector(s);
 let peer, connection, last = 0, newest = 0, url = '', qrGeneration = 0;
 const status = (text, state = 'wait') => { $('#status').textContent = text; $('.live').dataset.state = state; };
-// The game is large, so it starts downloading only once pairing is on screen.
 const loadGame = () => { if (!$('#game').getAttribute('src')) $('#game').src = './index.html?tv=1'; };
 const toGame = data => $('#game').contentWindow.postMessage({ type: 'highway-rush-gamepad', ...data }, location.origin);
-// The car loads separately, so a graphics problem can never stop pairing.
 let background = () => {}, sceneStarted = false;
 const loadScene = () => {
   if (sceneStarted) return;
   sceneStarted = true;
   import('./receiverbg.js').then(m => { background = m.receiverBackground($('#bg')); background(!$('#pair').hidden); }).catch(e => console.warn('Background unavailable', e));
 };
-// Repeat until the game answers: it may still be loading when the phone connects.
 let starter;
 const autoStart = () => { clearInterval(starter); toGame({ cmd: 'autostart' }); starter = setInterval(() => toGame({ cmd: 'autostart' }), 500); };
 addEventListener('message', e => {
@@ -25,42 +22,60 @@ const panel = open => {
 };
 const letGo = () => { last = 0; toGame({ input: {} }); };
 
-// Each library loads on its own, so the QR code still appears if the pairing service cannot.
+// Always have a second QR renderer available. This prevents a failed or delayed
+// bundled QR module from leaving the receiver with a blank QR panel.
+function showQrImage(src, generation, fallback = false) {
+  if (generation !== qrGeneration) return;
+  const image = $('#qr');
+  image.onload = () => {
+    if (generation !== qrGeneration) return;
+    image.hidden = false;
+    $('#retry').hidden = true;
+    if (fallback) status('QR ready. Scan to connect.', 'ready');
+  };
+  image.onerror = () => {
+    if (generation !== qrGeneration) return;
+    image.hidden = true;
+    status('QR could not be displayed. Use the six-digit code below or try again.', 'error');
+    $('#retry').hidden = false;
+  };
+  image.src = src;
+  if (image.complete && image.naturalWidth) image.hidden = false;
+}
+
 async function renderPairingQr(target, generation) {
+  let fallbackStarted = false;
+  const fallback = () => {
+    if (fallbackStarted || generation !== qrGeneration) return;
+    fallbackStarted = true;
+    const remote = 'https://api.qrserver.com/v1/create-qr-code/?size=512x512&margin=12&data=' + encodeURIComponent(target);
+    showQrImage(remote, generation, true);
+  };
+  // Use a remote fallback if the bundled QR module is unavailable or stalls.
+  const fallbackTimer = setTimeout(fallback, 4500);
   try {
     const { default: QRCode } = await import('qrcode');
-    // Render a PNG data URL for broad compatibility with embedded browsers and GitHub Pages.
     const dataUrl = await QRCode.toDataURL(target, {
-      width: 512,
-      margin: 2,
-      errorCorrectionLevel: 'M',
+      width: 512, margin: 2, errorCorrectionLevel: 'M',
       color: { dark: '#080808', light: '#ffffff' }
     });
-    if (generation !== qrGeneration) return;
-    const image = $('#qr');
-    image.onload = () => { if (generation === qrGeneration) image.hidden = false; };
-    image.onerror = () => {
-      if (generation !== qrGeneration) return;
-      status('QR image failed to render. Enter the six-digit code below.', 'error');
-      $('#retry').hidden = false;
-    };
-    image.src = dataUrl;
-    if (image.complete && image.naturalWidth) image.hidden = false;
+    if (generation !== qrGeneration || fallbackStarted) return;
+    clearTimeout(fallbackTimer);
+    showQrImage(dataUrl, generation);
   } catch (e) {
-    console.error(e);
-    status('QR code could not load. Type the code on your phone instead.', 'error');
-    $('#retry').hidden = false;
+    console.error('Local QR generation failed; using fallback.', e);
+    fallback();
   }
 }
 
 async function start() {
   const generation = ++qrGeneration;
   const code = Math.random().toString(36).slice(2, 8).toUpperCase().padEnd(6, 'X');
-  // Show the PIN synchronously; QR generation is independent of PeerJS/network readiness.
   $('#pin').innerHTML = [...code].map(c => `<b>${c}</b>`).join('');
   url = new URL('./controller.html?code=' + code, location.href).href;
   $('#qr').hidden = true;
-  status('Connecting to the pairing service…');
+  $('#retry').hidden = true;
+  status('Preparing your QR code…');
   renderPairingQr(url, generation);
 
   let ready = false;
@@ -83,7 +98,6 @@ async function start() {
   peer.on('open', () => {
     ready = true;
     clearTimeout(readyTimer);
-    $('#retry').hidden = true;
     if (!connection) status('Ready. Waiting for your phone…', 'ready');
     loadGame(); loadScene();
   });
@@ -122,4 +136,9 @@ async function start() {
 }
 setInterval(() => { if (last && Date.now() - last > 700) letGo(); }, 200);
 $('#chip').onclick = () => panel(true);
+$('#retry').onclick = () => {
+  try { peer?.destroy(); } catch {}
+  peer = null; connection = null;
+  start();
+};
 start();
