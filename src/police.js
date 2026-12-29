@@ -99,5 +99,5 @@ export function makePolice(scene, { makeCar, lanes, siren: wail }) {
     return events;
   }
   reset();
-  return { reset, update, hide: () => { hud.hidden = true; } };
+  return { reset, update, meshes: () => [...cars, ...blocks].map(p => p.mesh), hide: () => { hud.hidden = true; } };
 }
