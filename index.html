@@ -215,16 +215,18 @@ body{position:fixed;top:0;left:100dvw;width:100dvh;height:100dvw;transform:rotat
 <style>
 
 
-#boot-screen{position:fixed;inset:0;z-index:100000;overflow:hidden;background:#030106;color:#fff;font-family:"Chakra Petch",system-ui,sans-serif}
+#boot-screen{position:fixed;inset:0;z-index:100000;overflow:hidden;color:#f4f5f7;font-family:"Chakra Petch",system-ui,sans-serif;background:radial-gradient(ellipse 60% 16% at 50% 76%,#ffc92840,transparent 70%),linear-gradient(#07080b 0 52%,#15171d 74%,#07080b)}
+#boot-screen:before{content:"";position:absolute;left:0;right:0;top:64%;height:1px;background:linear-gradient(90deg,transparent,#ffc928aa,transparent)}
 #boot-screen canvas{position:absolute;inset:0;width:100%;height:100%}
-.boot-title{position:absolute;left:0;right:0;top:max(4vh,env(safe-area-inset-top));margin:0;display:flex;flex-wrap:wrap;justify-content:center;gap:0 .28em;font:italic 700 min(14vw,19vh)/.9 "Chakra Petch",system-ui,sans-serif}
-.boot-title span{background:linear-gradient(#fff 45%,#ffd23f 55%,#ff2a1f);-webkit-background-clip:text;background-clip:text;color:transparent;padding:0 .08em;filter:drop-shadow(0 0 .18em #ff2a1fcc);animation:bootSlam .5s cubic-bezier(.2,1.4,.4,1) both}
-.boot-title span+span{animation-delay:.18s}
-.boot-track{position:absolute;left:8%;right:8%;bottom:max(3vh,env(safe-area-inset-bottom));height:7px;background:#ffffff22;transform:skewX(-30deg)}
-.boot-track i{display:block;height:100%;background:linear-gradient(90deg,#ff1f3d,#ffb000,#fff);box-shadow:0 0 18px #ff5a1f;transform-origin:0 50%;animation:bootFill 9s cubic-bezier(.1,.7,.2,1) both}
-@keyframes bootSlam{from{opacity:0;transform:scale(3.5);filter:blur(14px)}}
-@keyframes bootFill{from{transform:scaleX(.04)}to{transform:scaleX(.97)}}
-@media(prefers-reduced-motion:reduce){.boot-title span{animation:none}}
+.boot-title{position:absolute;z-index:1;left:0;right:0;top:max(7vh,env(safe-area-inset-top));margin:0;text-align:center;font:italic 700 clamp(30px,min(8vw,11vh),96px)/1 "Chakra Petch",system-ui,sans-serif;letter-spacing:.04em;animation:bootIn .8s ease-out both}
+.boot-title:after{content:"";display:block;width:2.2em;height:4px;margin:.22em auto 0;background:#ffc928;transform:skewX(-30deg)}
+.boot-foot{position:absolute;z-index:1;left:50%;bottom:max(6vh,env(safe-area-inset-bottom));width:min(420px,72%);transform:translateX(-50%);text-align:center;font-size:14px;color:#aeb3bf}
+.boot-foot p{margin:0 0 12px}
+.boot-track{height:3px;border-radius:3px;overflow:hidden;background:#ffffff1f}
+.boot-track i{display:block;width:40%;height:100%;background:linear-gradient(90deg,transparent,#ffc928);animation:bootSweep 1.3s ease-in-out infinite}
+@keyframes bootIn{from{opacity:0;transform:translateY(12px)}}
+@keyframes bootSweep{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+@media(prefers-reduced-motion:reduce){.boot-title,.boot-track i{animation:none}.boot-track i{width:100%}}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,600;0,700;1,700&display=swap" rel="stylesheet">
 <style>
@@ -252,30 +254,10 @@ body .lb-row,body .h-row{border-radius:10px}
 <link rel="stylesheet" href="/src/ui.css">
 </head>
 <body>
-<div id="boot-screen" role="status" aria-label="Loading Highway Rush"><canvas></canvas><h1 class="boot-title"><span>HIGHWAY</span><span>RUSH</span></h1><div class="boot-track"><i></i></div></div>
+<div id="boot-screen" role="status" aria-label="Loading Highway Rush"><canvas></canvas><h1 class="boot-title">HIGHWAY RUSH</h1><div class="boot-foot"><p>Warming up the engine</p><div class="boot-track"><i></i></div></div></div>
 <script>
-(()=>{// Show the loading screen once per app/tab session, not on every return to the menu.
-try{if(sessionStorage.getItem('hr_booted')){document.querySelector('#boot-screen').remove();return}sessionStorage.setItem('hr_booted','1')}catch{}
-const c=document.querySelector('#boot-screen canvas'),x=c.getContext('2d'),still=matchMedia('(prefers-reduced-motion:reduce)').matches;
-const S=Array.from({length:150},()=>({a:Math.random()*6.283,d:Math.random(),v:.5+Math.random(),col:['#ff2a3d','#ffb000','#3ee6ff','#fff'][Math.random()*4|0]}));
-let W,H,t0;
-const poly=(p,f)=>{x.fillStyle=f;x.beginPath();p.forEach(([a,b],i)=>i?x.lineTo(a,b):x.moveTo(a,b));x.closePath();x.fill()};
-const glow=(a,b,r,col)=>{const g=x.createRadialGradient(a,b,0,a,b,r);g.addColorStop(0,col);g.addColorStop(1,'#0000');x.fillStyle=g;x.fillRect(a-r,b-r,r*2,r*2)};
-function draw(now){if(!c.isConnected)return;t0??=now;const t=(now-t0)/1000,d=Math.min(devicePixelRatio,1.5);
-if(c.width!=(c.clientWidth*d|0)||c.height!=(c.clientHeight*d|0)){c.width=c.clientWidth*d;c.height=c.clientHeight*d}
-W=c.width;H=c.height;const cx=W/2,hy=H*.5,R=Math.hypot(W,H)*.65;
-x.setTransform(1,0,0,1,0,0);x.fillStyle='#030106';x.fillRect(0,0,W,H);
-glow(cx,hy,R*.7,'#c0122fdd');glow(cx,hy,R*.25,'#ffb347');
-x.globalCompositeOperation='lighter';x.lineCap='round';
-for(const s of S){const p=(s.d+t*s.v*.9)%1,r=p*p*R,r2=r+p*p*R*.28;x.strokeStyle=s.col;x.globalAlpha=p;x.lineWidth=1+p*4*d;x.beginPath();x.moveTo(cx+Math.cos(s.a)*r,hy+Math.sin(s.a)*r);x.lineTo(cx+Math.cos(s.a)*r2,hy+Math.sin(s.a)*r2);x.stroke()}
-x.globalAlpha=1;x.globalCompositeOperation='source-over';
-poly([[cx-4,hy],[cx+4,hy],[W*1.15,H],[-W*.15,H]],'#0a0710ee');
-for(const k of[-1,1])poly([[cx+k*3,hy],[cx+k*5,hy],[cx+k*W*.66,H],[cx+k*W*.62,H]],k<0?'#3ee6ff':'#ff2a6d');
-for(let i=0;i<8;i++){const p=(i/8+t*1.6)%1,y=hy+(H-hy)*p*p,w=1+p*p*W*.012;poly([[cx-w/3,y],[cx+w/3,y],[cx+w,y+p*p*H*.09],[cx-w,y+p*p*H*.09]],'#fff')}
-glow(cx,H*.82,Math.min(W,H)*.6,'#ff1f3d66');
-const q=t%2.4;if(!still&&q<.18){x.fillStyle=`rgba(255,220,180,${.45*(1-q/.18)})`;x.fillRect(0,0,W,H)}
-if(!still)requestAnimationFrame(draw)}
-requestAnimationFrame(draw)})();
+// Show the loading screen once per app/tab session, not on every return to the menu.
+try{if(sessionStorage.getItem('hr_booted'))document.querySelector('#boot-screen').remove();else sessionStorage.setItem('hr_booted','1')}catch{}
 </script>
 <div id="app"></div>
 <div id="hud" hidden>
