@@ -132,3 +132,5 @@ export function bindUi(doc = document) {
   doc.addEventListener('change', e => { if (e.target.matches('input[type=checkbox],input[type=radio],select')) toggle(); });
   doc.addEventListener('input', e => { if (e.target.matches('input[type=range]')) tick(); });
 }
+
+export const rumble = p => tone(75, 0.3 * p, 'sawtooth', 0.12 * Math.min(1.3, p), { to: 28 }); // deep body thud
