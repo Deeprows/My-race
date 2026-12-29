@@ -58,7 +58,7 @@ export function receiverBackground(canvas) {
       if (!w || !h) return;
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
-      camera.setViewOffset(w, h, w > h ? -w * 0.2 : 0, 0, w, h);
+      camera.setViewOffset(w, h, w > h ? w * 0.1 : 0, w > h ? -h * 0.24 : -h * 0.04, w, h); // on the road, clear of the pairing card
       const d = Math.max(3.1 / (Math.tan(THREE.MathUtils.degToRad(16)) * camera.aspect), 9);
       camera.position.set(0, d * 0.24, d); camera.lookAt(0, 0.6, 0);
       for (const f of flames) {
