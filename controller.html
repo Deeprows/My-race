@@ -1,47 +1,93 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#070a12"><title>Highway Rush — Gamepad</title>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#080808">
+<title>Highway Rush — Connect to receiver</title>
 <style>
+:root{color-scheme:dark;--bg:#080808;--panel:#171717;--line:#343434;--yellow:#ffc928;--muted:#b8b8b8;--white:#f7f7f7}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#070a12;overscroll-behavior:none}
-body{position:fixed;inset:0;color:#f5f7fb;font:700 14px "Chakra Petch",system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;background:radial-gradient(ellipse at 0 100%,#4fdcff30,transparent 55%),radial-gradient(ellipse at 100% 100%,#ff4d2e3a,transparent 55%),#070a12}
-/* always landscape, even with rotation lock on */
-@media (orientation:portrait){body{inset:auto;top:0;left:100vw;width:100vh;width:100dvh;height:100vw;height:100dvw;transform:rotate(90deg);transform-origin:0 0}}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--white);font:600 15px system-ui,-apple-system,Segoe UI,sans-serif}
 [hidden]{display:none!important}
-button,input{font:inherit;color:inherit}
-button{border:1px solid #ffffff26;border-radius:18px;background:linear-gradient(160deg,#27324d,#121a2c);box-shadow:inset 0 1px #ffffff22,0 6px 16px #0008;font-weight:700;touch-action:none}
-button.on,button:active{transform:translateY(2px) scale(.97);filter:brightness(1.5)}
-#connect{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:12px}
-#connect a{position:absolute;left:16px;top:12px;color:#ffd21f;text-decoration:none;padding:8px}
-h1{margin:0;font-style:italic;font-size:24px;text-transform:uppercase}
-input{width:min(300px,70%);padding:10px;border-radius:14px;border:1px solid #ffffff40;background:#0b101d;text-align:center;font-size:26px;letter-spacing:.35em;text-transform:uppercase;user-select:text;touch-action:auto}
-#scan{width:min(300px,70%);padding:11px}
-#scanner{position:fixed;inset:0;z-index:9;background:#000;display:flex;flex-direction:column}
-#scanner video{flex:1;min-height:0;width:100%;object-fit:contain}
-#scanner p{margin:0;padding:12px;text-align:center;color:#fff;font:700 15px system-ui}
-#scanner button{margin:0 16px max(16px,env(safe-area-inset-bottom));padding:14px}
-#join{width:min(300px,70%);padding:13px;background:#ffd21f;color:#070a12}
-#status{min-height:18px;color:#ffc15a}
-#pad{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr);gap:10px;padding:8px 26px 14px}
-header{display:flex;gap:8px;align-items:center}
-header b{flex:1;color:#4be3a0}
-header button{padding:8px 14px;border-radius:99px}
+button,input{font:inherit}
+button{cursor:pointer;color:var(--white);border:1px solid var(--line);border-radius:18px;background:#191919;font-weight:750;min-height:56px;padding:12px 18px}
+button:active{transform:scale(.985);filter:brightness(1.12)}
+:focus-visible{outline:3px solid var(--yellow);outline-offset:3px}
+#connect{height:100%;height:100dvh;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 18px env(safe-area-inset-bottom);overflow:auto}
+.top{height:66px;display:flex;align-items:center;gap:18px;flex:none}
+.back{border:0;background:transparent;padding:8px 4px;min-height:0;font-size:30px;line-height:1;color:#eee}
+h1{font-size:24px;line-height:1.15;margin:0;font-weight:850;letter-spacing:-.5px}
+.content{width:min(100%,560px);margin:30px auto 24px;display:flex;flex-direction:column;gap:24px}
+.panel{background:var(--panel);border:1px solid #333;border-radius:30px;padding:24px 22px;box-shadow:0 12px 34px #0006}
+.receiver-head{display:flex;align-items:center;gap:14px;margin-bottom:18px}
+.tv-icon{width:48px;height:48px;display:grid;place-items:center;color:var(--yellow);flex:none}
+.tv-icon svg{width:42px;height:42px;stroke:currentColor;fill:none;stroke-width:2}
+.receiver-head strong{font-size:21px;line-height:1.2;flex:1}
+.dot{width:13px;height:13px;border-radius:50%;background:#ddd;flex:none}
+.panel p{font-size:17px;line-height:1.65;color:#c5c5c5;margin:0 0 24px;font-weight:500}
+#scan{width:100%;background:var(--yellow);color:#111;border:0;border-radius:999px;font-size:18px;min-height:72px;display:flex;align-items:center;justify-content:center;gap:12px}
+#scan svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:2}
+#join{width:100%;margin-top:14px;background:#171717;border:1px solid #383838;border-radius:999px;min-height:66px;font-size:17px;display:flex;align-items:center;justify-content:center;gap:10px}
+#code{width:100%;margin-top:14px;padding:14px;border-radius:14px;border:1px solid #444;background:#090909;color:#fff;text-align:center;font-size:23px;letter-spacing:.28em;text-transform:uppercase}
+#status{min-height:20px;color:var(--yellow);font-size:13px;text-align:center;margin:16px 0 0}
+.hint{display:flex;align-items:center;gap:16px}
+.hint p{font-size:16px;line-height:1.55;margin:0;flex:1}
+.copy{border:0;background:transparent;color:var(--yellow);min-height:42px;padding:4px}
+.copy svg{width:28px;height:28px;stroke:currentColor;fill:none;stroke-width:2}
+#pad{height:100%;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr);gap:10px;padding:8px 26px max(14px,env(safe-area-inset-bottom));touch-action:none}
+#pad header{display:flex;gap:8px;align-items:center}
+#pad header b{flex:1;color:#ffc928}
+#pad header button{padding:8px 14px;border-radius:99px;min-height:38px}
 #play{display:grid;grid-template-columns:1.25fr .55fr 1fr;gap:14px;min-height:0}
-#wheel{position:relative;align-self:end;height:78%;border-radius:999px;border:2px solid #4fdcff66;background:#0b101dcc;display:flex;align-items:center;justify-content:space-between;padding:0 18px;font-size:30px;color:#4fdcff}
-#knob{position:absolute;left:50%;top:50%;width:84px;height:84px;margin:-42px;border-radius:50%;border:6px solid #4fdcff;background:#16233c;box-shadow:0 0 28px #4fdcff77;pointer-events:none}
+#wheel{position:relative;align-self:end;height:78%;border-radius:999px;border:2px solid #ffc92888;background:#171717;display:flex;align-items:center;justify-content:space-between;padding:0 18px;font-size:30px;color:#ffc928}
+#knob{position:absolute;left:50%;top:50%;width:84px;height:84px;margin:-42px;border-radius:50%;border:6px solid #ffc928;background:#27200d;box-shadow:0 0 28px #ffc92855;pointer-events:none}
 #actions{display:grid;gap:8px;grid-auto-rows:1fr;min-height:0}
-#nitro{border-color:#4fdcff;color:#4fdcff}
+#nitro{border-color:#ffc928;color:#ffc928}
 #pedals{display:grid;grid-template-columns:1fr 1.15fr;gap:12px;align-items:end;min-height:0}
-#brake,#gas{font-size:17px;text-transform:uppercase;background:repeating-linear-gradient(#0000 0 12px,#0004 12px 17px),linear-gradient(160deg,#ff5d5d,#8c1717)}
-#brake{height:72%}
-#gas{height:100%;background:repeating-linear-gradient(#0000 0 12px,#0004 12px 17px),linear-gradient(160deg,#3ddc8c,#066c40)}
-</style></head><body>
-<section id="connect"><a href="./connectivity.html#controller">‹ Back</a><h1>Connect to your TV</h1><input id="code" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="TV CODE" aria-label="TV code"><button id="join">Connect gamepad</button><button id="scan">Scan TV QR code</button><div id="status" role="status">Enter the 6-character code</div></section>
+#brake,#gas{font-size:17px;text-transform:uppercase}
+#brake{height:72%;background:linear-gradient(160deg,#d34a3e,#671914)}
+#gas{height:100%;background:linear-gradient(160deg,#ffc928,#a56a00);color:#111}
+#scanner{position:fixed;inset:0;z-index:99;background:#080808;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 18px env(safe-area-inset-bottom)}
+#scanner .scan-head{height:66px;display:flex;align-items:center;gap:18px;flex:none}
+#scanner .scan-head strong{font-size:23px}
+#scanner .scan-head button{border:0;background:transparent;min-height:0;padding:8px 0;font-size:30px}
+#scanner p{font-size:17px;line-height:1.55;text-align:center;color:#c8c8c8;margin:24px 12px}
+#scanner .view{position:relative;width:min(100%,600px);aspect-ratio:1/1;margin:auto;max-height:58dvh;border:4px solid var(--yellow);border-radius:34px;overflow:hidden;background:#151515}
+#scanner video{width:100%;height:100%;object-fit:cover}
+#scanner .scan-foot{font-size:14px;color:#aaa;text-align:center;padding:24px 10px 16px}
+#scanner .scan-foot:before{content:"◉";color:var(--yellow);font-size:20px;margin-right:10px}
+@media (orientation:portrait){#pad{position:absolute;top:0;left:100vw;width:100vh;width:100dvh;height:100vw;height:100dvw;transform:rotate(90deg);transform-origin:0 0}}
+@media (max-width:380px){.content{margin-top:16px;gap:16px}.panel{padding:20px 18px;border-radius:25px}.panel p{font-size:15px}.receiver-head strong{font-size:19px}.hint p{font-size:14px}#scan{min-height:64px}}
+</style>
+</head>
+<body>
+<section id="connect">
+<header class="top"><a class="back" href="./connectivity.html" aria-label="Back">‹</a><h1>Connect to receiver</h1></header>
+<div class="content">
+<section class="panel">
+<div class="receiver-head"><span class="tv-icon"><svg viewBox="0 0 48 48"><rect x="5" y="8" width="38" height="27" rx="4"/><path d="M17 42h14M24 35v7M13 25a11 11 0 0 1 11-11M17 25a7 7 0 0 1 7-7M21 25a3 3 0 0 1 3-3"/></svg></span><strong>No receiver connected</strong><i class="dot"></i></div>
+<p>On your TV or laptop, open the Highway Rush receiver page. Keep it open, then scan its QR code with this phone.</p>
+<button id="scan"><svg viewBox="0 0 24 24"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 8h8v8H8zM2 12h2M20 12h2"/></svg>Scan TV QR code</button>
+<button id="join"><span aria-hidden="true">▣</span> Use manual PIN connection</button>
+<div id="manual" hidden><input id="code" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="TV CODE" aria-label="Six character TV code"><button id="connectBtn" style="width:100%;margin-top:12px;background:var(--yellow);color:#111;border:0">Connect to game</button></div>
+<div id="status" role="status">Ready to connect to your TV or laptop.</div>
+</section>
+<section class="panel hint">
+<p>Open the Highway Rush receiver page on your TV or laptop, then scan the QR code displayed there. Your phone becomes the game controller.</p>
+<button class="copy" id="copy" aria-label="Copy receiver link"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg></button>
+</section>
+</div>
+</section>
 <main id="pad" hidden>
 <header><b id="link">● Connected</b><button data-cmd="start">▶ Start</button><button data-cmd="camera">🎥 View</button><button data-cmd="pause">Ⅱ Pause</button><button id="disconnect">✕ Exit</button></header>
-<section id="play">
-<div id="wheel" aria-label="Steering: slide left or right"><span>◀</span><span>▶</span><i id="knob"></i></div>
-<div id="actions"><button id="nitro">N₂O</button><button data-cmd="fire">🔫 Fire</button><button id="horn">📣 Horn</button></div>
-<div id="pedals"><button id="brake">Brake</button><button id="gas">Gas</button></div>
-</section>
+<section id="play"><div id="wheel" aria-label="Steering: slide left or right"><span>◀</span><span>▶</span><i id="knob"></i></div><div id="actions"><button id="nitro">N₂O</button><button data-cmd="fire">Fire</button><button id="horn">Horn</button></div><div id="pedals"><button id="brake">Brake</button><button id="gas">Gas</button></div></section>
 </main>
-<script type="module" src="./src/controller.js"></script></body></html>
+<script type="module" src="./src/controller.js"></script>
+<script>
+const manual=document.querySelector('#manual'),join=document.querySelector('#join');
+join.addEventListener('click',()=>{manual.hidden=!manual.hidden;join.textContent=manual.hidden?'▣ Use manual PIN connection':'▣ Hide manual connection';});
+document.querySelector('#copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText('https://deeprows.github.io/My-race/receiver.html');document.querySelector('#status').textContent='Receiver link copied';}catch{document.querySelector('#status').textContent='Unable to copy link';}});
+</script>
+</body>
+</html>
