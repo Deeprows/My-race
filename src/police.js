@@ -1,7 +1,7 @@
 // Police chase AI: pursuit, flanking, side-ramming, roadblocks and a busted meter.
 import * as THREE from 'three';
 
-export function makePolice(scene, { makeCar, lanes, beep }) {
+export function makePolice(scene, { makeCar, lanes, siren: wail }) {
   const hud = document.createElement('div');
   hud.style.cssText = 'position:fixed;left:50%;top:56px;transform:translateX(-50%);width:200px;padding:6px 10px;border-radius:12px;background:#0c1030dd;border:1px solid #8ea2ff55;text-align:center;font-size:12px;pointer-events:none';
   hud.innerHTML = '<div></div><div style="height:6px;margin-top:4px;background:#fff2;border-radius:6px;overflow:hidden"><i style="display:block;height:100%;background:#ff3d6e"></i></div>';
@@ -9,7 +9,7 @@ export function makePolice(scene, { makeCar, lanes, beep }) {
   const label = hud.firstChild, meter = hud.querySelector('i');
   const bar = new THREE.BoxGeometry(0.55, 0.2, 0.35);
   const red = new THREE.MeshBasicMaterial(), blue = new THREE.MeshBasicMaterial();
-  let cars = [], blocks = [], bust = 0, clock = 0, wait = 0, next = 0, siren = 0, end = 0, flank = 1;
+  let cars = [], blocks = [], bust = 0, clock = 0, wait = 0, next = 0, end = 0, flank = 1;
 
   function cruiser(x, z, isBlock = false) {
     const mesh = makeCar(0x151a26, false, 'sport');
@@ -21,7 +21,7 @@ export function makePolice(scene, { makeCar, lanes, beep }) {
   }
   function reset(goal = 3000) {
     for (const p of [...cars, ...blocks]) { scene.remove(p.mesh); p.mesh.traverse(o => { if (o.geometry && o.geometry !== bar) o.geometry.dispose?.(); }); }
-    cars = []; blocks = []; bust = clock = siren = 0; wait = 4; next = 700; end = goal - 250; flank = 1;
+    cars = []; blocks = []; bust = clock = 0; wait = 4; next = 700; end = goal - 250; flank = 1;
     hud.hidden = true;
   }
   function update(dt, car, crashes) {
@@ -92,7 +92,7 @@ export function makePolice(scene, { makeCar, lanes, beep }) {
     }
 
     bust = Math.max(0, Math.min(1, bust + (nearest < 10 && car.v < 18 ? dt / 2.6 : -dt / 7)));
-    if (nearest < 65 && (siren -= dt) <= 0) { siren = 0.45; beep(flash ? 760 : 580, 0.3, 'triangle'); }
+    if (nearest < 65) wail(Math.sin(clock * 0.8) * 0.5);
     label.textContent = `HEAT ${'★'.repeat(heat)}${'☆'.repeat(3 - heat)}  Busted meter`;
     meter.style.width = bust * 100 + '%';
     if (bust >= 1) events.push({ busted: true });
