@@ -1,7 +1,7 @@
 import { Peer } from 'peerjs';
 import QRCode from 'qrcode';
 const $ = s => document.querySelector(s);
-let peer, connection, last = 0, newest = 0, url = '';
+let peer, connection, last = 0, newest = 0, url = '', qrGeneration = 0;
 const status = s => ($('#status').textContent = s);
 const toGame = data => $('#game').contentWindow.postMessage({ type: 'highway-rush-gamepad', ...data }, location.origin);
 const panel = open => {
@@ -11,16 +11,40 @@ const panel = open => {
 };
 const letGo = () => { last = 0; toGame({ input: {} }); };
 
+async function renderPairingQr(target, generation) {
+  const qr = $('#qr');
+  // Prefer a PNG, then fall back to an SVG so QR rendering does not depend on canvas support.
+  try {
+    const src = await QRCode.toDataURL(target, { width: 420, margin: 2, errorCorrectionLevel: 'M' });
+    if (generation !== qrGeneration) return;
+    qr.src = src;
+    qr.hidden = false;
+    status(connection ? 'Phone connected ✓' : 'Waiting for your phone…');
+    return;
+  } catch (pngError) {
+    try {
+      const svg = await QRCode.toString(target, { type: 'svg', width: 420, margin: 2, errorCorrectionLevel: 'M' });
+      if (generation !== qrGeneration) return;
+      qr.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+      qr.hidden = false;
+      status(connection ? 'Phone connected ✓' : 'Waiting for your phone…');
+    } catch (svgError) {
+      if (generation !== qrGeneration) return;
+      qr.hidden = true;
+      status('QR could not render on this screen. Use the six-character code below.');
+    }
+  }
+}
+
 function start() {
+  const generation = ++qrGeneration;
   const code = Math.random().toString(36).slice(2, 8).toUpperCase().padEnd(6, 'X');
-  // Render the code and QR immediately; don't wait for PeerJS signalling.
+  // Show the PIN synchronously; QR generation is independent of PeerJS/network readiness.
   $('#pin').innerHTML = [...code].map(c => `<b>${c}</b>`).join('');
   url = new URL('./controller.html?code=' + code, location.href).href;
   $('#qr').hidden = true;
-  status('Preparing secure connection…');
-  QRCode.toDataURL(url, { width: 420, margin: 2, errorCorrectionLevel: 'M' })
-    .then(src => { $('#qr').src = src; $('#qr').hidden = false; })
-    .catch(() => status('QR generation failed. Use the pairing code below.'));
+  status('Generating your QR code…');
+  renderPairingQr(url, generation);
 
   let ready = false;
   peer = new Peer('hrtv-' + code.toLowerCase());
