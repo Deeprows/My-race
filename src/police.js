@@ -56,7 +56,7 @@ export function makePolice(scene, { makeCar, lanes, siren: wail }) {
           flank *= -1; p.flank = flank;
         }
       }
-      const wantV = behind > 18 ? Math.min(78, car.v + 18 + heat * 4) : behind < -12 ? Math.max(12, car.v - 12) : car.v + 4;
+      const wantV = behind > 18 ? Math.min(98, car.v + 18 + heat * 4) : behind < -12 ? Math.max(12, car.v - 12) : car.v + 4;
       p.v += Math.max(-36 * dt, Math.min(30 * dt, wantV - p.v));
       p.z -= p.v * dt;
       // Keep pursuit units from clipping through each other.
