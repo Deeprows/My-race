@@ -29,10 +29,23 @@ const letGo = () => { last = 0; toGame({ input: {} }); };
 async function renderPairingQr(target, generation) {
   try {
     const { default: QRCode } = await import('qrcode');
-    const svg = await QRCode.toString(target, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
+    // Render a PNG data URL for broad compatibility with embedded browsers and GitHub Pages.
+    const dataUrl = await QRCode.toDataURL(target, {
+      width: 512,
+      margin: 2,
+      errorCorrectionLevel: 'M',
+      color: { dark: '#080808', light: '#ffffff' }
+    });
     if (generation !== qrGeneration) return;
-    $('#qr').src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-    $('#qr').hidden = false;
+    const image = $('#qr');
+    image.onload = () => { if (generation === qrGeneration) image.hidden = false; };
+    image.onerror = () => {
+      if (generation !== qrGeneration) return;
+      status('QR image failed to render. Enter the six-digit code below.', 'error');
+      $('#retry').hidden = false;
+    };
+    image.src = dataUrl;
+    if (image.complete && image.naturalWidth) image.hidden = false;
   } catch (e) {
     console.error(e);
     status('QR code could not load. Type the code on your phone instead.', 'error');
