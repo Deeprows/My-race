@@ -14,6 +14,7 @@ import { makePolice } from './police.js';
 import { makeFx } from './fx.js';
 import { makeCareerMap } from './careermap.js';
 import * as sfx from './sfx.js';
+import { makePhysics } from './physics.js';
 import { decorate } from './scenery.js';
 import { makeFinish } from './finish.js';
 import { current, persist } from './account.js';
@@ -30,6 +31,7 @@ import './loader.js';
 import { makeGun, addBarrels, MAX_AMMO, CRATE_AMMO, RANGE } from './gun.js';
 
 const $ = s => document.querySelector(s);
+const physics = makePhysics();
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const fmt = t => String((t / 60) | 0).padStart(2, '0') + ':' + String(t % 60 | 0).padStart(2, '0');
 const rng = seed => { let s = seed >>> 0; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; };
@@ -352,14 +354,9 @@ const reveal = () => {
   setTimeout(() => cover.remove(), 480);
 };
 if (cover) bootFallback = setTimeout(reveal, 20000); // safety fallback for slow or unavailable model downloads
-Promise.all([loadModels(), loadCar(GARAGE[save.car || 0]?.name), ...SHOW.map(x => loadCar(x.car.name))]).finally(() => bootShown.then(reveal)).then(() => {
-  // setPlayer() runs once during initial scene setup, before GLB models finish loading.
-  // Rebuild it now so the player's body replaces the temporary shadow-only group.
-  setPlayer(G.idx);
-  return loadGarageCars(showNewModels);
-}).catch(err => console.warn('Car model loading failed.', err));
+Promise.all([loadModels(), loadCar(GARAGE[save.car || 0]?.name), ...SHOW.map(x => loadCar(x.car.name))]).finally(() => bootShown.then(reveal)).then(() => { return loadGarageCars(showNewModels); }).catch(err => console.warn('Car model loading failed.', err));
 
-const police = makePolice(scene, { makeCar, lanes: LANES, siren: sfx.siren });
+const police = makePolice(scene, { makeCar, lanes: LANES, siren: sfx.siren, frame: z => trackFrame(z) });
 let restore = [];
 const replay = makeReplay({
   scene, camera, trackX, trackY, player: () => player,
@@ -395,7 +392,7 @@ function begin(seed, ids, th = 'desert', vsComputer = false, duel = null) {
   Object.assign(G, { nitro: save.nitroStart ? 0.65 : 0.3, boost: false, warn: false, duel, seed, track: [], sliding: false, punch: 0, driftTotal: 0, driftCombo: 1, driftTime: 0, elimTimer: 0, nearMisses: 0, nearScore: 0, draftTime: 0, draftScore: 0, hornDown: false, airY: 0, airV: 0, airtime: 0, jumps: 0, jumpScore: 0, speedTrapBest: 0, oilHits: 0, raceMode: duel ? 'duel' : (ids.length > 1 ? 'online' : selectedMode) });
   applyConditions();
   police.reset(GOAL);
-  Object.assign(G.car, { x: vsComputer ? LANES[2] : LANES[G.idx % 4], z: 0, v: 0, st: 0 });
+  Object.assign(G.car, { x: vsComputer ? LANES[2] : LANES[G.idx % 4], z: 0, v: 0, st: 0, vx: 0 });
   setPlayer(G.idx);
   if (duel) { // 1-on-1: the challenged driver starts beside you
     const mesh = makeCar(duel.color, false, 'sport'); mesh.position.set(LANES[3], 0, 0); scene.add(mesh); // opponents use the same -Z-facing geometry as traffic
@@ -612,6 +609,20 @@ function rivalFights(dt) { // computer drivers attack whoever is alongside
     }
   }
 }
+// Rapier has already exchanged the momentum; this adds the sideways knock, effects and scoring.
+function trafficHit(t, c, speedBefore) {
+  if (G.cool > 0) return;
+  G.cool = 0.38;
+  const z = tz(t), side = Math.sign(c.x - t.x) || (c.x <= 0 ? -1 : 1);
+  if (powers.shielded()) { t.vx = -side * 16; c.v = speedBefore; sfx.deflect(); collisionImpact((c.x + t.x) / 2, (c.z + z) / 2, false); return; }
+  const headOn = t.dir > 0, rearEnd = !headOn && c.z - z > t.len / 2 + 1;
+  t.vx = -side * (headOn ? 12 : 8); c.vx += side * (headOn ? 5 : 2.5);
+  c.v = Math.max(c.v, speedBefore * (headOn ? 0.35 : 0.5)); // never stop dead
+  if (headOn) { G.crashes++; G.comboT = 0; pop('HARD COLLISION!'); }
+  else if (rearEnd) { G.hits++; pop('REAR-END HIT · CAR PUSHED ASIDE'); }
+  collisionImpact((c.x + t.x) / 2, (c.z + z) / 2, headOn);
+  rumble(headOn ? 1.6 : 1);
+}
 function drive(dt) {
   const c = G.car, i = readInput();
   G.T += dt; G.cool -= dt;
@@ -653,11 +664,14 @@ function drive(dt) {
   if (!turning || c.v < 18 || G.boost || Math.abs(c.x) >= 8.6) G.sliding = false;
   if (i.brake) c.v -= (G.sliding ? 8 : 45) * dt;
   c.v = clamp(c.v, 0, Math.max(top, Math.min(c.v, k.max * SPEED * 1.25) - 20 * dt)); // boost speed fades out smoothly
-  c.x -= (curveAt(-c.z) / 0.0005) * (c.v / MAXV) ** 2 * 2.8 * dt; // corners push you outward
   c.st += (i.steer - c.st) * Math.min(1, dt * 8);
-  c.x += c.st * 9 * Math.min(1, c.v / 18) * (1 - (c.v / MAXV) * 0.35) * dt * 1.6 * k.grip * (G.sliding ? 0.65 : 1) * (weather === 'rain' ? 0.78 : 1);
-  if (Math.abs(c.x) > 8.6) { c.v *= 1 - 0.8 * dt; G.shake = Math.max(G.shake, 0.3); } c.x = clamp(c.x, -9, 9);
-  c.z -= c.v * dt;
+  const slide = G.sliding ? 0.65 : 1, wet = weather === 'rain' ? 0.78 : 1;
+  const steerVx = c.st * 14.4 * Math.min(1, c.v / 18) * (1 - (c.v / MAXV) * 0.35) * k.grip * slide * wet
+    - (curveAt(-c.z) / 0.0005) * (c.v / MAXV) ** 2 * 2.8; // corners push you outward
+  const speedBefore = c.v;
+  const touched = physics.step(dt, c, { steerVx, grip: (G.sliding ? 3.5 : 10) * wet * k.grip, traffic, tz, airborne: G.airY >= 1.15, shielded: powers.shielded() });
+  for (const t of touched) trafficHit(t, c, speedBefore);
+  if (Math.abs(c.x) > 8.6) { c.v *= 1 - 0.8 * dt; G.shake = Math.max(G.shake, 0.3); }
   // Stunt ramps launch the car; airborne time is simulated with gravity and a clean landing reward.
   if (G.airY > 0 || G.airV > 0) {
     G.airV -= 19 * dt; G.airY = Math.max(0, G.airY + G.airV * dt);
@@ -719,39 +733,6 @@ function drive(dt) {
       if (dx >= 2.2 && dx < 3.6 && c.v > 30 && G.cool <= 0) { G.nitro = Math.min(1, G.nitro + (t.dir > 0 ? 0.25 : 0.12)); G.nearMisses++; G.combo = G.comboT > 0 ? Math.min(5, G.combo + 1) : 1; G.comboT = 5; G.nearScore += Math.round(c.v * 10) * G.combo; const tight = dx < 2.6; if (tight && !net.active) G.slow = 0.6; pop(`${tight ? 'RAZOR CLOSE!' : t.dir > 0 ? 'HEAD-ON NEAR MISS!' : 'NEAR MISS!'} ×${G.combo}`); sfx.nearMiss(G.combo); }
     }
     if (t.dir < 0 && !t.passed && z > c.z + 3) { t.passed = true; G.over++; }
-    const dz = c.z - z, overlapX = 2.15 - Math.abs(t.x - c.x), overlapZ = (t.len / 2 + 2.15) - Math.abs(dz);
-    if (overlapX > 0 && overlapZ > 0 && G.airY < 1.15) {
-      const impactSide = Math.sign(c.x - t.x) || (c.x <= 0 ? -1 : 1);
-      if (powers.shielded()) {
-        t.x = clamp(t.x - impactSide * (overlapX + 1.8), -8.7, 8.7);
-        if (G.cool <= 0) { G.cool = 0.32; sfx.deflect(); collisionImpact((c.x + t.x) / 2, (c.z + z) / 2, false); }
-      } else {
-        // Separate the vehicles immediately so their bodywork can never interpenetrate.
-        const rearEnd = t.dir < 0 && dz > 0 && c.v > t.v + 2;
-        const headOn = t.dir > 0;
-        const freshHit = G.cool <= 0;
-        if (overlapX < overlapZ || rearEnd || headOn) {
-          const shove = Math.max(1.8, overlapX + 1.35);
-          t.x = clamp(t.x - impactSide * shove, -8.7, 8.7);
-          if (rearEnd) {
-            t.x = clamp(t.x + (t.x >= c.x ? 1 : -1) * 1.25, -8.7, 8.7);
-            if (freshHit) { c.v *= 0.9; G.hits++; }
-          } else if (headOn) {
-            if (freshHit) { G.crashes++; G.comboT = 0; c.v *= 0.48; }
-          } else if (freshHit) c.v *= 0.82;
-        } else if (freshHit) {
-          // A front/rear overlap is resolved longitudinally when a lateral escape is not possible.
-          c.z += dz > 0 ? overlapZ + 0.08 : -(overlapZ + 0.08);
-          c.v *= headOn ? 0.52 : 0.78;
-        }
-        if (freshHit) {
-          G.cool = 0.38; collisionImpact((c.x + t.x) / 2, (c.z + z) / 2, headOn);
-          rumble(headOn ? 1.6 : 1);
-          if (headOn) pop('HARD COLLISION!');
-          else if (rearEnd) pop('REAR-END HIT · CAR PUSHED ASIDE');
-        }
-      }
-    }
   }
   for (const r of remote.values()) { // other players are solid too
     const dx = c.x - r.x, dz = c.z - r.z;
@@ -804,14 +785,15 @@ function drive(dt) {
     sfx.power(name); pop({ shield: 'SHIELD ON!', magnet: 'COIN MAGNET!', nitro: 'NITRO FULL!' }[name]);
   });
   for (const k of coinList) if (!k.got && Math.abs(k.z - c.z) < 2 && Math.abs(k.x - c.x) < 1.6) { k.got = true; G.coins++; G.nitro = Math.min(1, G.nitro + 0.015); sfx.coin(); k.mesh && (k.mesh.visible = false); }
-  if (G.raceMode === 'police') for (const e of police.update(dt, c, G.crashes)) {
+  if (G.raceMode === 'police') for (const e of police.update(dt, c, G.crashes, traffic, tz)) {
     if (e.text) { pop(e.text); sfx.alert(); }
     if (e.ram || e.crash) {
       collisionImpact(e.x, e.z, !!e.crash); G.shake = e.crash ? 1.25 : 1;
       if (!powers.shielded()) {
         c.x = clamp(c.x + (e.pushX || 0), -8.7, 8.7);
         c.v *= e.crash ? 0.38 : (e.speedLoss || 0.78);
-        if (e.crash) G.crashes++;
+        if (e.crash || e.damage) G.crashes++;
+        c.vx += e.knock || 0; // physics carries the shove
         rumble(e.crash ? 1.6 : 1);
       }
     }
@@ -976,7 +958,7 @@ function update(dt) {
     if (t.mesh) {
       t.mesh.visible = vis;
       const f = trackFrame(z); t.mesh.position.set(t.x + f.x, f.y, z);
-      t.mesh.rotation.y = f.yaw + (t.dir > 0 ? Math.PI : 0); t.mesh.rotation.x = f.pitch;
+      t.mesh.rotation.y = f.yaw + (t.dir > 0 ? Math.PI : 0) - (t.vx || 0) * 0.05; t.mesh.rotation.x = f.pitch; // knocked cars twist
     }
   }
   for (const b of bots) {
