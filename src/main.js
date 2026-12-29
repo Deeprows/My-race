@@ -447,6 +447,10 @@ let castInput = { gas:false, brake:false, nitro:false, horn:false, steer:0 };
 const tvReceiverMode = new URLSearchParams(location.search).has('tv');
 window.addEventListener('message', e => {
   if (e.origin !== location.origin || e.data?.type !== 'highway-rush-gamepad') return;
+  if (e.data.cmd === 'autostart') { // a phone just paired: leave the home screen and race
+    if (G.mode === 'menu') { $('#login').hidden = true; $('#solo').click(); }
+    return e.source?.postMessage({ type: 'highway-rush-state', racing: G.mode !== 'menu' }, location.origin);
+  }
   if (e.data.cmd) return padCommand(e.data.cmd);
   const v = e.data.input || {};
   castInput = { gas:!!v.gas, brake:!!v.brake, nitro:!!v.nitro, horn:!!v.horn, steer:clamp(Number(v.steer)||0,-1,1) };
@@ -491,13 +495,16 @@ function beep(freq, len = 0.18, type = 'square') {
   o.type = type; o.frequency.value = freq; g.gain.setValueAtTime(0.12 * settings().sfxVolume / 100, t); g.gain.exponentialRampToValueAtTime(0.001, t + len);
   o.connect(g).connect(ac.destination); o.start(t); o.stop(t + len);
 }
-function initAudio() {
+function initAudio() { // a TV browser without full audio support must never block the race
+  try { setupAudio(); } catch (e) { console.warn('Audio unavailable', e); }
+}
+function setupAudio() {
   if (osc) { if (ac.state === 'suspended') ac.resume().catch(() => {}); syncAudioSettings(); return; }
   ac = new (window.AudioContext || window.webkitAudioContext)();
   osc = true;
   sfx.initSfx(ac, () => (settings().sfxEnabled ? settings().sfxVolume / 100 : 0));
   musicGain = ac.createGain(); musicGain.gain.value = 0; musicGain.connect(ac.destination);
-  musicSource = new Audio('/audio/race-music.mp3');
+  musicSource = new Audio(`${import.meta.env.BASE_URL}audio/race-music.mp3`);
   musicSource.loop = true; musicSource.preload = 'auto';
   const trackNode = ac.createMediaElementSource(musicSource);
   trackNode.connect(musicGain);
