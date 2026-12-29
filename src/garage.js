@@ -1,5 +1,6 @@
 // Garage: buy cars, upgrade them, and earn missing cash from an ad.
 import { GARAGE } from './race.js';
+import * as sfx from './sfx.js';
 import { showAd, adsLeft, toast } from './ad.js';
 import { GUN_PRICE } from './gun.js';
 
@@ -60,8 +61,8 @@ export function initGarage({ getSave, persist, preview, thumb, onClose }) {
   }
   const spend = cost => {
     const save = getSave();
-    if (save.cash < cost) { toast(`You need ${cost - save.cash} more cash`); return false; }
-    save.cash -= cost; return true;
+    if (save.cash < cost) { toast(`You need ${cost - save.cash} more cash`); sfx.error(); return false; }
+    save.cash -= cost; sfx.buy(); return true;
   };
   const browse = d => { view = (view + d + GARAGE.length) % GARAGE.length; preview(view); render(); };
   $('#prevCar').onclick = () => browse(-1); $('#nextCar').onclick = () => browse(1);
@@ -91,7 +92,7 @@ export function initGarage({ getSave, persist, preview, thumb, onClose }) {
     const save = getSave();
     if (!owned(save).includes(view)) {
       if (PRICE[view] === Infinity && view === 4 && (save.bossWins || 0) > 0) {
-        owned(save).push(view); save.car = view; persist(); toast('CHAMPION UNLOCKED · BOSS REWARD!'); render(); return;
+        owned(save).push(view); save.car = view; persist(); sfx.buy(); toast('CHAMPION UNLOCKED · BOSS REWARD!'); render(); return;
       }
       if (Number.isFinite(PRICE[view]) && spend(PRICE[view])) { owned(save).push(view); save.car = view; persist(); toast('New car unlocked! 🎉'); render(); }
       return;
