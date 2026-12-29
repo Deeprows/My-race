@@ -1,112 +1,77 @@
-import { Peer } from 'peerjs';
-import QRCode from 'qrcode';
-import { receiverBackground } from './receiverbg.js';
-const $ = s => document.querySelector(s);
-let peer, connection, last = 0, newest = 0, url = '', qrGeneration = 0;
-const status = s => ($('#status').textContent = s);
-const toGame = data => $('#game').contentWindow.postMessage({ type: 'highway-rush-gamepad', ...data }, location.origin);
-const background = receiverBackground($('#bg'));
-// Repeat until the game answers: it may still be loading when the phone connects.
-let starter, seen = 0;
-const autoStart = () => { clearInterval(starter); toGame({ cmd: 'autostart' }); starter = setInterval(() => toGame({ cmd: 'autostart' }), 500); };
-addEventListener('message', e => {
-  if (e.origin === location.origin && e.data?.type === 'highway-rush-state' && e.data.racing) clearInterval(starter);
-});
-const panel = open => {
-  background(open);
-  $('#pair').hidden = !open; $('#chip').hidden = open;
-  $('#chip').textContent = connection ? '● Phone connected' : 'Pair a phone';
-  if (!open) $('#game').focus(); else $('#renew').focus();
-};
-const letGo = () => { last = 0; toGame({ input: {} }); };
+// Receiver background: your own photo if public/receiver-bg.jpg exists,
+// otherwise the 3D supercar at speed with fire streaming from its wheels.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
-async function renderPairingQr(target, generation) {
-  const qr = $('#qr');
-  // Prefer a PNG, then fall back to an SVG so QR rendering does not depend on canvas support.
-  try {
-    const src = await QRCode.toDataURL(target, { width: 420, margin: 2, errorCorrectionLevel: 'M' });
-    if (generation !== qrGeneration) return;
-    qr.src = src;
-    qr.hidden = false;
-    status(connection ? 'Phone connected ✓' : 'Waiting for your phone…');
-    return;
-  } catch (pngError) {
-    try {
-      const svg = await QRCode.toString(target, { type: 'svg', width: 420, margin: 2, errorCorrectionLevel: 'M' });
-      if (generation !== qrGeneration) return;
-      qr.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-      qr.hidden = false;
-      status(connection ? 'Phone connected ✓' : 'Waiting for your phone…');
-    } catch (svgError) {
-      if (generation !== qrGeneration) return;
-      qr.hidden = true;
-      status('QR could not render on this screen. Use the six-character code below.');
+export function receiverBackground(canvas) {
+  let loop = null, visible = true, renderer;
+  const run = on => { visible = on; renderer?.setAnimationLoop(on ? loop : null); };
+  const photo = new Image();
+  photo.onload = () => (canvas.style.background = `url("${photo.src}") center/cover`);
+  photo.onerror = () => { try { scene3d(); } catch { /* no WebGL: gradient only */ } };
+  photo.src = './receiver-bg.jpg';
+
+  function scene3d() {
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(32, 1, 0.1, 100), car = new THREE.Group();
+    scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+    for (const [color, x, z] of [[0xff5a1f, -5, -3], [0xffb36b, 5, -3], [0xfff0dd, 1, 6]]) {
+      const light = new THREE.DirectionalLight(color, 2.5); light.position.set(x, 3, z); scene.add(light);
     }
+    car.rotation.y = -1.05; // nose points down and left, flames trail to the right
+    scene.add(car);
+
+    const dot = document.createElement('canvas'); dot.width = dot.height = 64;
+    const g = dot.getContext('2d'), fade = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    fade.addColorStop(0, '#fff'); fade.addColorStop(0.4, '#fff9'); fade.addColorStop(1, '#fff0');
+    g.fillStyle = fade; g.fillRect(0, 0, 64, 64);
+    const map = new THREE.CanvasTexture(dot);
+    const flames = [], streaks = [], hot = new THREE.Color(0xffe27a), cool = new THREE.Color(0xd91404);
+
+    new GLTFLoader().load('./models/garage/flowing-red-supercar.glb', ({ scene: model }) => {
+      const holder = new THREE.Group(); holder.add(model);
+      let box = new THREE.Box3().setFromObject(holder), size = box.getSize(new THREE.Vector3());
+      if (size.x > size.z) { model.rotation.y = Math.PI / 2; box = new THREE.Box3().setFromObject(holder); size = box.getSize(new THREE.Vector3()); }
+      const mid = box.getCenter(new THREE.Vector3()), s = 4.6 / size.z;
+      holder.scale.setScalar(s); holder.position.set(-mid.x, -box.min.y, -mid.z).multiplyScalar(s);
+      car.add(holder);
+      for (const x of [-1, 1]) for (const z of [-1, 1]) for (let i = 0; i < 40; i++) {
+        const f = new THREE.Sprite(new THREE.SpriteMaterial({ map, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+        f.userData = { x: x * size.x * s * 0.47, z: z * size.z * s * 0.31, age: i / 40, seed: Math.random() * 6.3 };
+        car.add(f); flames.push(f);
+      }
+    });
+    const line = new THREE.BoxGeometry(0.03, 0.01, 1.6);
+    for (let i = 0; i < 36; i++) {
+      const m = new THREE.Mesh(line, new THREE.MeshBasicMaterial({ color: i % 3 ? 0xffc94a : 0xffffff, transparent: true, opacity: 0.6 }));
+      m.position.set((Math.random() - 0.5) * 9, 0.01, (Math.random() - 0.5) * 18);
+      car.add(m); streaks.push(m);
+    }
+
+    let before = 0;
+    loop = now => {
+      const dt = Math.min((now - before) / 1000, 0.05); before = now;
+      const w = canvas.clientWidth, h = canvas.clientHeight;
+      if (!w || !h) return;
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.setViewOffset(w, h, w > h ? -w * 0.2 : 0, 0, w, h);
+      const d = Math.max(3.1 / (Math.tan(THREE.MathUtils.degToRad(16)) * camera.aspect), 9);
+      camera.position.set(0, d * 0.24, d); camera.lookAt(0, 0.6, 0);
+      for (const f of flames) {
+        const u = f.userData, t = (u.age = (u.age + dt * 1.9) % 1), flick = Math.sin(now / 60 + u.seed);
+        f.position.set(u.x + flick * 0.07 * t, 0.3 + t * t * 0.7 + Math.abs(flick) * 0.08, u.z - t * 1.7);
+        f.scale.setScalar(0.55 * (1 - t) + 0.1);
+        f.material.color.lerpColors(hot, cool, t); f.material.opacity = 0.75 * (1 - t);
+      }
+      for (const m of streaks) { m.position.z -= dt * 22; if (m.position.z < -9) m.position.z += 18; }
+      car.position.y = Math.sin(now / 45) * 0.012; // road shake
+      renderer.render(scene, camera);
+    };
+    run(visible);
   }
+  return run;
 }
-
-function start() {
-  const generation = ++qrGeneration;
-  const code = Math.random().toString(36).slice(2, 8).toUpperCase().padEnd(6, 'X');
-  // Show the PIN synchronously; QR generation is independent of PeerJS/network readiness.
-  $('#pin').innerHTML = [...code].map(c => `<b>${c}</b>`).join('');
-  url = new URL('./controller.html?code=' + code, location.href).href;
-  $('#qr').hidden = true;
-  status('Generating your QR code…');
-  renderPairingQr(url, generation);
-
-  let ready = false;
-  peer = new Peer('hrtv-' + code.toLowerCase());
-  const readyTimer = setTimeout(() => {
-    if (!ready) status('Still connecting to pairing service… Check internet, or press New code.');
-  }, 12000);
-  peer.on('open', () => {
-    ready = true;
-    clearTimeout(readyTimer);
-    if (!connection) status('Waiting for your phone…');
-  });
-  peer.on('connection', c => {
-    c.on('open', () => {
-      const old = connection; connection = c; newest = 0; old?.close();
-      status('Phone connected ✓'); panel(false); autoStart();
-    });
-    c.on('data', d => {
-      if (c !== connection || !d) return;
-      if (d.t === 'ping') c.send({ t: 'pong', at: d.at });
-      if (d.t === 'input' && !(d.n <= newest)) { newest = d.n || newest; last = Date.now(); toGame({ input: d.input }); }
-      if (d.t === 'cmd' && !(d.k && d.k === c.lastCmd)) { c.lastCmd = d.k; toGame({ cmd: d.cmd }); }
-    });
-    c.on('close', () => {
-      if (c !== connection) return;
-      connection = null; clearInterval(starter); letGo(); status('Phone disconnected. Waiting…'); panel(true);
-    });
-  });
-  peer.on('disconnected', () => {
-    if (!peer.destroyed) {
-      status('Reconnecting to pairing service…');
-      setTimeout(() => { if (!peer.destroyed) peer.reconnect(); }, 2000);
-    }
-  });
-  peer.on('error', e => {
-    clearTimeout(readyTimer);
-    if (e.type === 'unavailable-id') {
-      peer.destroy();
-      status('Pairing code already in use. Generating another…');
-      setTimeout(start, 250);
-    } else {
-      status('Pairing service error: ' + e.type + '. QR and code are visible; check internet or press New code.');
-    }
-  });
-}
-setInterval(() => { if (last && Date.now() - last > 700) letGo(); }, 200);
-$('#chip').onclick = () => panel(true);
-$('#renew').onclick = () => { const old = connection; connection = null; old?.close(); letGo(); peer.destroy(); $('#qr').hidden = true; $('#pin').innerHTML = ''; status('Making a new code…'); start(); };
-
-$('#go').onclick = () => panel(false);
-$('#back').onclick = () => { location.href = './connectivity.html'; };
-$('#full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
-$('#copy').onclick = async () => {
-  try { await navigator.clipboard.writeText(url); status('Phone link copied'); } catch { status('Could not copy the link'); }
-};
-
-start();
