@@ -286,8 +286,8 @@ try{if(sessionStorage.getItem('hr_booted'))document.querySelector('#boot-screen'
 <path d="M30 154H336L326 166H20Z" fill="#070a12"/><path d="M36 160H320" stroke="#ffd21f" stroke-width="3" stroke-dasharray="26 14"/>
 </svg></h1>
   <div class="sheets">
-<div class="sheet" id="sh-career" hidden><div class="sheet-head"><b>My career</b><button class="sec" data-close aria-label="Close">✕</button></div><button id="careerBtn" class="sec">📈 Progress &amp; challenges</button><button id="leaderboardBtn" class="sec">🏆 Leaderboard</button></div>
-<div class="sheet" id="sh-friends" hidden><div class="sheet-head"><b>Play with friends</b><button class="sec" data-close aria-label="Close">✕</button></div><button id="host" class="sec">Create room</button><div class="row"><input id="code" maxlength="4" placeholder="CODE" aria-label="Room code"><button id="join" class="sec">Join</button></div><button id="go" hidden>Start multiplayer race</button></div>
+<div class="sheet" id="sh-career" hidden><div class="sheet-head"><button class="sec" data-close aria-label="Back">‹</button><b>My career</b></div><button id="careerBtn" class="sec">📈 Progress &amp; challenges</button><button id="leaderboardBtn" class="sec">🏆 Leaderboard</button></div>
+<div class="sheet" id="sh-friends" hidden><div class="sheet-head"><button class="sec" data-close aria-label="Back">‹</button><b>Play with friends</b></div><button id="host" class="sec">Create room</button><div class="row"><input id="code" maxlength="4" placeholder="CODE" aria-label="Room code"><button id="join" class="sec">Join</button></div><button id="go" hidden>Start multiplayer race</button></div>
 <div id="msg" aria-live="polite"></div>
   </div>
   <div class="hm-info"><div id="showcase"></div><div id="spec" hidden></div><div id="stats"></div></div>
@@ -352,7 +352,7 @@ try{if(sessionStorage.getItem('hr_booted'))document.querySelector('#boot-screen'
     <ul><li>🏆 Climb the leaderboard</li><li>📊 Keep your driving history</li><li>⚔️ Challenge other drivers</li></ul>
   </div>
   <div class="lg-card">
-    <div class="lg-head"><h2 id="lgTitle">Create your driver</h2><button id="lgClose" class="sec" aria-label="Close">✕</button></div>
+    <div class="lg-head" style="justify-content:flex-start;gap:10px"><button id="lgClose" class="sec" aria-label="Back">‹</button><h2 id="lgTitle">Create your driver</h2></div>
     <div class="lg-tabs"><button id="tabNew">New driver</button><button id="tabIn" class="sec">Sign in</button></div>
     <div id="googleAuthBtn" style="display:flex;justify-content:center;min-height:42px;margin:2px 0"></div>
     <div class="lg-note">Continue securely with your Google account</div>
@@ -378,9 +378,15 @@ try{if(sessionStorage.getItem('hr_booted'))document.querySelector('#boot-screen'
   </div>
 </div>
 <div class="ov" id="career" hidden><div class="panel career-panel"><div class="g-head"><button id="careerClose" class="sec">‹ Back</button><span class="lb-tag">DRIVER PROGRESSION</span></div><h2>Career & Challenges</h2><div id="careerStats"></div></div></div>
-<div class="ov" id="pause" hidden><div class="panel"><div class="brandline">RACE PAUSED</div><h1>Take a breather</h1><button id="resume">Resume Race</button><button id="quit" class="sec">Main Menu</button></div></div>
-<div class="ov" id="end" hidden><div class="panel"><div class="brandline">RACE RESULTS</div><h1 id="etitle"></h1><div id="podium"></div><div id="estats"></div><div id="res"></div>
-  <button id="ad2x">Double your cash</button><button id="retry">Race again</button><button id="menu2" class="sec">Main Menu</button></div></div>
+<div class="ov" id="pause" hidden><button class="navback" id="pauseBack" aria-label="Back to race">‹ Back</button><div class="panel"><div class="brandline">RACE PAUSED</div><h1>Take a breather</h1><button id="resume">Resume Race</button><button data-replay class="sec">▶ Watch replay</button><button id="quit" class="sec">Main Menu</button></div></div>
+<div id="end" hidden>
+  <header><button class="navback" id="endBack" aria-label="Back to main menu">‹ Back</button><h1 id="etitle"></h1><time id="etime"></time></header>
+  <div class="rs-body">
+    <section class="rs-order" aria-label="Standings"><ol id="res"></ol><p id="enote"></p></section>
+    <section class="rs-run" aria-label="Your race"><div id="estats"></div><div id="ecash"></div></section>
+  </div>
+  <footer><button data-replay>▶ Watch replay</button><button id="ad2x">Double your cash</button><button id="menu2">Main menu</button><button id="retry">Race again</button></footer>
+</div>
 <div id="ad" hidden>
   <div class="ad-bar"><button id="adClose" class="sec" aria-label="Close without reward">✕</button><span id="adTitle"></span><button id="adOpen" class="sec">Open page ↗</button><button id="adSkip" disabled></button></div>
   <iframe id="adFrame" title="Advertisement" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"></iframe>
