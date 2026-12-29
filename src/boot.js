@@ -1,4 +1,4 @@
-// Real GLB supercar on the loading screen.
+// Opening page: a real GLB supercar and true loading progress.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -11,13 +11,21 @@ setTimeout(() => done(), 8000); // never hold the game up for longer than this
 function start() {
   const cover = document.querySelector('#boot-screen');
   if (!cover) return done();
+  const bar = cover.querySelector('.boot-track i'), pct = cover.querySelector('.boot-foot b');
+  let top = 4;
+  THREE.DefaultLoadingManager.onProgress = (_, loaded, total) => {
+    if (!cover.isConnected) return;
+    top = Math.max(top, Math.round(loaded / total * 95)); // never runs backwards
+    bar.style.transform = `scaleX(${top / 100})`; pct.textContent = top + '%';
+  };
+  if (cover.classList.contains('quick')) return done();
   // The receiver already needs the game renderer. Avoid a second WebGL context on TV screens.
   if (new URLSearchParams(location.search).has('tv')) return done();
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   const canvas = renderer.domElement;
-  cover.querySelector('canvas').after(canvas);
+  cover.querySelector('canvas').replaceWith(canvas);
 
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(32, 1, 0.1, 100), car = new THREE.Group();
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -33,7 +41,7 @@ function start() {
     const s = 4.6 / Math.max(size.x, size.z);
     m.position.set(-mid.x, -box.min.y, -mid.z).multiplyScalar(s); m.scale.multiplyScalar(s);
     car.add(m); t0 = performance.now();
-    setTimeout(done, 3200);
+    setTimeout(done, 2400);
   }).catch(() => done());
 
   renderer.setAnimationLoop(now => {
@@ -41,8 +49,9 @@ function start() {
     const w = cover.clientWidth, h = cover.clientHeight, tan = Math.tan(THREE.MathUtils.degToRad(16));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
-    camera.setViewOffset(w, h, 0, -h * 0.17, w, h); // sit the car below the title
-    const d = Math.max(2.9 / (tan * camera.aspect), 2.3 / tan);
+    const wide = w > h;
+    camera.setViewOffset(w, h, wide ? -w * 0.2 : 0, wide ? -h * 0.04 : -h * 0.08, w, h); // beside the title when wide, below it when tall
+    const d = Math.max((wide ? 4.6 : 2.9) / (tan * camera.aspect), 2.3 / tan);
     camera.position.set(0, d * 0.22, d); camera.lookAt(0, 0.7, 0);
     if (t0 !== undefined) {
       const t = Math.max(0, (now - t0) / 1000), k = 1 - Math.pow(1 - Math.min(t / 1.4, 1), 3);
