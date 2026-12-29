@@ -16,27 +16,56 @@ const letGo = () => { last = 0; toGame({ input: {} }); };
 
 function start() {
   const code = Math.random().toString(36).slice(2, 8).toUpperCase().padEnd(6, 'X');
+  // Render the code and QR immediately; don't wait for PeerJS signalling.
+  $('#pin').innerHTML = [...code].map(c => `<b>${c}</b>`).join('');
+  url = new URL('./controller.html?code=' + code, location.href).href;
+  $('#qr').hidden = true;
+  status('Preparing secure connection…');
+  QRCode.toDataURL(url, { width: 420, margin: 2, errorCorrectionLevel: 'M' })
+    .then(src => { $('#qr').src = src; $('#qr').hidden = false; })
+    .catch(() => status('QR generation failed. Use the pairing code below.'));
+
+  let ready = false;
   peer = new Peer('hrtv-' + code.toLowerCase());
+  const readyTimer = setTimeout(() => {
+    if (!ready) status('Still connecting to pairing service… Check internet, or press New code.');
+  }, 12000);
   peer.on('open', () => {
-    $('#pin').innerHTML = [...code].map(c => `<b>${c}</b>`).join('');
-    url = new URL('./controller.html?code=' + code, location.href).href;
-    QRCode.toDataURL(url, { width: 420, margin: 1 }).then(src => { $('#qr').src = src; $('#qr').hidden = false; });
+    ready = true;
+    clearTimeout(readyTimer);
     if (!connection) status('Waiting for your phone…');
   });
   peer.on('connection', c => {
-    c.on('open', () => { const old = connection; connection = c; newest = 0; old?.close(); status('Phone connected ✓'); panel(false); });
+    c.on('open', () => {
+      const old = connection; connection = c; newest = 0; old?.close();
+      status('Phone connected ✓'); panel(false);
+    });
     c.on('data', d => {
       if (c !== connection || !d) return;
       if (d.t === 'ping') c.send({ t: 'pong', at: d.at });
       if (d.t === 'input' && !(d.n <= newest)) { newest = d.n || newest; last = Date.now(); toGame({ input: d.input }); }
       if (d.t === 'cmd') toGame({ cmd: d.cmd });
     });
-    c.on('close', () => { if (c !== connection) return; connection = null; letGo(); status('Phone disconnected. Waiting…'); panel(true); });
+    c.on('close', () => {
+      if (c !== connection) return;
+      connection = null; letGo(); status('Phone disconnected. Waiting…'); panel(true);
+    });
   });
-  peer.on('disconnected', () => { if (!peer.destroyed) setTimeout(() => peer.reconnect(), 2000); });
+  peer.on('disconnected', () => {
+    if (!peer.destroyed) {
+      status('Reconnecting to pairing service…');
+      setTimeout(() => { if (!peer.destroyed) peer.reconnect(); }, 2000);
+    }
+  });
   peer.on('error', e => {
-    if (e.type === 'unavailable-id') { peer.destroy(); start(); }
-    else status('Receiver error: ' + e.type + '. Check the internet connection.');
+    clearTimeout(readyTimer);
+    if (e.type === 'unavailable-id') {
+      peer.destroy();
+      status('Pairing code already in use. Generating another…');
+      setTimeout(start, 250);
+    } else {
+      status('Pairing service error: ' + e.type + '. QR and code are visible; check internet or press New code.');
+    }
   });
 }
 setInterval(() => { if (last && Date.now() - last > 700) letGo(); }, 200);
