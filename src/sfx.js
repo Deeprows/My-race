@@ -124,7 +124,7 @@ export function bindUi(doc = document) {
   doc.addEventListener('click', e => {
     const b = e.target.closest?.('button, a');
     if (!b || b.disabled || b.matches('#gas,#brake,#nitro,#horn,#fire,#resume,#pbtn')) return;
-    if (b.matches('.back,[data-close],#lbClose,#lgClose,#adClose,#pfBack,#careerClose')) back();
+    if (b.matches('.back,.navback,[data-close],#lbClose,#lgClose,#adClose,#pfBack,#careerClose')) back();
     else if (b.matches('#prevCar,#nextCar,[data-car],[data-show],[data-paint]')) swipe();
     else if (b.matches('[data-tab],.seg button,[data-camera]')) toggle();
     else tap();
