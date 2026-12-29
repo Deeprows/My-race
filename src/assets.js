@@ -248,7 +248,12 @@ export function makeCar(color, hero = false, type = 'sport', detailed = false, n
   sh.rotation.x = -Math.PI / 2; sh.position.y = 0.03; g.add(sh);
   let vehicle = null;
   if (type === 'bus' || type === 'truck') vehicle = bigVehicle(type, color);
-  else if (hero) vehicle = heroCar(color, CAR_MODELS[name] || 'hero');
+  else if (hero) {
+    // A selected garage model may be unavailable or still loading. Never leave the
+    // player's car as a shadow-only group: fall back to the standard hero, then rival.
+    const model = CAR_MODELS[name];
+    vehicle = (model ? heroCar(color, model) : null) || heroCar(color, 'hero') || heroCar(color, 'rival');
+  }
   else vehicle = name ? rivalCar(color, name) : heroCar(color, 'rival');
   if (vehicle) { g.add(vehicle); g.userData.wheels = vehicle.userData.wheels || []; }
   if (hero) {
