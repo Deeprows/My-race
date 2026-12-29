@@ -352,7 +352,12 @@ const reveal = () => {
   setTimeout(() => cover.remove(), 480);
 };
 if (cover) bootFallback = setTimeout(reveal, 20000); // safety fallback for slow or unavailable model downloads
-Promise.all([loadModels(), loadCar(GARAGE[save.car || 0]?.name), ...SHOW.map(x => loadCar(x.car.name))]).finally(() => bootShown.then(reveal)).then(() => { return loadGarageCars(showNewModels); }).catch(err => console.warn('Car model loading failed.', err));
+Promise.all([loadModels(), loadCar(GARAGE[save.car || 0]?.name), ...SHOW.map(x => loadCar(x.car.name))]).finally(() => bootShown.then(reveal)).then(() => {
+  // setPlayer() runs once during initial scene setup, before GLB models finish loading.
+  // Rebuild it now so the player's body replaces the temporary shadow-only group.
+  setPlayer(G.idx);
+  return loadGarageCars(showNewModels);
+}).catch(err => console.warn('Car model loading failed.', err));
 
 const police = makePolice(scene, { makeCar, lanes: LANES, siren: sfx.siren });
 let restore = [];
