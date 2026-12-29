@@ -13,9 +13,7 @@ ol{margin:0 0 2vh;padding-left:1.3em;font-size:clamp(13px,2.2vh,19px);line-heigh
 #pin b{padding:1.4vh 0;border:1px solid #ffffff2e;border-radius:12px;background:#ffffff0d;color:#ffc94a;text-align:center;font-size:clamp(24px,6vh,48px);font-weight:900}
 .scan{display:flex;align-items:center;gap:18px;margin:2vh 0}.qr-frame{flex:none;width:clamp(120px,24vh,230px);aspect-ratio:1;padding:8px;border-radius:16px;background:#fff}
 #qr{display:block;width:100%}#status{margin:0;color:#52e0a2;font-size:15px;line-height:1.4}
-.actions{display:flex;flex-wrap:wrap;gap:10px}
-button{min-height:clamp(36px,6vh,50px);padding:0 20px;border:1px solid #ffffff2e;border-radius:999px;background:#ffffff0f;color:#fff;font:800 14px system-ui,sans-serif;cursor:pointer}
-#go{background:#ffc94a;border-color:#ffc94a;color:#171000}button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#chip{min-height:40px;padding:0 18px;border:1px solid #ffffff2e;border-radius:999px;color:#fff;font:800 14px system-ui,sans-serif;cursor:pointer}#chip:focus-visible{outline:3px solid #fff}
 #chip{position:fixed;z-index:3;left:50%;top:14px;transform:translateX(-50%);background:#171215ee}
 @media(max-width:700px),(orientation:portrait){#pair{justify-content:center}}
 @media(max-height:560px){ol{display:none}.box{padding:12px 20px}h1{margin-bottom:8px}.scan{margin:8px 0}}
@@ -26,6 +24,9 @@ button{min-height:clamp(36px,6vh,50px);padding:0 20px;border:1px solid #ffffff2e
 <ol><li>On your phone, open Connectivity and tap Open receiver</li><li>Scan the code here, or type it in under legacy PIN connection</li><li>The race starts as soon as your phone connects</li></ol>
 <div id="pin" aria-label="Pairing code"></div>
 <div class="scan"><div class="qr-frame"><img id="qr" alt="Scan this QR code with your phone" hidden></div><p id="status" role="status">Preparing secure connection…</p></div>
-<div class="actions"><button id="go" type="button">Continue to game</button><button id="full" type="button">Full screen</button><button id="copy" type="button">Copy phone link</button><button id="renew" type="button">New code</button><button id="back" type="button">Back</button></div>
 </div></section><button id="chip" type="button" hidden>Pair a phone</button>
+<script>
+// Say so on screen if the page script never starts, instead of waiting forever.
+setTimeout(function(){if(!document.querySelector('#pin b'))document.querySelector('#status').textContent='This page did not load fully. Refresh it, or open the published site instead of the file.'},8000);
+</script>
 <script type="module" src="./src/receiver.js"></script></body></html>
