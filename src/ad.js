@@ -1,4 +1,5 @@
 // Ad destination is managed remotely in public/ad-config.json.
+import * as sfx from './sfx.js';
 export let AD_URL = '';
 const SKIP_AFTER = 15, PER_DAY = 5;
 
@@ -22,7 +23,7 @@ export const adsLeft = save => PER_DAY - (save.ads?.day === today() ? save.ads.n
 export async function showAd(save, reward) {
   const adUrl = await loadAdUrl();
   const problem = !adUrl ? 'No ad page set yet (see public/ad-config.json)' : !navigator.onLine ? 'Connect to the internet to watch an ad' : adsLeft(save) <= 0 ? 'Daily ad limit reached. Come back tomorrow.' : '';
-  if (problem) { toast(problem); return false; }
+  if (problem) { sfx.error(); toast(problem); return false; }
   return new Promise(res => {
     const box = $('#ad'), skip = $('#adSkip'), end = Date.now() + SKIP_AFTER * 1000;
     $('#adTitle').textContent = `Advertisement · reward ${reward} cash`;
@@ -34,6 +35,7 @@ export async function showAd(save, reward) {
     const timer = setInterval(tick, 250); tick();
     const close = ok => {
       clearInterval(timer); box.hidden = true; $('#adFrame').src = 'about:blank';
+      if (ok) sfx.reward();
       if (ok) { save.ads = { day: today(), n: PER_DAY - adsLeft(save) + 1 }; }
       res(ok);
     };
