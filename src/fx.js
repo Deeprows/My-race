@@ -43,6 +43,8 @@ export function makeFx(scene) {
   const g = view.getContext('2d');
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const rnd = a => (Math.random() - 0.5) * a;
+  let w = 0, h = 0, dirty = false; // reading the size every frame forces a page layout
+  new ResizeObserver(() => { w = view.width = view.clientWidth; h = view.height = view.clientHeight; }).observe(view);
 
   const spark = (x, z, n = 16) => {
     for (let i = 0; i < n; i++) sparks.emit(x, 0.7, z, { max: 0.25 + Math.random() * 0.3, vx: rnd(14), vy: Math.random() * 6, vz: rnd(12) - 8, size: 0.25, grow: 0, fall: 18 });
@@ -54,18 +56,18 @@ export function makeFx(scene) {
     if (racing && Math.abs(car.x) > 8.6 && car.v > 10) spark(car.x + Math.sign(car.x), car.z, 2);
     smoke.update(dt); sparks.update(dt);
 
-    const w = view.clientWidth, h = view.clientHeight;
-    if (view.width !== w || view.height !== h) { view.width = w; view.height = h; }
-    g.clearRect(0, 0, w, h);
+    if (dirty) { g.clearRect(0, 0, w, h); dirty = false; }
     if (!racing) return;
     const power = Math.max(0, Math.min(1, (car.v - 40) / 45)) + (boost ? 0.6 : 0);
     const cx = w / 2, cy = h * 0.45, far = Math.hypot(w, h) / 2;
     if (boost) {
+      dirty = true;
       const v = g.createRadialGradient(cx, cy, far * 0.4, cx, cy, far);
       v.addColorStop(0, 'rgba(60,180,255,0)'); v.addColorStop(1, 'rgba(60,180,255,.5)');
       g.fillStyle = v; g.fillRect(0, 0, w, h);
     }
     if (calm || !power) return;
+    dirty = true;
     g.strokeStyle = boost ? 'rgba(150,230,255,.55)' : 'rgba(255,255,255,.3)';
     g.lineWidth = 2; g.beginPath();
     for (let i = 0; i < power * 40; i++) {
@@ -75,5 +77,5 @@ export function makeFx(scene) {
     }
     g.stroke();
   }
-  return { update, spark };
+  return { update, spark, view };
 }
