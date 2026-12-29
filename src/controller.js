@@ -6,6 +6,7 @@ const status = s => ($('#status').textContent = s);
 const portrait = matchMedia('(orientation:portrait)');
 let peer, conn, timeout;
 let seq = 0, tries = 0, path = '';
+let facing = 'environment';
 const send = (msg = { t: 'input', input: { ...state }, n: ++seq }) => { if (conn?.open) conn.send(msg); };
 const buzz = () => navigator.vibrate?.(15);
 
@@ -59,7 +60,7 @@ const steer = e => {
 };
 hold(wheel, steer, () => { state.steer = 0; knob.style.left = '50%'; }, steer);
 
-document.querySelectorAll('[data-cmd]').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); buzz(); send({ t: 'cmd', cmd: b.dataset.cmd }); }));
+document.querySelectorAll('[data-cmd]').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); buzz(); const msg = { t: 'cmd', cmd: b.dataset.cmd, k: Date.now() }; for (const wait of [0, 90, 180]) setTimeout(() => send(msg), wait); }));
 setInterval(() => send(), 150); // heartbeat: the TV releases the car if this stops
 
 $('#connectBtn').onclick = async () => {
@@ -84,18 +85,19 @@ let stopScan = () => {};
 async function scan() {
   stopScan();
   const box = document.createElement('div'); box.id = 'scanner';
-  box.innerHTML = '<div class="scan-head"><button type="button" aria-label="Back">‹</button><strong>Scan TV QR code</strong></div><p>Point your phone camera at the QR code displayed on your TV or laptop.</p><div class="view"><video playsinline muted></video></div><div class="scan-foot">Internet is required for secure pairing. Video streams directly between devices.</div>';
+  box.innerHTML = '<div class="scan-head"><button type="button" aria-label="Back">‹</button><strong>Scan TV QR code</strong><button type="button" class="flip" aria-label="Switch camera" style="margin-left:auto">🔄</button></div><p>Point your phone camera at the QR code displayed on your TV or laptop.</p><div class="view"><video playsinline muted></video></div><div class="scan-foot">Internet is required for secure pairing. Video streams directly between devices.</div>';
   document.documentElement.append(box);
   const video = box.querySelector('video'), canvas = document.createElement('canvas'), g = canvas.getContext('2d', { willReadFrequently: true });
   let stream, timer, done = false;
   const stop = (stopScan = () => { done = true; clearInterval(timer); stream?.getTracks().forEach(t => t.stop()); box.remove(); });
   box.querySelector('.scan-head button').onclick = stop;
+  box.querySelector('.flip').onclick = () => { facing = facing === 'environment' ? 'user' : 'environment'; scan(); };
   try {
     if (!navigator.mediaDevices?.getUserMedia) {
       stop();
       return status('Camera access is unavailable here. Open the controller page in Chrome or allow camera access in the app settings.');
     }
-    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' } } });
+    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: facing } } });
     if (done) return stream.getTracks().forEach(t => t.stop());
     video.srcObject = stream; await video.play();
   } catch (error) {
