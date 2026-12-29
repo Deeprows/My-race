@@ -91,10 +91,18 @@ async function scan() {
   const stop = (stopScan = () => { done = true; clearInterval(timer); stream?.getTracks().forEach(t => t.stop()); box.remove(); });
   box.querySelector('.scan-head button').onclick = stop;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    if (!navigator.mediaDevices?.getUserMedia) {
+      stop();
+      return status('Camera access is unavailable here. Open the controller page in Chrome or allow camera access in the app settings.');
+    }
+    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' } } });
     if (done) return stream.getTracks().forEach(t => t.stop());
     video.srcObject = stream; await video.play();
-  } catch { stop(); return status('Camera unavailable. Allow camera access or type the code.'); }
+  } catch (error) {
+    stop();
+    const denied = error?.name === 'NotAllowedError' || error?.name === 'SecurityError';
+    return status(denied ? 'Camera permission was denied. Allow Camera for Highway Rush, then tap Scan again.' : 'Camera unavailable. Use the 6-character PIN instead.');
+  }
   timer = setInterval(() => {
     if (!video.videoWidth) return;
     const k = Math.min(1, 640 / video.videoWidth);
