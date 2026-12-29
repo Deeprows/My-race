@@ -1,5 +1,15 @@
 import { Peer } from 'peerjs';
 import jsQR from 'jsqr';
+import * as sfx from './sfx.js';
+// The phone's own feedback sounds; browsers only allow audio after a touch.
+let audio;
+addEventListener('pointerdown', () => {
+  try {
+    if (!audio) { audio = new (window.AudioContext || window.webkitAudioContext)(); sfx.initSfx(audio, () => 0.6); }
+    audio.resume();
+  } catch { /* no audio: the controller still works */ }
+}, true);
+sfx.bindUi();
 const $ = s => document.querySelector(s);
 const state = { gas: false, brake: false, nitro: false, horn: false, steer: 0 };
 const status = s => ($('#status').textContent = s);
@@ -12,6 +22,7 @@ const buzz = () => navigator.vibrate?.(15);
 
 function drop(message) {
   clearTimeout(timeout);
+  if (conn?.open) sfx.leave(); else if (message) sfx.error();
   const old = peer; peer = conn = null; old?.destroy();
   release();
   $('#pad').hidden = true; $('#connect').hidden = false; $('#connectBtn').disabled = false;
@@ -26,7 +37,7 @@ function connect() {
   timeout = setTimeout(() => drop('TV not found. Check the code and try again.'), 12000);
   p.on('open', () => {
     conn = p.connect('hrtv-' + code.toLowerCase(), { reliable: false, serialization: 'json' }); // unordered: a late packet never blocks newer steering
-    conn.on('open', () => { clearTimeout(timeout); $('#connect').hidden = true; $('#pad').hidden = false; tries = 0; path = ''; send(); navigator.wakeLock?.request('screen').catch(() => {}); });
+    conn.on('open', () => { sfx.join(); clearTimeout(timeout); $('#connect').hidden = true; $('#pad').hidden = false; tries = 0; path = ''; send(); navigator.wakeLock?.request('screen').catch(() => {}); });
     conn.on('data', d => { if (d?.t === 'pong') $('#link').textContent = `● ${path || 'Connected'} · ${Math.round(performance.now() - d.at)} ms`; });
     conn.on('close', () => {
       if (p !== peer) return;
