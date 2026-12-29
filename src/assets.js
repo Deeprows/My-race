@@ -245,6 +245,26 @@ function addWheel(g, x, z, r) {
   const t = new THREE.Mesh(p.tire, tyreMat), f = new THREE.Mesh(p.face[side], rimMat); f.position.x = (x > 0 ? 1 : -1) * 0.142; t.castShadow = true;
   w.add(t, f); g.add(w); g.userData.wheels.push(w);
 }
+function fallbackVehicle(color, type = 'sport') {
+  // Keep a visible vehicle on screen when remote GLB assets fail to load.
+  const vehicle = new THREE.Group();
+  const large = type === 'truck' || type === 'bus';
+  const width = large ? 2.25 : 1.9, length = type === 'bus' ? 6.2 : type === 'truck' ? 5.4 : 4.6;
+  const paint = new THREE.MeshStandardMaterial({ color, metalness: 0.48, roughness: 0.3 });
+  const glass = new THREE.MeshStandardMaterial({ color: 0x152b3d, metalness: 0.25, roughness: 0.18 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x10151d, roughness: 0.82 });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(width, large ? 1.15 : 0.72, length), paint);
+  body.position.y = large ? 1.05 : 0.68; vehicle.add(body);
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(width * 0.78, large ? 1.1 : 0.72, length * (large ? 0.48 : 0.46)), glass);
+  cabin.position.set(0, large ? 2.05 : 1.36, large ? -0.2 : -0.18); vehicle.add(cabin);
+  const bumper = new THREE.Mesh(new THREE.BoxGeometry(width * 1.02, 0.18, 0.22), dark);
+  bumper.position.set(0, 0.42, length / 2); vehicle.add(bumper);
+  for (const x of [-width * 0.48, width * 0.48]) for (const z of [-length * 0.32, length * 0.32]) {
+    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.43, 0.43, 0.24, 16), dark);
+    wheel.rotation.z = Math.PI / 2; wheel.position.set(x, 0.43, z); vehicle.add(wheel);
+  }
+  return vehicle;
+}
 export function makeCar(color, hero = false, type = 'sport', detailed = false, name = '') {
   const g = new THREE.Group(); g.userData.wheels = []; g.userData.len = CAR_LEN[type] || CAR_LEN.sport; g.scale.setScalar(1.12);
   const sh = new THREE.Mesh(new THREE.PlaneGeometry(3, g.userData.len + 1.6), shadowMat);
@@ -253,6 +273,7 @@ export function makeCar(color, hero = false, type = 'sport', detailed = false, n
   if (type === 'bus' || type === 'truck') vehicle = modelCar(type, Math.abs(color));
   else if (hero) vehicle = heroCar(color, CAR_MODELS[name] || 'hero');
   else vehicle = name ? rivalCar(color, name) : heroCar(color, 'rival');
+  if (!vehicle) vehicle = fallbackVehicle(color, type);
   if (vehicle) { g.add(vehicle); g.userData.wheels = vehicle.userData.wheels || []; }
   if (hero) {
     g.userData.fz = 2.4;
