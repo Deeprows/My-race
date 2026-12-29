@@ -215,18 +215,26 @@ body{position:fixed;top:0;left:100dvw;width:100dvh;height:100dvw;transform:rotat
 <style>
 
 
-#boot-screen{position:fixed;inset:0;z-index:100000;overflow:hidden;color:#f4f5f7;font-family:"Chakra Petch",system-ui,sans-serif;background:radial-gradient(ellipse 60% 16% at 50% 76%,#ffc92840,transparent 70%),linear-gradient(#07080b 0 52%,#15171d 74%,#07080b)}
-#boot-screen:before{content:"";position:absolute;left:0;right:0;top:64%;height:1px;background:linear-gradient(90deg,transparent,#ffc928aa,transparent)}
+#boot-screen{position:fixed;inset:0;z-index:100000;overflow:hidden;color:#f4f5f7;font-family:"Chakra Petch",system-ui,sans-serif;background:radial-gradient(ellipse 55% 45% at 68% 62%,#ffb62726,transparent 70%),radial-gradient(ellipse 50% 40% at 8% 0,#ff3d6e1f,transparent 70%),linear-gradient(#05060a 0 55%,#10131c 72%,#05060a)}
 #boot-screen canvas{position:absolute;inset:0;width:100%;height:100%}
-.boot-title{position:absolute;z-index:1;left:0;right:0;top:max(7vh,env(safe-area-inset-top));margin:0;text-align:center;font:italic 700 clamp(30px,min(8vw,11vh),96px)/1 "Chakra Petch",system-ui,sans-serif;letter-spacing:.04em;animation:bootIn .8s ease-out both}
-.boot-title:after{content:"";display:block;width:2.2em;height:4px;margin:.22em auto 0;background:#ffc928;transform:skewX(-30deg)}
-.boot-foot{position:absolute;z-index:1;left:50%;bottom:max(6vh,env(safe-area-inset-bottom));width:min(420px,72%);transform:translateX(-50%);text-align:center;font-size:14px;color:#aeb3bf}
-.boot-foot p{margin:0 0 12px}
-.boot-track{height:3px;border-radius:3px;overflow:hidden;background:#ffffff1f}
-.boot-track i{display:block;width:40%;height:100%;background:linear-gradient(90deg,transparent,#ffc928);animation:bootSweep 1.3s ease-in-out infinite}
-@keyframes bootIn{from{opacity:0;transform:translateY(12px)}}
-@keyframes bootSweep{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
-@media(prefers-reduced-motion:reduce){.boot-title,.boot-track i{animation:none}.boot-track i{width:100%}}
+.boot-lines{position:absolute;inset:0;overflow:hidden}
+.boot-lines i{position:absolute;right:-40%;height:2px;width:30%;background:linear-gradient(90deg,transparent,#ffffff55,transparent);animation:bootDash 1.4s linear infinite}
+.boot-lines i:nth-child(1){top:22%}
+.boot-lines i:nth-child(2){top:41%;animation-delay:-.5s}
+.boot-lines i:nth-child(3){top:76%;animation-delay:-.9s;background:linear-gradient(90deg,transparent,#ffc92888,transparent)}
+.boot-title{position:absolute;z-index:1;left:max(calc(6 * var(--vw)),env(safe-area-inset-left));top:calc(10 * var(--vh));margin:0;font:italic 700 clamp(34px,min(calc(14 * var(--vh)),calc(11 * var(--vw))),104px)/.9 "Chakra Petch",system-ui,sans-serif;letter-spacing:-.01em;animation:bootIn .7s ease-out both}
+.boot-title span{display:block;font-size:1.45em;background:linear-gradient(#fff3a6,#ffc928 45%,#ff6b19);-webkit-background-clip:text;background-clip:text;color:transparent;padding-right:.12em}
+.boot-title small{display:block;margin-top:1.1em;font:600 clamp(10px,calc(3 * var(--vh)),14px)/1 system-ui,sans-serif;letter-spacing:.42em;color:#aeb3bf}
+.boot-foot{position:absolute;z-index:1;left:max(calc(6 * var(--vw)),env(safe-area-inset-left));right:max(calc(6 * var(--vw)),env(safe-area-inset-right));bottom:max(calc(7 * var(--vh)),env(safe-area-inset-bottom))}
+.boot-foot p{display:flex;justify-content:space-between;margin:0 0 10px;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#aeb3bf}
+.boot-foot em{font-style:normal}
+.boot-foot b{color:#ffc928;font-variant-numeric:tabular-nums}
+.boot-track{height:6px;background:#ffffff1a;transform:skewX(-30deg);overflow:hidden}
+.boot-track i{display:block;width:100%;height:100%;transform-origin:0 50%;transform:scaleX(.04);transition:transform .35s ease-out;background:linear-gradient(90deg,#ff6b19,#ffc928)}
+#boot-screen.quick .boot-title,#boot-screen.quick .boot-lines{display:none}
+@keyframes bootIn{from{opacity:0;transform:translateX(-24px)}}
+@keyframes bootDash{to{transform:translateX(calc(-180 * var(--vw)))}}
+@media(prefers-reduced-motion:reduce){.boot-title{animation:none}.boot-lines{display:none}}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,600;0,700;1,700&display=swap" rel="stylesheet">
 <style>
@@ -254,10 +262,10 @@ body .lb-row,body .h-row{border-radius:10px}
 <link rel="stylesheet" href="/src/ui.css">
 </head>
 <body>
-<div id="boot-screen" role="status" aria-label="Loading Highway Rush"><canvas></canvas><h1 class="boot-title">HIGHWAY RUSH</h1><div class="boot-foot"><p>Warming up the engine</p><div class="boot-track"><i></i></div></div></div>
+<div id="boot-screen" role="status" aria-label="Loading Highway Rush"><div class="boot-lines" aria-hidden="true"><i></i><i></i><i></i></div><canvas></canvas><h1 class="boot-title">HIGHWAY<span>RUSH</span><small>3D STREET RACING</small></h1><div class="boot-foot"><p><em>Warming up the engine</em><b>0%</b></p><div class="boot-track"><i></i></div></div></div>
 <script>
-// Show the loading screen once per app/tab session, not on every return to the menu.
-try{if(sessionStorage.getItem('hr_booted'))document.querySelector('#boot-screen').remove();else sessionStorage.setItem('hr_booted','1')}catch{}
+// The full opening page plays once per session; later visits show only the progress bar while the cars load.
+try{if(sessionStorage.getItem('hr_booted'))document.querySelector('#boot-screen').classList.add('quick');else sessionStorage.setItem('hr_booted','1')}catch{}
 </script>
 <div id="app"></div>
 <div id="hud" hidden>
