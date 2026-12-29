@@ -1,12 +1,16 @@
-import { Peer } from 'peerjs';
-import QRCode from 'qrcode';
 const $ = s => document.querySelector(s);
 let peer, connection, last = 0, newest = 0, url = '', qrGeneration = 0;
-const status = s => ($('#status').textContent = s);
+const status = (text, state = 'wait') => { $('#status').textContent = text; $('.live').dataset.state = state; };
+// The game is large, so it starts downloading only once pairing is on screen.
+const loadGame = () => { if (!$('#game').getAttribute('src')) $('#game').src = './index.html?tv=1'; };
 const toGame = data => $('#game').contentWindow.postMessage({ type: 'highway-rush-gamepad', ...data }, location.origin);
 // The car loads separately, so a graphics problem can never stop pairing.
-let background = () => {};
-import('./receiverbg.js').then(m => { background = m.receiverBackground($('#bg')); background(!$('#pair').hidden); }).catch(e => console.warn('Background unavailable', e));
+let background = () => {}, sceneStarted = false;
+const loadScene = () => {
+  if (sceneStarted) return;
+  sceneStarted = true;
+  import('./receiverbg.js').then(m => { background = m.receiverBackground($('#bg')); background(!$('#pair').hidden); }).catch(e => console.warn('Background unavailable', e));
+};
 // Repeat until the game answers: it may still be loading when the phone connects.
 let starter;
 const autoStart = () => { clearInterval(starter); toGame({ cmd: 'autostart' }); starter = setInterval(() => toGame({ cmd: 'autostart' }), 500); };
@@ -21,55 +25,59 @@ const panel = open => {
 };
 const letGo = () => { last = 0; toGame({ input: {} }); };
 
+// Each library loads on its own, so the QR code still appears if the pairing service cannot.
 async function renderPairingQr(target, generation) {
-  const qr = $('#qr');
-  // Prefer a PNG, then fall back to an SVG so QR rendering does not depend on canvas support.
   try {
-    const src = await QRCode.toDataURL(target, { width: 420, margin: 2, errorCorrectionLevel: 'M' });
+    const { default: QRCode } = await import('qrcode');
+    const svg = await QRCode.toString(target, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
     if (generation !== qrGeneration) return;
-    qr.src = src;
-    qr.hidden = false;
-    status(connection ? 'Phone connected ✓' : 'Waiting for your phone…');
-    return;
-  } catch (pngError) {
-    try {
-      const svg = await QRCode.toString(target, { type: 'svg', width: 420, margin: 2, errorCorrectionLevel: 'M' });
-      if (generation !== qrGeneration) return;
-      qr.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-      qr.hidden = false;
-      status(connection ? 'Phone connected ✓' : 'Waiting for your phone…');
-    } catch (svgError) {
-      if (generation !== qrGeneration) return;
-      qr.hidden = true;
-      status('QR could not render on this screen. Use the six-character code below.');
-    }
+    $('#qr').src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    $('#qr').hidden = false;
+  } catch (e) {
+    console.error(e);
+    status('QR code could not load. Type the code on your phone instead.', 'error');
+    $('#retry').hidden = false;
   }
 }
 
-function start() {
+async function start() {
   const generation = ++qrGeneration;
   const code = Math.random().toString(36).slice(2, 8).toUpperCase().padEnd(6, 'X');
   // Show the PIN synchronously; QR generation is independent of PeerJS/network readiness.
   $('#pin').innerHTML = [...code].map(c => `<b>${c}</b>`).join('');
   url = new URL('./controller.html?code=' + code, location.href).href;
   $('#qr').hidden = true;
-  status('Generating your QR code…');
+  status('Connecting to the pairing service…');
   renderPairingQr(url, generation);
 
   let ready = false;
-  peer = new Peer('hrtv-' + code.toLowerCase());
   const readyTimer = setTimeout(() => {
-    if (!ready) status('Still connecting to pairing service… Check internet, or refresh the page.');
+    if (ready) return;
+    status('Still connecting. Check the internet, or try again.', 'error');
+    $('#retry').hidden = false;
+    loadScene();
   }, 12000);
+  try {
+    const { Peer } = await import('peerjs');
+    peer = new Peer('hrtv-' + code.toLowerCase());
+  } catch (e) {
+    console.error(e);
+    clearTimeout(readyTimer);
+    status('Pairing could not load. Check the internet, then try again.', 'error');
+    $('#retry').hidden = false;
+    return;
+  }
   peer.on('open', () => {
     ready = true;
     clearTimeout(readyTimer);
-    if (!connection) status('Waiting for your phone…');
+    $('#retry').hidden = true;
+    if (!connection) status('Ready. Waiting for your phone…', 'ready');
+    loadGame(); loadScene();
   });
   peer.on('connection', c => {
     c.on('open', () => {
       const old = connection; connection = c; newest = 0; old?.close();
-      status('Phone connected ✓'); panel(false); autoStart();
+      status('Phone connected ✓', 'ready'); loadGame(); panel(false); autoStart();
     });
     c.on('data', d => {
       if (c !== connection || !d) return;
@@ -95,7 +103,7 @@ function start() {
       status('Pairing code already in use. Generating another…');
       setTimeout(start, 250);
     } else {
-      status('Pairing service error: ' + e.type + '. QR and code are visible; check internet or refresh the page.');
+      status('Pairing error: ' + e.type + '. Check the internet, then try again.', 'error'); $('#retry').hidden = false;
     }
   });
 }
