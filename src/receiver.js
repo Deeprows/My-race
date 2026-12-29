@@ -1,10 +1,19 @@
 import { Peer } from 'peerjs';
 import QRCode from 'qrcode';
+import { receiverBackground } from './receiverbg.js';
 const $ = s => document.querySelector(s);
 let peer, connection, last = 0, newest = 0, url = '', qrGeneration = 0;
 const status = s => ($('#status').textContent = s);
 const toGame = data => $('#game').contentWindow.postMessage({ type: 'highway-rush-gamepad', ...data }, location.origin);
+const background = receiverBackground($('#bg'));
+// Repeat until the game answers: it may still be loading when the phone connects.
+let starter, seen = 0;
+const autoStart = () => { clearInterval(starter); toGame({ cmd: 'autostart' }); starter = setInterval(() => toGame({ cmd: 'autostart' }), 500); };
+addEventListener('message', e => {
+  if (e.origin === location.origin && e.data?.type === 'highway-rush-state' && e.data.racing) clearInterval(starter);
+});
 const panel = open => {
+  background(open);
   $('#pair').hidden = !open; $('#chip').hidden = open;
   $('#chip').textContent = connection ? '● Phone connected' : 'Pair a phone';
   if (!open) $('#game').focus(); else $('#renew').focus();
@@ -59,17 +68,17 @@ function start() {
   peer.on('connection', c => {
     c.on('open', () => {
       const old = connection; connection = c; newest = 0; old?.close();
-      status('Phone connected ✓'); panel(false);
+      status('Phone connected ✓'); panel(false); autoStart();
     });
     c.on('data', d => {
       if (c !== connection || !d) return;
       if (d.t === 'ping') c.send({ t: 'pong', at: d.at });
       if (d.t === 'input' && !(d.n <= newest)) { newest = d.n || newest; last = Date.now(); toGame({ input: d.input }); }
-      if (d.t === 'cmd') toGame({ cmd: d.cmd });
+      if (d.t === 'cmd' && !(d.k && d.k === c.lastCmd)) { c.lastCmd = d.k; toGame({ cmd: d.cmd }); }
     });
     c.on('close', () => {
       if (c !== connection) return;
-      connection = null; letGo(); status('Phone disconnected. Waiting…'); panel(true);
+      connection = null; clearInterval(starter); letGo(); status('Phone disconnected. Waiting…'); panel(true);
     });
   });
   peer.on('disconnected', () => {
@@ -92,5 +101,12 @@ function start() {
 setInterval(() => { if (last && Date.now() - last > 700) letGo(); }, 200);
 $('#chip').onclick = () => panel(true);
 $('#renew').onclick = () => { const old = connection; connection = null; old?.close(); letGo(); peer.destroy(); $('#qr').hidden = true; $('#pin').innerHTML = ''; status('Making a new code…'); start(); };
+
+$('#go').onclick = () => panel(false);
+$('#back').onclick = () => { location.href = './connectivity.html'; };
+$('#full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
+$('#copy').onclick = async () => {
+  try { await navigator.clipboard.writeText(url); status('Phone link copied'); } catch { status('Could not copy the link'); }
+};
 
 start();
