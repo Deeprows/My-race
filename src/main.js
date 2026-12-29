@@ -291,8 +291,6 @@ function collisionImpact(x, z, heavy = false) {
   const smoke = new THREE.Mesh(new THREE.SphereGeometry(heavy ? 0.7 : 0.48, 8, 7), smokeMat);
   smoke.scale.set(1, 0.65, 1); smoke.position.y = 0.15; group.add(smoke);
   impacts.push({ group, sparks, smoke, life: 0.55, max: 0.55 });
-  beep(heavy ? 78 : 115, heavy ? 0.34 : 0.22, 'sawtooth');
-  setTimeout(() => beep(heavy ? 430 : 620, 0.09, 'triangle'), 35);
 }
 function updateImpacts(dt) {
   for (let i = impacts.length - 1; i >= 0; i--) {
@@ -353,7 +351,7 @@ const reveal = () => {
 if (cover) bootFallback = setTimeout(reveal, 20000); // safety fallback for slow or unavailable model downloads
 Promise.all([loadModels(), loadCar(GARAGE[save.car || 0]?.name), ...SHOW.map(x => loadCar(x.car.name))]).finally(() => bootShown.then(reveal)).then(() => { return loadGarageCars(showNewModels); }).catch(err => console.warn('Car model loading failed.', err));
 
-const police = makePolice(scene, { makeCar, lanes: LANES, beep });
+const police = makePolice(scene, { makeCar, lanes: LANES, siren: sfx.siren });
 function begin(seed, ids, th = 'desert', vsComputer = false, duel = null) {
   if (th !== theme) buildTiles(th);
   buildWorld(seed); buildStuntCourse(seed); gun.reset(seed); powers.reset(rng(seed + 99), GOAL); G.stage = null; G.combo = G.comboT = G.slow = 0;
@@ -404,6 +402,7 @@ const net = new Net({
   msg: m => {
     if (!m || typeof m !== 'object' || typeof m.t !== 'string') return;
     if (m.t === 'profile') {
+      if (typeof m.id === 'string' && !playerProfiles.has(m.id)) sfx.join();
       if (typeof m.id === 'string') playerProfiles.set(m.id, { name: String(m.name || 'PLAYER').slice(0, 18), avatar: String(m.avatar || '🏁').slice(0, 180) });
       if (G.mode === 'menu' && net.active) say(`Room code: ${room || '—'}\nPlayers: ${net.ids().length}/4\n${rosterLine(net.ids())}`);
     } else if (m.t === 'lobby') {
@@ -413,10 +412,10 @@ const net = new Net({
       if (!r) { const mesh = makeCar(m.c, false, 'sport'); addRaceNumber(mesh); scene.add(mesh); r = { mesh, x: m.x, z: m.z }; remote.set(m.id, r); }
       Object.assign(r, { tx: m.x, tz: m.z, yaw: m.yaw, sp: m.sp, seen: performance.now() });
     } else if (m.t === 'start') begin(m.seed, m.ids, m.theme);
-    else if (m.t === 'shot') { if (m.to === net.id && G.mode === 'race' && G.immune <= 0) { G.car.v *= 0.45; G.shake = 1.2; G.immune = 4; pop('YOU WERE HIT!'); beep(90, 0.4, 'sawtooth'); } }
+    else if (m.t === 'shot') { if (m.to === net.id && G.mode === 'race' && G.immune <= 0) { G.car.v *= 0.45; G.shake = 1.2; G.immune = 4; pop('YOU WERE HIT!'); sfx.hit(); } }
     else if (m.t === 'fin') { G.fin[m.id] = m.time; renderResults(); }
   },
-  leave: id => dropRemote(id)
+  leave: id => { sfx.leave(); dropRemote(id); }
 });
 function publishProfile() {
   if (!net.active) return;
@@ -503,12 +502,6 @@ function syncAudioSettings() {
   if (musicSource && s.musicEnabled && musicSource.paused) musicSource.play().catch(() => {});
 }
 function saveSettings() { save.settings = { ...settings() }; persist(); syncAudioSettings(); }
-function beep(freq, len = 0.18, type = 'square') {
-  if (!ac || !settings().sfxEnabled || settings().sfxVolume <= 0) return;
-  const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
-  o.type = type; o.frequency.value = freq; g.gain.setValueAtTime(0.12 * settings().sfxVolume / 100, t); g.gain.exponentialRampToValueAtTime(0.001, t + len);
-  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + len);
-}
 function initAudio() { // a TV browser without full audio support must never block the race
   try { setupAudio(); } catch (e) { console.warn('Audio unavailable', e); }
 }
@@ -530,6 +523,13 @@ function setupAudio() {
 document.addEventListener('pointerdown', () => { if (!osc) initAudio(); }, { once: true });
 document.addEventListener('keydown', () => { if (!osc) initAudio(); }, { once: true });
 
+sfx.bindUi();
+// No sound or music while the app is in the background.
+document.addEventListener('visibilitychange', () => {
+  if (!ac) return;
+  if (document.hidden) { musicSource?.pause(); ac.suspend().catch(() => {}); } else { ac.resume().catch(() => {}); syncAudioSettings(); }
+});
+
 // ---------- game loop ----------
 function drive(dt) {
   const c = G.car, i = readInput();
@@ -541,7 +541,7 @@ function drive(dt) {
       const active = bots.filter(b => !b.eliminated && b.finishTime === null);
       const slowest = [...active, { isPlayer: true, z: G.car.z }].sort((a, b) => b.z - a.z)[0];
       if (slowest?.isPlayer) { pop('ELIMINATED!'); end('eliminated'); return; }
-      if (slowest) { slowest.eliminated = true; scene.remove(slowest.mesh); pop(`${slowest.name} ELIMINATED!`); beep(180, 0.25, 'triangle'); }
+      if (slowest) { slowest.eliminated = true; scene.remove(slowest.mesh); pop(`${slowest.name} ELIMINATED!`); sfx.eliminated(); }
       if (active.length === 1) pop('FINAL RIVAL!');
     }
   }
@@ -583,24 +583,24 @@ function drive(dt) {
     if (G.airY === 0 && G.airtime > 0) {
       const score = Math.round(G.airtime * 420 + c.v * 2);
       G.jumpScore += score; G.nitro = Math.min(1, G.nitro + Math.min(0.2, G.airtime * 0.035));
-      pop(`CLEAN LANDING · +${score} STUNT PTS`); beep(760, 0.16, 'triangle'); G.airtime = 0; G.airV = 0;
+      pop(`CLEAN LANDING · +${score} STUNT PTS`); sfx.land(); G.airtime = 0; G.airV = 0;
     } else G.airtime += dt;
   }
   for (const ramp of stuntRamps) {
     if (!ramp.used && Math.abs(c.z - ramp.z) < 7 && Math.abs(c.x - ramp.x) < 2.8 && c.v > 28) {
       ramp.used = true; G.airV = 8.5 + Math.min(4, c.v * 0.045); G.airY = 0.05; G.jumps++;
-      G.shake = 0.45; pop('RAMP HIT · AIRBORNE!'); beep(520, 0.12, 'sawtooth');
+      G.shake = 0.45; pop('RAMP HIT · AIRBORNE!'); sfx.jump();
     }
   }
   for (const gate of stuntGates) if (!gate.passed && c.z <= gate.z) {
     gate.passed = true; const speed = Math.round(c.v * 3.6); G.speedTrapBest = Math.max(G.speedTrapBest, speed);
     const reward = Math.max(0, speed - 120) * 2; G.jumpScore += reward; G.nitro = Math.min(1, G.nitro + Math.min(0.12, reward / 5000));
-    pop(`SPEED TRAP · ${speed} KM/H · +${reward} PTS`); beep(880, 0.18, 'triangle');
+    pop(`SPEED TRAP · ${speed} KM/H · +${reward} PTS`); sfx.camera();
   }
   for (const slick of oilSlicks) if (!slick.hit && G.airY < 0.8 && Math.abs(c.z - slick.z) < 4.5 && Math.abs(c.x - slick.x) < 2.15) {
     slick.hit = true; G.oilHits++; c.v *= 0.78;
     c.st = clamp(c.st + (c.x < slick.x ? -0.72 : 0.72), -1, 1);
-    G.shake = Math.max(G.shake, 0.65); pop('OIL SLICK! STEERING LOST'); beep(145, 0.22, 'sawtooth');
+    G.shake = Math.max(G.shake, 0.65); pop('OIL SLICK! STEERING LOST'); sfx.oil();
     if (settings().vibrationEnabled && navigator.vibrate) navigator.vibrate(100);
   }
   const drifting = G.sliding && Math.abs(c.st) > 0.28;
@@ -616,16 +616,17 @@ function drive(dt) {
       const earned = Math.min(0.22, driftCharge * 0.2);
       G.nitro = Math.min(1, G.nitro + earned);
       pop(`DRIFT BANKED · +${Math.round(earned * 100)}% NITRO`);
-      beep(680 + G.driftCombo * 90, 0.13, 'triangle');
+      sfx.drift(G.driftCombo);
     }
     driftCharge = 0; G.driftTime = 0; G.driftCombo = 1; $('#driftHud').hidden = true;
   }
   while (G.track.length <= G.T * 5) G.track.push([Math.round(c.x * 10), Math.round(c.z * 10)]); // 5 samples a second, for ghost challenges
+  const warned = G.warn;
   G.warn = false;
   G.reload -= dt; G.immune -= dt;
   if (gun.pickup(c)) {
-    if (!save.gun) pop('🔒 UNLOCK THE GUN IN THE GARAGE');
-    else { G.ammo = Math.min(MAX_AMMO, G.ammo + CRATE_AMMO); pop(`GUN LOADED · ${G.ammo}`); beep(700, 0.15, 'triangle'); }
+    if (!save.gun) { pop('🔒 UNLOCK THE GUN IN THE GARAGE'); sfx.error(); }
+    else { G.ammo = Math.min(MAX_AMMO, G.ammo + CRATE_AMMO); pop(`GUN LOADED · ${G.ammo}`); sfx.load(); }
   }
   for (const t of traffic) {
     if (t.gone) continue;
@@ -633,7 +634,8 @@ function drive(dt) {
     if (t.dir > 0 && dx < 2.4 && c.z - z > 0 && c.z - z < 130) G.warn = true;
     if (!t.near && z > c.z && z < c.z + 8) { // just went past
       t.near = true;
-      if (dx >= 2.2 && dx < 3.6 && c.v > 30 && G.cool <= 0) { G.nitro = Math.min(1, G.nitro + (t.dir > 0 ? 0.25 : 0.12)); G.nearMisses++; G.combo = G.comboT > 0 ? Math.min(5, G.combo + 1) : 1; G.comboT = 5; G.nearScore += Math.round(c.v * 10) * G.combo; const tight = dx < 2.6; if (tight && !net.active) G.slow = 0.6; pop(`${tight ? 'RAZOR CLOSE!' : t.dir > 0 ? 'HEAD-ON NEAR MISS!' : 'NEAR MISS!'} ×${G.combo}`); beep(900 + G.combo * 150, 0.1, 'triangle'); }
+      if (dx < 6 && c.v > 20) sfx.whoosh(clamp((t.x - c.x) / 5, -1, 1), t.dir > 0 ? 1 : 0.6); // air rush as a car goes by
+      if (dx >= 2.2 && dx < 3.6 && c.v > 30 && G.cool <= 0) { G.nitro = Math.min(1, G.nitro + (t.dir > 0 ? 0.25 : 0.12)); G.nearMisses++; G.combo = G.comboT > 0 ? Math.min(5, G.combo + 1) : 1; G.comboT = 5; G.nearScore += Math.round(c.v * 10) * G.combo; const tight = dx < 2.6; if (tight && !net.active) G.slow = 0.6; pop(`${tight ? 'RAZOR CLOSE!' : t.dir > 0 ? 'HEAD-ON NEAR MISS!' : 'NEAR MISS!'} ×${G.combo}`); sfx.nearMiss(G.combo); }
     }
     if (t.dir < 0 && !t.passed && z > c.z + 3) { t.passed = true; G.over++; }
     const dz = c.z - z, overlapX = 2.15 - Math.abs(t.x - c.x), overlapZ = (t.len / 2 + 2.15) - Math.abs(dz);
@@ -641,7 +643,7 @@ function drive(dt) {
       const impactSide = Math.sign(c.x - t.x) || (c.x <= 0 ? -1 : 1);
       if (powers.shielded()) {
         t.x = clamp(t.x - impactSide * (overlapX + 1.8), -8.7, 8.7);
-        if (G.cool <= 0) { G.cool = 0.32; collisionImpact((c.x + t.x) / 2, (c.z + z) / 2, false); }
+        if (G.cool <= 0) { G.cool = 0.32; sfx.deflect(); collisionImpact((c.x + t.x) / 2, (c.z + z) / 2, false); }
       } else {
         // Separate the vehicles immediately so their bodywork can never interpenetrate.
         const rearEnd = t.dir < 0 && dz > 0 && c.v > t.v + 2;
@@ -681,7 +683,7 @@ function drive(dt) {
     if (b.eliminated) continue;
     if (!b.ghost) {
       b.ram = Math.max(0, (b.ram || 0) - dt);
-      if (!b.ram && b.finishTime === null && Math.abs(c.z - b.z) < 5 && Math.abs(c.x - b.x) < 5.5 && Math.random() < (RAM[settings().difficulty] ?? 0.35) * dt) { b.ram = 1; pop(`${b.name} IS ATTACKING!`); }
+      if (!b.ram && b.finishTime === null && Math.abs(c.z - b.z) < 5 && Math.abs(c.x - b.x) < 5.5 && Math.random() < (RAM[settings().difficulty] ?? 0.35) * dt) { b.ram = 1; pop(`${b.name} IS ATTACKING!`); sfx.alert(); }
       if (b.ram) { b.lane = c.x; b.x += clamp(c.x - b.x, -5 * dt, 5 * dt); }
       for (const t of traffic) { // rivals crash into traffic and knock it aside
         if (t.gone || b.crash > 0) continue;
@@ -711,15 +713,15 @@ function drive(dt) {
         G.shake = 0.9;
       }
     }
-    if (b.z > c.z + 3 && !b.passed) { b.passed = true; G.over++; G.nitro = Math.min(1, G.nitro + 0.15); pop(`OVERTOOK ${b.name}! +NITRO`); }
+    if (b.z > c.z + 3 && !b.passed) { b.passed = true; G.over++; G.nitro = Math.min(1, G.nitro + 0.15); pop(`OVERTOOK ${b.name}! +NITRO`); sfx.overtake(); }
   }
   powers.update(dt, c, coinList, name => {
     if (name === 'nitro') G.nitro = 1;
-    sfx.nitro(); pop({ shield: 'SHIELD ON!', magnet: 'COIN MAGNET!', nitro: 'NITRO FULL!' }[name]);
+    sfx.power(name); pop({ shield: 'SHIELD ON!', magnet: 'COIN MAGNET!', nitro: 'NITRO FULL!' }[name]);
   });
   for (const k of coinList) if (!k.got && Math.abs(k.z - c.z) < 2 && Math.abs(k.x - c.x) < 1.6) { k.got = true; G.coins++; G.nitro = Math.min(1, G.nitro + 0.015); sfx.coin(); k.mesh && (k.mesh.visible = false); }
   if (G.raceMode === 'police') for (const e of police.update(dt, c, G.crashes)) {
-    if (e.text) pop(e.text);
+    if (e.text) { pop(e.text); sfx.alert(); }
     if (e.ram || e.crash) {
       collisionImpact(e.x, e.z, !!e.crash); G.shake = e.crash ? 1.25 : 1;
       if (!powers.shielded()) {
@@ -731,6 +733,7 @@ function drive(dt) {
     }
     if (e.busted) return end('busted');
   }
+  if (G.warn && !warned) sfx.warn();
   if (G.crashes >= MAX_CRASH) end('wrecked'); else if (-c.z >= GOAL) end('finish');
 }
 function end(kind) {
@@ -741,7 +744,8 @@ function end(kind) {
   if (done) {
     confetti(true);
   }
-  sfx.fanfare(done);
+  sfx.fanfare(!done ? 'lose' : place === 1 ? 'win' : 'finish');
+  const before = { level: save.level, achievements: (save.achievements || []).length };
   $('#end').classList.toggle('victory', kind === 'finish');
   G.cash = Math.round((G.coins * 10 + G.over * 5 + Math.floor(G.driftTotal / 100) + Math.floor(G.nearScore / 100) + Math.floor(G.jumpScore / 80) + Math.floor((G.draftScore || 0) / 25) + (kind === 'finish' ? (chase ? 700 : bossRace ? 900 : 200) : 0)) * (save.coinBonus ? 1.25 : 1));
   const field = 1 + bots.length + remote.size;
@@ -764,6 +768,8 @@ function end(kind) {
   if (done && !chase && (!save.bestTime || G.T < save.bestTime)) save.bestTime = G.T;
   if (done && !chase && !net.active && (!save.ghost || G.T < save.ghost.time)) save.ghost = { seed: G.seed, theme, time: G.T, pts: [...G.track, [Math.round(G.car.x * 10), -GOAL * 10]] };
   persist();
+  if (save.level > before.level) setTimeout(sfx.levelUp, 1600);
+  else if (save.achievements.length > before.achievements) setTimeout(sfx.reward, 1600);
   if (done) { G.fin[net.active ? net.id : 'me'] = G.T; if (net.active) net.send({ t: 'fin', id: net.id, time: G.T }); }
   const title = kind === 'busted' ? '🚓 BUSTED!' : chase && done ? '🚓 YOU ESCAPED!' : bossRace && done && place === 1 ? '👑 BOSS DEFEATED!' : bossRace && done ? '⚔ BOSS WINS · TRY AGAIN' : !done ? 'RACE OVER' : G.duel ? (place === 1 ? `🏆 YOU BEAT ${G.duel.name}!` : `🏁 ${G.duel.name} WINS`) : place === 1 ? '🏆 YOU WIN!' : `🏁 YOU FINISHED ${['', '1st', '2nd', '3rd'][place] || place + 'th'}`;
   $('#etitle').textContent = title;
@@ -812,14 +818,14 @@ function updateCamera(c, sh) {
 }
 function fire() { // hits the nearest car ahead in your lane
   if (G.mode !== 'race' || !save.gun || G.reload > 0) return;
-  if (G.ammo <= 0) return pop('NO AMMO · GRAB A RED CRATE');
+  if (G.ammo <= 0) return sfx.empty(), pop('NO AMMO · GRAB A RED CRATE');
   sfx.shot();
   const c = G.car, targets = [];
   const aim = (x, z, hit) => { const d = c.z - z; if (d > 1 && d < RANGE && Math.abs(x - c.x) < 2.2) targets.push({ x, z, d, hit }); };
-  for (const t of traffic) if (!t.gone) aim(t.x, tz(t), () => { t.gone = true; if (t.mesh) { gun.wreck(t.mesh, c.x); t.mesh = null; } pop('ROAD CLEARED!'); }); // only your road is cleared
+  for (const t of traffic) if (!t.gone) aim(t.x, tz(t), () => { t.gone = true; if (t.mesh) { gun.wreck(t.mesh, c.x); t.mesh = null; } sfx.explode(); pop('ROAD CLEARED!'); }); // only your road is cleared
   for (const b of bots) if (!b.ghost) aim(b.x, b.z, () => { b.v *= 0.4; b.crash = 1.5; b.x = clamp(b.x + (b.x >= c.x ? 3 : -3), -8.7, 8.7); b.lane = b.x; pop(`${b.name} HIT!`); });
   for (const [id, r] of remote) aim(r.x, r.z, () => { net.send({ t: 'shot', id: net.id, to: id }); pop('RIVAL HIT!'); });
-  G.ammo--; G.reload = 0.45; beep(140, 0.22, 'sawtooth');
+  G.ammo--; G.reload = 0.45;
   const target = targets.sort((a, b) => a.d - b.d)[0];
   gun.shoot(c, target || { x: c.x, z: c.z - RANGE });
   target?.hit();
@@ -841,7 +847,7 @@ function update(dt) {
   if (G.mode === 'count') {
     G.cd -= dt; const n = Math.ceil(G.cd);
     if (n !== lastBeep) {
-      lastBeep = n; beep(n > 0 ? 440 : 880, n > 0 ? 0.2 : 0.6);
+      lastBeep = n; if (n > 0) sfx.count(); else sfx.go();
       $('#count').style.cssText = ''; for (const e of $('#hud').children) e.style.visibility = '';
       $('#count').textContent = n > 0 ? n : 'GO!'; $('#lights').hidden = false;
       [...$('#lights').children].forEach((l, i) => (l.className = n <= 0 ? 'green' : i < 4 - n ? 'red' : ''));
@@ -922,7 +928,10 @@ function update(dt) {
   sky.position.copy(camera.position); mountains.position.set(camera.position.x, 0, camera.position.z);
   dl.position.set(c.x + cameraFrame.x + sun.x * 60, cameraFrame.y + sun.y * 60, c.z + sun.z * 60);
   dl.target.position.set(c.x + cameraFrame.x, cameraFrame.y, c.z);
-  sfx.engine(c.v, G.mode === 'race', G.boost, G.mode === 'race' && G.driftTime > 0);
+  const input = readInput(), racing = G.mode === 'race', counting = G.mode === 'count';
+  const skid = !racing || G.airY > 0 ? 0 : G.driftTime > 0 ? 1 : input.brake && c.v > 20 ? 0.7 : 0;
+  // during the countdown the accelerator revs the engine
+  sfx.engine(counting ? (input.gas ? 14 : 2) : c.v, racing || counting, G.boost, skid, racing && G.airY === 0 && Math.abs(c.x) > 8.5 && c.v > 8, weather === 'rain');
   syncAudioSettings();
   if ($('#slipstreamHud')) { $('#slipstreamHud').hidden = !slipstream; }
   $('#coins').textContent = G.coins; $('#time').textContent = fmt(G.T); $('#dist').textContent = (-c.z / 1000).toFixed(2);
@@ -934,7 +943,7 @@ function update(dt) {
   $('#pos').textContent = others.length ? `P${1 + others.filter(r => r.z < c.z).length}/${others.length + 1}` : '';
 }
 let last = performance.now();
-renderer.setAnimationLoop(now => { const real = (now - last) / 1000, dt = Math.min(real, 0.05); last = now; perf.frame(real, G.mode === 'race'); if (G.mode !== 'paused') update(dt); bend.value = G.mode === 'menu' ? 0 : curveAt(-G.car.z); if (G.mode === 'menu' && $('#garage').hidden) studio.render(dt, viewW(), viewH()); else if (perf.now.bloom) composer.render(); else renderer.render(scene, camera); });
+renderer.setAnimationLoop(now => { const real = (now - last) / 1000, dt = Math.min(real, 0.05); last = now; perf.frame(real, G.mode === 'race'); if (G.mode !== 'paused') update(dt); else sfx.quiet(); bend.value = G.mode === 'menu' ? 0 : curveAt(-G.car.z); if (G.mode === 'menu' && $('#garage').hidden) studio.render(dt, viewW(), viewH()); else if (perf.now.bloom) composer.render(); else renderer.render(scene, camera); });
 addEventListener('resize', () => { renderer.setSize(viewW(), viewH()); composer?.setSize(viewW(), viewH()); camera.aspect = viewW() / viewH(); camera.updateProjectionMatrix(); });
 
 
@@ -969,8 +978,8 @@ $('#car').onclick = () => { $('#menu').hidden = $('#chip').hidden = true; $('#ga
 showCarName();
 for (const r of document.querySelectorAll('[name=raceMode]')) r.onchange = () => { selectedMode = r.value; };
 $('#solo').onclick = () => { initAudio(); lockLandscape(); begin(Date.now() & 0xffffff, ['me'], pick, selectedMode !== 'timetrial'); };
-$('#host').onclick = async () => { initAudio(); lockLandscape(); try { say('Creating room...'); room = await net.createHost(); say(`Room code: ${room}. Share it with friends.\nPlayers: 1/4`); $('#go').hidden = false; $('#go').disabled = true; $('#go').textContent = 'Waiting for another player…'; } catch (e) { say('Could not create room: ' + (e.message || e.type)); } };
-$('#join').onclick = async () => { initAudio(); lockLandscape(); try { say('Joining...'); await net.join($('#code').value); say('Connected. Waiting for the host to start...'); } catch (e) { say('Could not join: ' + (e.message || e.type)); } };
+$('#host').onclick = async () => { initAudio(); lockLandscape(); try { say('Creating room...'); room = await net.createHost(); say(`Room code: ${room}. Share it with friends.\nPlayers: 1/4`); $('#go').hidden = false; $('#go').disabled = true; $('#go').textContent = 'Waiting for another player…'; } catch (e) { sfx.error(); say('Could not create room: ' + (e.message || e.type)); } };
+$('#join').onclick = async () => { initAudio(); lockLandscape(); try { say('Joining...'); await net.join($('#code').value); sfx.join(); say('Connected. Waiting for the host to start...'); } catch (e) { sfx.error(); say('Could not join: ' + (e.message || e.type)); } };
 $('#go').onclick = () => {
   const ids = net.ids();
   if (!net.host || ids.length < 2 || ids.length > 4) return say('At least 2 players are needed to start.');
@@ -1018,8 +1027,8 @@ $('#ad2x').onclick = async () => {
   if (await showAd(save, bonus)) { save.cash += bonus; persist(); $('#estats').textContent += `\nBonus +${bonus} (total ${save.cash})`; toast(`+${bonus} cash`); }
   else $('#ad2x').disabled = false;
 };
-$('#pbtn').onclick = () => { if (G.mode === 'race') { $('#pause').hidden = false; if (!net.active) G.mode = 'paused'; syncAudioSettings(); } };
-$('#resume').onclick = () => { $('#pause').hidden = true; if (G.mode === 'paused') G.mode = 'race'; syncAudioSettings(); };
+$('#pbtn').onclick = () => { if (G.mode === 'race') { sfx.pause(); $('#pause').hidden = false; if (!net.active) G.mode = 'paused'; syncAudioSettings(); } };
+$('#resume').onclick = () => { sfx.resume(); $('#pause').hidden = true; if (G.mode === 'paused') G.mode = 'race'; syncAudioSettings(); };
 $('#quit').onclick = () => { save.cash += G.coins * 10; persist(); location.reload(); };
 $('#menu2').onclick = () => location.reload();
 
