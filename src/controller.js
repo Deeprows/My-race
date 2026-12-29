@@ -85,12 +85,12 @@ let stopScan = () => {};
 async function scan() {
   stopScan();
   const box = document.createElement('div'); box.id = 'scanner';
-  box.innerHTML = '<div class="scan-head"><button type="button" aria-label="Back">‹</button><strong>Scan TV QR code</strong><button type="button" class="flip" aria-label="Switch camera" style="margin-left:auto">🔄</button></div><p>Point your phone camera at the QR code displayed on your TV or laptop.</p><div class="view"><video playsinline muted></video></div><div class="scan-foot">Internet is required for secure pairing. Video streams directly between devices.</div>';
+  box.innerHTML = '<div class="scan-head"><button type="button" class="x" aria-label="Back">‹</button><strong>Scan TV QR code</strong><button type="button" class="flip" aria-label="Switch camera"><svg viewBox="0 0 24 24"><path d="M4 9a8 8 0 0 1 14-3l2 2M20 4v4h-4M20 15a8 8 0 0 1-14 3l-2-2M4 20v-4h4"/></svg></button></div><div class="view"><video playsinline muted></video><i class="frame"></i></div><div class="info"><h2>Line up the code</h2><p>Point your camera at the QR code on your TV or laptop. It connects automatically.</p><small>Internet is required for secure pairing.</small></div>';
   document.documentElement.append(box);
   const video = box.querySelector('video'), canvas = document.createElement('canvas'), g = canvas.getContext('2d', { willReadFrequently: true });
   let stream, timer, done = false;
   const stop = (stopScan = () => { done = true; clearInterval(timer); stream?.getTracks().forEach(t => t.stop()); box.remove(); });
-  box.querySelector('.scan-head button').onclick = stop;
+  box.querySelector('.x').onclick = stop;
   box.querySelector('.flip').onclick = () => { facing = facing === 'environment' ? 'user' : 'environment'; scan(); };
   try {
     if (!navigator.mediaDevices?.getUserMedia) {
