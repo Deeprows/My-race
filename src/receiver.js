@@ -1,14 +1,11 @@
 import { Peer } from 'peerjs';
 import QRCode from 'qrcode';
-import { receiverBackground } from './receiverbg.js';
 const $ = s => document.querySelector(s);
-const background = receiverBackground($('#bg'));
 let peer, connection, last = 0, newest = 0, url = '';
 const status = s => ($('#status').textContent = s);
 const toGame = data => $('#game').contentWindow.postMessage({ type: 'highway-rush-gamepad', ...data }, location.origin);
 const panel = open => {
   $('#pair').hidden = !open; $('#chip').hidden = open;
-  background(open); // no rendering cost while racing
   $('#chip').textContent = connection ? '● Phone connected' : 'Pair a phone';
   if (!open) $('#game').focus(); else $('#renew').focus();
 };
