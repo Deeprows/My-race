@@ -1,4 +1,5 @@
 // Sign-in, leaderboard and driver profile screens.
+import * as sfx from './sfx.js';
 import { AVATARS, current, signedIn, allUsers, persist, register, login, logout, playAsGuest, signInWithGoogle } from './account.js';
 
 const $ = s => document.querySelector(s);
@@ -76,7 +77,7 @@ export function initSocial({ onUser, onDuel, onInvite }) {
   const entered = () => { $('#pin').value = ''; onUser(); home(); };
   $('#auth').onclick = async () => {
     try { await (creating ? register($('#uname').value, $('#pin').value, SAMPLE.map(s => s[0])) : login($('#uname').value, $('#pin').value)); entered(); }
-    catch (e) { $('#err').textContent = e.message; }
+    catch (e) { sfx.error(); $('#err').textContent = e.message; }
   };
   $('#pin').onkeydown = e => { if (e.key === 'Enter') $('#auth').click(); };
   $('#guest').onclick = () => { playAsGuest(); entered(); };
