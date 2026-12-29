@@ -209,12 +209,45 @@ const flameMat = new THREE.MeshBasicMaterial({ color: 0x3aa0ff, transparent: tru
 const shadowMat = (() => { const c = cv(64, 64), g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 4, 32, 32, 32); r.addColorStop(0, 'rgba(0,0,0,.8)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.MeshBasicMaterial({ map: tex(c), transparent: true, depthWrite: false }); })();
 const flameGeo = new THREE.ConeGeometry(0.1, 1.2, 8);
 
+// Trucks and buses are built from shapes, so they need no texture files.
+const rigMats = new Map(), rigMat = c => rigMats.get(c) || rigMats.set(c, new THREE.MeshStandardMaterial({ color: c, roughness: 0.45, metalness: 0.25 })).get(c);
+const unitBox = new THREE.BoxGeometry(1, 1, 1), tyre = new THREE.CylinderGeometry(0.48, 0.48, 0.36, 14).rotateZ(Math.PI / 2);
+function bigVehicle(type, color) {
+  const g = new THREE.Group(), wheels = [], L = CAR_LEN[type], f = -L / 2;
+  const box = (w, h, d, c, y, z, x = 0) => { const m = new THREE.Mesh(unitBox, rigMat(c)); m.scale.set(w, h, d); m.position.set(x, y, z); m.castShadow = true; g.add(m); };
+  const paint = color === 0x222222 || color === 0xeeeeee ? 0xd92d2d : color, glass = 0x14202e, dark = 0x1b1d22, light = 0xfff1b0, red = 0xff2a2a;
+  if (type === 'bus') {
+    box(2.2, 2.1, L, paint, 1.65, 0);
+    box(2.24, 0.7, L - 0.8, glass, 2.05, 0.2);
+    for (let z = f + 1.2; z < L / 2 - 0.4; z += 1) box(2.27, 0.72, 0.1, paint, 2.05, z); // window posts
+    box(1.9, 0.9, 0.06, glass, 1.95, f - 0.02);
+    box(2, 0.18, L - 0.5, 0xf4f4f4, 2.79, 0);
+  } else {
+    box(2.1, 1.1, 1.5, paint, 1.15, f + 0.75); // cab base
+    box(2, 0.85, 1.15, paint, 2.12, f + 0.9);
+    box(1.8, 0.6, 0.06, glass, 2.12, f + 0.3);
+    box(2.04, 0.55, 0.7, glass, 2.12, f + 0.82);
+    box(1.6, 0.4, 0.06, dark, 1.05, f - 0.02); // grille
+    box(1.3, 0.3, L - 1.2, dark, 0.75, 0.6); // chassis
+    box(2.25, 1.9, L - 1.8, 0xc9ced6, 1.95, 0.9); // cargo box
+    box(2.29, 0.35, L - 1.8, paint, 1.7, 0.9);
+    box(0.05, 1.7, 0.04, dark, 1.95, L / 2 + 0.01); // rear doors
+  }
+  box(2.25, 0.3, 0.2, dark, 0.65, f); box(2.25, 0.3, 0.2, dark, 0.65, L / 2);
+  for (const x of [-0.75, 0.75]) { box(0.35, 0.22, 0.05, light, 0.88, f - 0.05, x); box(0.3, 0.2, 0.05, red, 0.88, L / 2 + 0.05, x); }
+  for (const z of [f + 0.9, L / 2 - 1, ...(type === 'truck' ? [L / 2 - 2] : [])]) for (const x of [-1, 1]) {
+    const w = new THREE.Group(); w.position.set(x, 0.48, z); w.userData = { r: 0.48, dir: 1 };
+    const hub = new THREE.Mesh(unitBox, rigMat(0xb8bec8)); hub.scale.set(0.38, 0.5, 0.14);
+    w.add(new THREE.Mesh(tyre, rigMat(dark)), hub); g.add(w); wheels.push(w);
+  }
+  g.userData.wheels = wheels; return g;
+}
 export function makeCar(color, hero = false, type = 'sport', detailed = false, name = '') {
   const g = new THREE.Group(); g.userData.wheels = []; g.userData.len = CAR_LEN[type] || CAR_LEN.sport; g.scale.setScalar(1.12);
   const sh = new THREE.Mesh(new THREE.PlaneGeometry(3, g.userData.len + 1.6), shadowMat);
   sh.rotation.x = -Math.PI / 2; sh.position.y = 0.03; g.add(sh);
   let vehicle = null;
-  if (type === 'bus' || type === 'truck') vehicle = modelCar(type, Math.abs(color));
+  if (type === 'bus' || type === 'truck') vehicle = bigVehicle(type, color);
   else if (hero) vehicle = heroCar(color, CAR_MODELS[name] || 'hero');
   else vehicle = name ? rivalCar(color, name) : heroCar(color, 'rival');
   if (vehicle) { g.add(vehicle); g.userData.wheels = vehicle.userData.wheels || []; }
