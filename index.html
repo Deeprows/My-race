@@ -271,12 +271,30 @@ body .lb-row,body .h-row{border-radius:10px}
 <link rel="icon" href="./icon.png">
 </head>
 <body>
-<div id="boot-screen" role="status" aria-label="Loading Highway Rush"><div class="boot-lines" aria-hidden="true"><i></i><i></i><i></i></div><canvas></canvas><h1 class="boot-title">HIGHWAY<span>RUSH</span><small>3D STREET RACING</small></h1><div class="boot-foot"><p><em>Warming up the engine</em><b>0%</b></p><div class="boot-track"><i></i></div></div></div>
+<div id="boot-screen" role="status" aria-label="Loading Highway Rush"><div class="boot-lines" aria-hidden="true"><i></i><i></i><i></i></div><canvas></canvas><canvas id="boot-race" aria-hidden="true"></canvas><h1 class="boot-title">HIGHWAY<span>RUSH</span><small>3D STREET RACING</small></h1><div class="boot-foot"><p><em>Warming up the engine</em><b>0%</b></p><div class="boot-track"><i></i></div></div></div>
 <script>
-// The opening screen is a lightweight static cover; gameplay assets load in the background.
+// The full opening page plays once per session; later visits show only the progress bar while the cars load.
 try{if(sessionStorage.getItem('hr_booted'))document.querySelector('#boot-screen').classList.add('quick');else sessionStorage.setItem('hr_booted','1')}catch{}
 </script>
-
+<script>
+// Lightweight race drawn while loading: no downloads, so the screen is never blank.
+(()=>{const c=document.getElementById('boot-race'),g=c.getContext('2d');if(!g||new URLSearchParams(location.search).has('tv'))return;
+const cars=[['#ff2d46',.00,.9],['#3ee6ff',.34,1.4],['#ffc928',.67,1.15]];
+function car(x,y,s,col){g.save();g.translate(x,y);g.scale(s,s);
+g.strokeStyle='#ffffff40';g.lineWidth=3;for(let i=0;i<3;i++){g.beginPath();g.moveTo(-70-i*14,-22+i*9);g.lineTo(-120-i*22,-22+i*9);g.stroke()}
+g.fillStyle=col;g.beginPath();g.moveTo(-60,-8);g.lineTo(-52,-24);g.lineTo(-30,-24);g.lineTo(-10,-40);g.lineTo(24,-38);g.lineTo(42,-22);g.lineTo(64,-16);g.lineTo(66,-2);g.lineTo(-60,-2);g.fill();
+g.fillStyle='#0b1022';g.beginPath();g.moveTo(-18,-24);g.lineTo(-6,-35);g.lineTo(21,-34);g.lineTo(34,-23);g.fill();
+g.fillStyle='#fff6be';g.fillRect(56,-15,9,6);
+for(const w of[-36,42]){g.fillStyle='#08080c';g.beginPath();g.arc(w,-2,14,0,7);g.fill();g.strokeStyle='#aab';g.lineWidth=2;const a=performance.now()/40;g.beginPath();g.moveTo(w-8*Math.cos(a),-2-8*Math.sin(a));g.lineTo(w+8*Math.cos(a),-2+8*Math.sin(a));g.stroke()}
+g.restore()}
+function draw(t){if(!c.isConnected)return;const d=Math.min(devicePixelRatio||1,2),W=c.clientWidth,H=c.clientHeight;
+if(c.width!==W*d||c.height!==H*d){c.width=W*d;c.height=H*d}g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,W,H);t/=1000;
+const top=H*.46,h=H*.32;g.fillStyle='#141826';g.fillRect(0,top,W,h);
+for(let x=-(t*520%80);x<W;x+=80){g.fillStyle='#ff3d6e';g.fillRect(x,top-5,40,5);g.fillRect(x,top+h,40,5);g.fillStyle='#ffffff55';g.fillRect(x,top+h/3,40,3);g.fillRect(x,top+h*2/3,40,3)}
+const s=Math.min(W/760,H/360,1.5);
+cars.forEach(([col,p,f],i)=>car(W*(.5+.33*Math.sin(t*f+p*6.3)),top+h*(i+.82)/3,s*(.85+i*.1),col));
+requestAnimationFrame(draw)}requestAnimationFrame(draw)})();
+</script>
 <div id="app"></div>
 <div id="hud" hidden>
   <div class="hud" id="tl"><button id="pbtn">Ⅱ</button> <button id="cbtn" aria-label="Change camera">🎥 Chase</button><div class="pill">Overtakes <span id="over">0</span></div><div class="pill">Damage <span id="crash">0/5</span></div></div>
