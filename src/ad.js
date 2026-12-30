@@ -1,17 +1,22 @@
 // Ad destination is managed remotely in public/ad-config.json.
 import * as sfx from './sfx.js';
 export let AD_URL = '';
-const SKIP_AFTER = 15, PER_DAY = 5, LOAD_TIMEOUT = 18000, LOAD_SETTLE = 3500;
+const SKIP_AFTER = 15, PER_DAY = 5, LOAD_TIMEOUT = 14000, LOAD_SETTLE = 450;
+let adUrlPromise = null;
 
-async function loadAdUrl() {
+function loadAdUrl() {
+  if (adUrlPromise) return adUrlPromise;
+  adUrlPromise = (async () => {
   try {
     // Resolve from the game page so GitHub Pages project paths and receiver embeds work.
-    const response = await fetch(new URL('./ad-config.json', location.href), { cache: 'no-store' });
+    const response = await fetch(new URL('./ad-config.json', location.href), { cache: 'force-cache' });
     if (!response.ok) throw new Error('Ad configuration unavailable');
     const config = await response.json();
     AD_URL = config.enabled !== false && /^https:\/\//.test(config.url || '') ? config.url : '';
   } catch { AD_URL = ''; }
   return AD_URL;
+  })();
+  return adUrlPromise;
 }
 const $ = s => document.querySelector(s);
 const today = () => new Date().toDateString();
