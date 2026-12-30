@@ -12,6 +12,7 @@ const loadScene = () => {
 let starter;
 const autoStart = () => { clearInterval(starter); toGame({ cmd: 'autostart' }); starter = setInterval(() => toGame({ cmd: 'autostart' }), 500); };
 addEventListener('message', e => {
+  if (e.origin === location.origin && e.source === $('#game').contentWindow && e.data?.type === 'highway-rush-hud' && connection?.open) connection.send({ t: 'hud', ...e.data.hud });
   if (e.origin === location.origin && e.data?.type === 'highway-rush-state' && e.data.racing) clearInterval(starter);
 });
 const panel = open => {
