@@ -4,7 +4,7 @@ const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; 
 const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 export const AVATARS = ['🏁', '🏎️', '🔥', '⚡', '👑', '🦅', '🐺', '🚀'];
 const fill = u => {
-  for (const k of ['cash', 'races', 'wins', 'over', 'distance', 'bestTime', 'car', 'cam']) u[k] ||= 0;
+  for (const k of ['cash', 'coins', 'races', 'wins', 'over', 'distance', 'bestTime', 'car', 'cam']) u[k] ||= 0;
   u.history ||= []; u.avatar ||= AVATARS[0];
   return u;
 };
@@ -65,7 +65,7 @@ export async function signInWithGoogle(idToken, mode = 'login') {
   let u = users.find(x => x.id === remote.id);
   if (!u) {
     // Keep progress earned as a guest when the player creates their first online account.
-    const keepGuestProgress = !users.length || (guest.races || guest.cash || guest.wins);
+    const keepGuestProgress = !users.length || (guest.races || guest.cash || guest.coins || guest.wins);
     u = fill({
       ...(keepGuestProgress ? { ...guest, history: [...(guest.history || [])] } : {}),
       id: remote.id, name: (remote.name || remote.email?.split('@')[0] || 'DRIVER').slice(0, 14).toUpperCase(),
