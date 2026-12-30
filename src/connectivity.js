@@ -1,3 +1,4 @@
+import { pageMusic } from './music.js';
 const $ = s => document.querySelector(s);
 $('#back').onclick = () => { location.href = './'; };
 $('#receiver').onclick = () => { location.href = './controller.html?scan=1'; };
@@ -26,3 +27,5 @@ $('#room').addEventListener('input', () => {
 });
 const code = new URLSearchParams(location.search).get('room');
 if (code) $('#room').value = code.slice(0, 4).toUpperCase();
+
+pageMusic('connectivity');
