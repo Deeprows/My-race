@@ -14,6 +14,7 @@ import { makePolice } from './police.js';
 import { makeFx } from './fx.js';
 import { makeCareerMap } from './careermap.js';
 import * as sfx from './sfx.js';
+import { createMusic } from './music.js';
 import { makePhysics } from './physics.js';
 import { decorate } from './scenery.js';
 import { makeFinish } from './finish.js';
@@ -285,7 +286,7 @@ function pop(text) { const p = $('#pop'); p.textContent = text; p.classList.remo
 const impacts = [];
 function collisionImpact(x, z, heavy = false, loud = true) { // loud: only when a player's car is involved
   fx.spark(x, z);
-  if (loud) sfx.crash(heavy);
+  if (loud) { sfx.crash(heavy); replay.sound(heavy); }
   const group = new THREE.Group(); group.position.set(x, 0.9, z); scene.add(group);
   const sparks = new THREE.Group(); group.add(sparks);
   const sparkMat = new THREE.MeshBasicMaterial({ color: 0xffc34d, transparent: true });
@@ -364,6 +365,8 @@ const police = makePolice(scene, { makeCar, lanes: LANES, siren: sfx.siren, fram
 let restore = [];
 const replay = makeReplay({
   scene, camera, trackX, trackY, canvas: renderer.domElement, player: () => player,
+  sfx: { crash: sfx.crash, engine: speed => sfx.engine(speed, speed > 0, false), quiet: sfx.quiet },
+  audioTrack: () => recordOut?.stream.getAudioTracks()[0]?.clone(),
   cars: () => [player, ...bots.map(b => b.mesh), ...traffic.map(t => t.mesh), ...[...remote.values()].map(r => r.mesh), ...police.meshes()],
   stage(p) { // keep road, sky and sunlight around the replayed car
     for (const t of tiles) {
@@ -530,18 +533,29 @@ const readInput = () => ({
 });
 
 // ---------- audio ----------
-let audioKey = '', osc, vol, ac, lastBeep = 0, endTimer, musicSource, musicGain;
+let audioKey = '', osc, vol, ac, lastBeep = 0, endTimer, music, musicGain, recordOut;
+// Which page is on screen. The pause menu counts as part of the race, so pausing keeps the song.
+function pageName() {
+  if (replay.active) return 'replay';
+  const open = [...document.querySelectorAll('.ov:not([hidden])')].map(el => el.id).filter(id => id !== 'menu' && id !== 'pause');
+  if (open.length) return open[open.length - 1];
+  return G.mode === 'race' || G.mode === 'count' || G.mode === 'paused' ? 'race' : 'home';
+}
 function syncAudioSettings() {
   if (!ac || !musicGain) return;
-  const s = settings(), racing = (G.mode === 'race' || G.mode === 'count') && $('#pause').hidden;
-  const target = s.musicEnabled ? (s.musicVolume / 100) * (racing ? 0.35 : 1) * 0.72 : 0;
-  const key = `${target}|${ac.state}|${musicSource?.paused}`;
+  const s = settings(), racing = (G.mode === 'race' || G.mode === 'count') && $('#pause').hidden && !replay.active;
+  const level = s.musicEnabled ? (s.musicVolume / 100) * 0.72 : 0;
+  const target = level * (racing ? 0.35 : 1);
+  // On the TV pairing screen that page plays the music, so the game behind it stays quiet.
+  const covered = tvReceiverMode && window.parent !== window && window.parent.document.querySelector('#pair')?.hidden === false;
+  if (covered || document.hidden) music.pause(); else { music.show(pageName()); music.resume(); }
+  const key = `${target}|${ac.state}`;
   if (key === audioKey) return;
   audioKey = key;
   musicGain.gain.cancelScheduledValues(ac.currentTime);
   musicGain.gain.setTargetAtTime(target, ac.currentTime, 0.18);
+  try { localStorage.setItem('hr_music_level', level); } catch {}
   if (ac.state === 'suspended' && s.musicEnabled) ac.resume().catch(() => {});
-  if (musicSource && s.musicEnabled && musicSource.paused) musicSource.play().catch(() => {});
 }
 function saveSettings() { save.settings = { ...settings() }; persist(); syncAudioSettings(); }
 function initAudio() { // a TV browser without full audio support must never block the race
@@ -553,25 +567,25 @@ function setupAudio() {
   osc = true;
   sfx.initSfx(ac, () => (settings().sfxEnabled ? settings().sfxVolume / 100 : 0));
   musicGain = ac.createGain(); musicGain.gain.value = 0; musicGain.connect(ac.destination);
-  musicSource = new Audio(`${import.meta.env.BASE_URL}audio/race-music.mp3`);
-  musicSource.loop = true; musicSource.preload = 'auto';
-  const trackNode = ac.createMediaElementSource(musicSource);
-  trackNode.connect(musicGain);
-  musicSource.play().catch(() => {});
+  music = createMusic(ac, musicGain);
+  try { // a copy of everything you hear, for saved replay clips
+    recordOut = ac.createMediaStreamDestination(); musicGain.connect(recordOut); sfx.tapInto(recordOut);
+  } catch (e) { console.warn('Clip sound unavailable', e); }
+  setInterval(syncAudioSettings, 200); // follows page changes, also while paused
   syncAudioSettings();
 }
 // Start the soundtrack as the app opens (the Android app allows it). A web browser
 // blocks autoplay, so there the first tap or key press starts it.
 initAudio();
 for (const type of ['pointerdown', 'keydown']) document.addEventListener(type, () => {
-  if (!osc || ac.state === 'suspended' || musicSource?.paused) { audioKey = ''; initAudio(); }
+  if (!osc || ac.state === 'suspended' || music?.waiting) { audioKey = ''; initAudio(); }
 });
 
 sfx.bindUi();
 // No sound or music while the app is in the background.
 document.addEventListener('visibilitychange', () => {
   if (!ac) return;
-  if (document.hidden) { musicSource?.pause(); ac.suspend().catch(() => {}); } else { ac.resume().catch(() => {}); syncAudioSettings(); }
+  if (document.hidden) { music?.pause(); ac.suspend().catch(() => {}); } else { ac.resume().catch(() => {}); syncAudioSettings(); }
 });
 
 // ---------- game loop ----------
@@ -1080,7 +1094,7 @@ const draw = () => { if (perf.now.bloom) composer.render(); else renderer.render
 let last = performance.now();
 renderer.setAnimationLoop(now => {
   const real = (now - last) / 1000; let dt = Math.min(real, 0.1); last = now;
-  if (replay.active) { sfx.quiet(); bend.value = 0; replay.render(Math.min(real, 0.1)); draw(); replay.capture(); return; }
+  if (replay.active) { bend.value = 0; replay.render(Math.min(real, 0.1)); draw(); replay.capture(); return; }
   perf.frame(real, G.mode === 'race');
   // Slow phones get two small steps instead of slow motion, so the race keeps real-time speed.
   if (G.mode === 'paused') sfx.quiet(); else if (dt > 0.05) { update(dt / 2); update(dt / 2); } else update(dt);
