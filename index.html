@@ -212,36 +212,6 @@ body{position:fixed;top:0;left:100dvw;width:100dvh;height:100dvw;transform:rotat
 .career-progress{height:9px;background:#ffffff20;border-radius:9px;overflow:hidden}
 .career-progress i{display:block;height:100%;background:linear-gradient(90deg,#ffb52e,#43d5ff)}
 </style>
-<style>
-
-
-#boot-screen{position:fixed;inset:0;z-index:100000;overflow:hidden;color:#f4f5f7;font-family:"Chakra Petch",system-ui,sans-serif;background:radial-gradient(ellipse 55% 45% at 68% 62%,#ffb62726,transparent 70%),radial-gradient(ellipse 50% 40% at 8% 0,#ff3d6e1f,transparent 70%),linear-gradient(#05060a 0 55%,#10131c 72%,#05060a)}
-#boot-screen canvas{position:absolute;inset:0;width:100%;height:100%}
-#boot-screen canvas#boot-race{transition:opacity .5s}
-#boot-screen.hero #boot-race{opacity:0}
-.boot-lines{position:absolute;inset:0;overflow:hidden}
-.boot-lines i{position:absolute;right:-40%;height:2px;width:30%;background:linear-gradient(90deg,transparent,#ffffff55,transparent);animation:bootDash 1.4s linear infinite}
-.boot-lines i:nth-child(1){top:22%}
-.boot-lines i:nth-child(2){top:41%;animation-delay:-.5s}
-.boot-lines i:nth-child(3){top:76%;animation-delay:-.9s;background:linear-gradient(90deg,transparent,#ffc92888,transparent)}
-.boot-title{position:absolute;z-index:1;left:max(calc(6 * var(--vw)),env(safe-area-inset-left));top:calc(10 * var(--vh));margin:0;font:italic 700 clamp(34px,min(calc(14 * var(--vh)),calc(11 * var(--vw))),104px)/.9 "Chakra Petch",system-ui,sans-serif;letter-spacing:-.01em;animation:bootIn .7s ease-out both}
-.boot-title span{display:block;font-size:1.45em;background:linear-gradient(#fff3a6,#ffc928 45%,#ff6b19);-webkit-background-clip:text;background-clip:text;color:transparent;padding-right:.12em}
-.boot-title small{display:block;margin-top:1.1em;font:600 clamp(10px,calc(3 * var(--vh)),14px)/1 system-ui,sans-serif;letter-spacing:.42em;color:#aeb3bf}
-.boot-foot{position:absolute;z-index:1;left:max(calc(6 * var(--vw)),env(safe-area-inset-left));right:max(calc(6 * var(--vw)),env(safe-area-inset-right));bottom:max(calc(7 * var(--vh)),env(safe-area-inset-bottom))}
-.boot-foot p{display:flex;justify-content:space-between;margin:0 0 10px;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#aeb3bf}
-.boot-foot em{font-style:normal}
-.boot-foot b{color:#ffc928;font-variant-numeric:tabular-nums}
-.boot-track{height:6px;background:#ffffff1a;transform:skewX(-30deg);overflow:hidden}
-.boot-track i{display:block;width:100%;height:100%;transform-origin:0 50%;transform:scaleX(.04);transition:transform .35s ease-out;background:linear-gradient(90deg,#ff6b19,#ffc928)}
-#boot-screen.quick .boot-title,#boot-screen.quick .boot-lines{display:none}
-#boot-screen.quick .boot-foot{right:auto;left:max(14px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));width:190px}
-#boot-screen.quick .boot-foot p{font-size:11px;letter-spacing:.02em;text-transform:none}
-#boot-screen.quick .boot-foot em{font-size:0}
-#boot-screen.quick .boot-foot em::after{content:"Loading menu";font-size:11px}
-@keyframes bootIn{from{opacity:0;transform:translateX(-24px)}}
-@keyframes bootDash{to{transform:translateX(calc(-180 * var(--vw)))}}
-@media(prefers-reduced-motion:reduce){.boot-title{animation:none}.boot-lines{display:none}}
-</style>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,600;0,700;1,700&display=swap" rel="stylesheet">
 <style>
 :root{--amber:#ffb627;--red:#ff3d6e;--cyan:#3ee6ff;--glass:linear-gradient(155deg,#1c2350ee,#0a0d22f2);--edge:#8ea2ff33}
@@ -265,36 +235,9 @@ body #login .lg-field{border-radius:12px;border:1px solid var(--edge)}
 body #end.ov .panel{border-radius:20px}
 body .lb-row,body .h-row{border-radius:10px}
 </style>
-<link rel="stylesheet" href="./src/ui.css">
-<link rel="dns-prefetch" href="//budgetezy.org">
-<link rel="preconnect" href="https://budgetezy.org" crossorigin>
-<link rel="icon" href="./icon.png">
+<link rel="stylesheet" href="/src/ui.css">
 </head>
 <body>
-<div id="boot-screen" role="status" aria-label="Loading Highway Rush"><div class="boot-lines" aria-hidden="true"><i></i><i></i><i></i></div><canvas></canvas><canvas id="boot-race" aria-hidden="true"></canvas><h1 class="boot-title">HIGHWAY<span>RUSH</span><small>3D STREET RACING</small></h1><div class="boot-foot"><p><em>Warming up the engine</em><b>0%</b></p><div class="boot-track"><i></i></div></div></div>
-<script>
-// The full opening page plays once per session; later visits show only the progress bar while the cars load.
-try{if(sessionStorage.getItem('hr_booted'))document.querySelector('#boot-screen').classList.add('quick');else sessionStorage.setItem('hr_booted','1')}catch{}
-</script>
-<script>
-// Lightweight race drawn while loading: no downloads, so the screen is never blank.
-(()=>{const c=document.getElementById('boot-race'),g=c.getContext('2d');if(!g||new URLSearchParams(location.search).has('tv'))return;
-const cars=[['#ff2d46',.00,.9],['#3ee6ff',.34,1.4],['#ffc928',.67,1.15]];
-function car(x,y,s,col){g.save();g.translate(x,y);g.scale(s,s);
-g.strokeStyle='#ffffff40';g.lineWidth=3;for(let i=0;i<3;i++){g.beginPath();g.moveTo(-70-i*14,-22+i*9);g.lineTo(-120-i*22,-22+i*9);g.stroke()}
-g.fillStyle=col;g.beginPath();g.moveTo(-60,-8);g.lineTo(-52,-24);g.lineTo(-30,-24);g.lineTo(-10,-40);g.lineTo(24,-38);g.lineTo(42,-22);g.lineTo(64,-16);g.lineTo(66,-2);g.lineTo(-60,-2);g.fill();
-g.fillStyle='#0b1022';g.beginPath();g.moveTo(-18,-24);g.lineTo(-6,-35);g.lineTo(21,-34);g.lineTo(34,-23);g.fill();
-g.fillStyle='#fff6be';g.fillRect(56,-15,9,6);
-for(const w of[-36,42]){g.fillStyle='#08080c';g.beginPath();g.arc(w,-2,14,0,7);g.fill();g.strokeStyle='#aab';g.lineWidth=2;const a=performance.now()/40;g.beginPath();g.moveTo(w-8*Math.cos(a),-2-8*Math.sin(a));g.lineTo(w+8*Math.cos(a),-2+8*Math.sin(a));g.stroke()}
-g.restore()}
-function draw(t){if(!c.isConnected)return;const d=Math.min(devicePixelRatio||1,2),W=c.clientWidth,H=c.clientHeight;
-if(c.width!==W*d||c.height!==H*d){c.width=W*d;c.height=H*d}g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,W,H);t/=1000;
-const top=H*.46,h=H*.32;g.fillStyle='#141826';g.fillRect(0,top,W,h);
-for(let x=-(t*520%80);x<W;x+=80){g.fillStyle='#ff3d6e';g.fillRect(x,top-5,40,5);g.fillRect(x,top+h,40,5);g.fillStyle='#ffffff55';g.fillRect(x,top+h/3,40,3);g.fillRect(x,top+h*2/3,40,3)}
-const s=Math.min(W/760,H/360,1.5);
-cars.forEach(([col,p,f],i)=>car(W*(.5+.33*Math.sin(t*f+p*6.3)),top+h*(i+.82)/3,s*(.85+i*.1),col));
-requestAnimationFrame(draw)}requestAnimationFrame(draw)})();
-</script>
 <div id="app"></div>
 <div id="hud" hidden>
   <div class="hud" id="tl"><button id="pbtn">Ⅱ</button> <button id="cbtn" aria-label="Change camera">🎥 Chase</button><div class="pill">Overtakes <span id="over">0</span></div><div class="pill">Damage <span id="crash">0/5</span></div></div>
@@ -314,8 +257,8 @@ requestAnimationFrame(draw)}requestAnimationFrame(draw)})();
 <path d="M30 154H336L326 166H20Z" fill="#070a12"/><path d="M36 160H320" stroke="#ffd21f" stroke-width="3" stroke-dasharray="26 14"/>
 </svg></h1>
   <div class="sheets">
-<div class="sheet" id="sh-career" hidden><div class="sheet-head"><button class="sec" data-close aria-label="Back">‹</button><b>My career</b></div><button id="careerBtn" class="sec">📈 Progress &amp; challenges</button><button id="leaderboardBtn" class="sec">🏆 Leaderboard</button></div>
-<div class="sheet" id="sh-friends" hidden><div class="sheet-head"><button class="sec" data-close aria-label="Back">‹</button><b>PLAYER VS PLAYER</b></div><button id="host" class="sec">Create room</button><div class="row"><input id="code" maxlength="4" placeholder="CODE" aria-label="Room code"><button id="join" class="sec">Join</button></div><button id="go" hidden>Start multiplayer race</button></div>
+<div class="sheet" id="sh-career" hidden><div class="sheet-head"><b>My career</b><button class="sec" data-close aria-label="Close">✕</button></div><button id="careerBtn" class="sec">📈 Progress &amp; challenges</button><button id="leaderboardBtn" class="sec">🏆 Leaderboard</button></div>
+<div class="sheet" id="sh-friends" hidden><div class="sheet-head"><b>Play with friends</b><button class="sec" data-close aria-label="Close">✕</button></div><button id="host" class="sec">Create room</button><div class="row"><input id="code" maxlength="4" placeholder="CODE" aria-label="Room code"><button id="join" class="sec">Join</button></div><button id="go" hidden>Start multiplayer race</button></div>
 <div id="msg" aria-live="polite"></div>
   </div>
   <div class="hm-info"><div id="showcase"></div><div id="spec" hidden></div><div id="stats"></div></div>
@@ -323,7 +266,7 @@ requestAnimationFrame(draw)}requestAnimationFrame(draw)})();
     <button id="car">Garage</button>
     <button id="setupBtn">Race setup</button>
     <button data-open="career">Career</button>
-    <button data-open="friends">PvP Race</button>
+    <button data-open="friends">Friends</button>
     <button id="settingsBtn">Settings</button>
   </nav>
   <button id="solo">Start race</button>
@@ -350,7 +293,7 @@ requestAnimationFrame(draw)}requestAnimationFrame(draw)})();
   <footer class="st-foot"><span>Saved on this device</span><button id="settingsReset">Reset defaults</button><button id="settingsDone">Done</button></footer>
 </div>
 <div class="ov" id="garage" hidden>
-  <header class="bar"><button id="gBack" class="back">Back</button><button id="openArmoury" class="armoury-top">⚔ ARMOURY</button><h2 id="carName"></h2><b id="gCash"></b></header>
+  <header class="bar"><button id="gBack" class="back">Back</button><h2 id="carName"></h2><b id="gCash"></b></header>
   <section class="gr-perf" aria-label="Performance"><div id="carStats"></div></section>
   <section class="gr-kit" aria-label="Paint and equipment">
     <div id="garagePaint" aria-label="Car paint colours"></div>
@@ -359,17 +302,6 @@ requestAnimationFrame(draw)}requestAnimationFrame(draw)})();
   </section>
   <div class="gr-actions"><button id="gAd" hidden></button><button id="carDone"></button></div>
   <div class="gr-strip"><button id="prevCar" aria-label="Previous car">‹</button><div id="carList"></div><button id="nextCar" aria-label="Next car">›</button></div>
-</div>
-<div class="ov" id="armoury" hidden>
-  <header class="bar"><button id="armouryBack" class="back">‹ Garage</button><h2>ARMOURY &amp; SKILLS</h2><b id="armCash"></b></header>
-  <p class="arm-intro">Spend race coins to unlock equipment for your next run. Purchases are saved to your driver profile.</p>
-  <div class="arm-grid">
-    <article class="arm-item"><b>🔫 Twin-barrel blaster</b><p>Unlocks the in-game blaster. Hit rival cars in online races; collect red crates for ammo.</p><strong>1,200 coins</strong><button data-arm="gun">Unlock blaster</button></article>
-    <article class="arm-item"><b>📦 Ammo pack</b><p>Start each race with 3 shots instead of 1.</p><strong>2,200 coins</strong><button data-arm="extraAmmo">Buy ammo pack</button></article>
-    <article class="arm-item"><b>⚡ Nitro starter</b><p>Begin each race with a larger nitro reserve.</p><strong>1,800 coins</strong><button data-arm="nitroStart">Unlock nitro starter</button></article>
-    <article class="arm-item"><b>🪙 Coin multiplier</b><p>Earn 25% more cash from race rewards.</p><strong>3,000 coins</strong><button data-arm="coinBonus">Unlock coin magnet</button></article>
-  </div>
-  <p id="armNote" role="status">Choose an upgrade to purchase it.</p>
 </div>
 <div id="fx"></div>
 <div class="ov" id="leaderboard" hidden>
@@ -391,19 +323,22 @@ requestAnimationFrame(draw)}requestAnimationFrame(draw)})();
     <ul><li>🏆 Climb the leaderboard</li><li>📊 Keep your driving history</li><li>⚔️ Challenge other drivers</li></ul>
   </div>
   <div class="lg-card">
-    <div class="lg-head" style="justify-content:flex-start;gap:10px"><button id="lgClose" class="sec" aria-label="Back">‹</button><h2 id="lgTitle">Sign in</h2></div>
-    <div id="googleAuthBtn" style="display:flex;justify-content:center;min-height:44px;margin:6px 0"></div>
-    <div class="lg-note">Sign up or sign in with your Gmail account</div>
+    <div class="lg-head"><h2 id="lgTitle">Create your driver</h2><button id="lgClose" class="sec" aria-label="Close">✕</button></div>
+    <div class="lg-tabs"><button id="tabNew">New driver</button><button id="tabIn" class="sec">Sign in</button></div>
+    <div id="googleAuthBtn" style="display:flex;justify-content:center;min-height:42px;margin:2px 0"></div>
+    <div class="lg-note">Continue securely with your Google account</div>
+    <label class="lg-field">🏎️<input id="uname" maxlength="14" placeholder="Driver name" autocomplete="off" aria-label="Driver name"></label>
+    <label class="lg-field">🔒<input id="pin" type="password" inputmode="numeric" maxlength="4" placeholder="4-digit PIN" autocomplete="off" aria-label="PIN"><button id="eye" type="button" aria-label="Show PIN">👁</button></label>
     <div id="err"></div>
+    <button id="auth">Create account  →</button>
     <button id="guest" class="sec">Play as guest</button>
-    <div class="lg-note">Guests can play, but only Gmail accounts get a driver profile.</div>
+    <div class="lg-note">Google verifies your driver identity. Guest and local accounts remain available.</div>
   </div>
 </div>
 <div class="ov" id="profile" hidden>
   <div class="pf-col">
-    <div class="pf-row" style="flex:none"><button id="pfBack" class="sec">‹ Back</button><button id="pfAvatar" class="sec">Edit profile</button><button id="pfOut" class="sec">Log out</button></div>
+    <div class="pf-row" style="flex:none"><button id="pfBack" class="sec">‹ Back</button><button id="pfAvatar" class="sec">Change avatar</button><button id="pfOut" class="sec">Log out</button></div>
     <div class="pf-id"><span id="pfFace"></span><div><h2 id="pfName"></h2><div id="pfSub"></div></div></div>
-    <p id="pfBio"></p>
     <div id="pfStats"></div>
   </div>
   <div class="pf-col">
@@ -414,20 +349,14 @@ requestAnimationFrame(draw)}requestAnimationFrame(draw)})();
   </div>
 </div>
 <div class="ov" id="career" hidden><div class="panel career-panel"><div class="g-head"><button id="careerClose" class="sec">‹ Back</button><span class="lb-tag">DRIVER PROGRESSION</span></div><h2>Career & Challenges</h2><div id="careerStats"></div></div></div>
-<div class="ov" id="pause" hidden><button class="navback" id="pauseBack" aria-label="Back to race">‹ Back</button><div class="panel"><div class="brandline">RACE PAUSED</div><h1>Take a breather</h1><button id="resume">Resume Race</button><button data-replay class="sec">▶ Watch replay</button><button id="quit" class="sec">Main Menu</button></div></div>
-<div id="end" hidden>
-  <header><button class="navback" id="endBack" aria-label="Back to main menu">‹ Back</button><h1 id="etitle"></h1><time id="etime"></time></header>
-  <div class="rs-body">
-    <section class="rs-order" aria-label="Standings"><ol id="res"></ol><p id="enote"></p></section>
-    <section class="rs-run" aria-label="Your race"><div id="estats"></div><div id="ecash"></div></section>
-  </div>
-  <footer><button data-replay>▶ Watch replay</button><button id="ad2x">Double your cash</button><button id="menu2">Main menu</button><button id="retry">Race again</button></footer>
-</div>
+<div class="ov" id="pause" hidden><div class="panel"><div class="brandline">RACE PAUSED</div><h1>Take a breather</h1><button id="resume">Resume Race</button><button id="quit" class="sec">Main Menu</button></div></div>
+<div class="ov" id="end" hidden><div class="panel"><div class="brandline">RACE RESULTS</div><h1 id="etitle"></h1><div id="podium"></div><div id="estats"></div><div id="res"></div>
+  <button id="ad2x">Double your cash</button><button id="retry">Race again</button><button id="menu2" class="sec">Main Menu</button></div></div>
 <div id="ad" hidden>
   <div class="ad-bar"><button id="adClose" class="sec" aria-label="Close without reward">✕</button><span id="adTitle"></span><button id="adOpen" class="sec">Open page ↗</button><button id="adSkip" disabled></button></div>
   <iframe id="adFrame" title="Advertisement" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"></iframe>
 </div>
 <div id="toast" hidden></div>
-<script type="module" src="./src/main.js"></script>
+<script type="module" src="/src/main.js"></script>
 </body>
 </html>

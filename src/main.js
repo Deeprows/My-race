@@ -1,4 +1,3 @@
-import { bootShown } from './boot.js';
 import * as THREE from 'three';
 import { dressCoast, makeSky, makeMountains } from './coast.js';
 import { skyReflections, makeComposer, skies, loadSkies } from './real.js';
@@ -8,37 +7,29 @@ import { addTrees } from './trees.js';
 import { addFlowers } from './flowers.js';
 import { loadModels, loadCar, loadGarageCars, CAR_MODELS } from './models.js';
 import { makeCar, spinCar, makeTile, fillHill, CAR_LEN, TILE } from './assets.js';
-import { GARAGE, RIVALS, SPEED, driveRival, makeCrowd, confetti } from './race.js';
+import { GARAGE, RIVALS, driveRival, makeCrowd, confetti } from './race.js';
 import { makePowerups } from './powerups.js';
 import { makePolice } from './police.js';
 import { makeFx } from './fx.js';
 import { makeCareerMap } from './careermap.js';
 import * as sfx from './sfx.js';
-import { makePhysics } from './physics.js';
 import { decorate } from './scenery.js';
 import { makeFinish } from './finish.js';
 import { current, persist } from './account.js';
 import { initSocial } from './social.js';
 import { showAd, toast } from './ad.js';
 import { initGarage, carStats } from './garage.js';
-import { initArmoury } from './armoury.js';
-import { initShop } from './shop.js';
-import { WEAPONS, owned, makeMines } from './weapons.js';
 import { carThumb, clearThumbs } from './thumbs.js';
 import { initSettingsUI } from './settingsui.js';
-import { makePerf, isWeakGpu } from './perf.js';
 import { makeShowroom } from './showroom.js';
 import { enrich } from './realism.js';
-import { makeReplay } from './replay.js';
-import './loader.js';
 import { makeGun, addBarrels, MAX_AMMO, CRATE_AMMO, RANGE } from './gun.js';
 
 const $ = s => document.querySelector(s);
-const physics = makePhysics();
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const fmt = t => String((t / 60) | 0).padStart(2, '0') + ':' + String(t % 60 | 0).padStart(2, '0');
 const rng = seed => { let s = seed >>> 0; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; };
-const ROAD_W = 16, LANES = [-6, -2, 2, 6], LANE_V = [26, 33, 40, 47];
+const ROAD_W = 16, LANES = [-6, -2, 2, 6], LANE_V = [22, 28, 34, 40];
 // Shared track frame: a smooth canyon-style S-bend with rolling elevation.
 // Physics remains in track-local coordinates; every rendered object is mapped into this frame.
 const trackX = z => 18 * Math.sin(z / 520) + 5 * Math.sin(z / 230);
@@ -48,7 +39,7 @@ const trackFrame = z => {
   const dy = 5 / 310 * Math.cos(z / 310) + 2 / 150 * Math.cos(z / 150);
   return { x: trackX(z), y: trackY(z), yaw: Math.atan(dx), pitch: -Math.atan(dy) };
 };
-const TILES = 10, GOAL = 3000, MAXV = 75 * SPEED, LIVES = { easy: 7, normal: 5, hard: 4, expert: 3 };
+const TILES = 10, GOAL = 3000, MAXV = 75, LIVES = { easy: 7, normal: 5, hard: 4, expert: 3 };
 let MAX_CRASH = 5;
 const RAM = { easy: 0, normal: 0.35, hard: 0.8, expert: 1.4 }; // rival attacks per second when alongside
 const COLORS = [0xd01818, 0x1f6fe0, 0x20a040, 0xf2c200, 0xeeeeee, 0x222222, 0xff7a00, 0x18b5d6];
@@ -71,38 +62,29 @@ const myCar = () => carStats(save); // includes upgrades
 // ---------- renderer, sky, light ----------
 const rotated = matchMedia('(orientation: portrait) and (pointer: coarse)'); // same query as the CSS
 const viewW = () => rotated.matches ? innerHeight : innerWidth, viewH = () => rotated.matches ? innerWidth : innerHeight;
-// Smoothing is costly and fixed at start-up, so low-memory phones go without it.
-const renderer = new THREE.WebGLRenderer({ antialias: (navigator.deviceMemory || 4) > 3, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(viewW(), viewH());
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 function detectGraphicsTier(r) {
   const gl = r.getContext(), memory = navigator.deviceMemory || 4, cores = navigator.hardwareConcurrency || 4;
   const maxTexture = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 2048;
   const maxRenderbuffer = gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) || 2048;
   const dpr = Math.min(devicePixelRatio || 1, 2), pixels = innerWidth * innerHeight * dpr * dpr;
   const score = (memory >= 8 ? 2 : memory >= 4 ? 1 : 0) + (cores >= 8 ? 2 : cores >= 4 ? 1 : 0) + (maxTexture >= 8192 ? 2 : maxTexture >= 4096 ? 1 : 0) + (maxRenderbuffer >= 8192 ? 1 : 0) - (pixels > 5000000 ? 1 : 0);
-  const info = gl.getExtension('WEBGL_debug_renderer_info');
-  if (isWeakGpu(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '')) return 'low';
-  // Phones start one level lighter and climb only if the frame rate allows.
-  return score >= 5 && !matchMedia('(pointer: coarse)').matches ? 'high' : score >= 2 ? 'medium' : 'low';
+  return score >= 5 ? 'high' : score >= 2 ? 'medium' : 'low';
 }
 const AUTO_GRAPHICS_TIER = detectGraphicsTier(renderer);
-let composer = null; // bloom pipeline, built only on phones that can afford it
-function applyLevel(q) {
-  const ratio = Math.min(q.ratio, devicePixelRatio || 1);
-  renderer.setPixelRatio(ratio);
-  dl.castShadow = q.shadow > 0;
-  if (q.shadow && dl.shadow.mapSize.x !== q.shadow) { dl.shadow.mapSize.setScalar(q.shadow); dl.shadow.map?.dispose(); dl.shadow.map = null; }
-  if (q.bloom) {
-    composer ||= makeComposer(renderer, scene, camera, viewW(), viewH(), 'medium');
-    composer.setPixelRatio(ratio); composer.setSize(viewW(), viewH());
-  }
-  thinPlants(); applyConditions();
-  renderer.domElement.dataset.graphicsTier = perf.level;
+function applyGraphicsQuality() {
+  const requested = settings().graphicsQuality || 'auto';
+  const q = requested === 'auto' ? AUTO_GRAPHICS_TIER : requested;
+  const ratio = q === 'low' ? 1 : q === 'medium' ? 1.35 : Math.min(devicePixelRatio || 1, 2);
+  renderer.setPixelRatio(Math.min(ratio, devicePixelRatio || 1));
+  renderer.shadowMap.enabled = true;
+  dl.shadow.mapSize.setScalar(q === 'high' ? 2048 : q === 'medium' ? 1024 : 512);
+  dl.shadow.needsUpdate = true;
+  renderer.domElement.dataset.graphicsTier = q;
 }
-const perf = makePerf(AUTO_GRAPHICS_TIER, applyLevel);
-const applyGraphicsQuality = () => perf.choose(settings().graphicsQuality || 'auto');
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.1; // film-like highlights
 $('#app').appendChild(renderer.domElement);
 const scene = new THREE.Scene();
@@ -159,6 +141,7 @@ dl.castShadow = true; dl.shadow.mapSize.set(2048, 2048); dl.shadow.bias = -0.000
 Object.assign(dl.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 200 });
 scene.add(dl, dl.target);
 
+const composer = makeComposer(renderer, scene, camera, viewW(), viewH(), AUTO_GRAPHICS_TIER);
 // ---------- road tiles (theme: desert | city) ----------
 let theme = 'coast', tiles = [];
 let weather = 'clear', timeOfDay = 'day';
@@ -171,13 +154,12 @@ function applyConditions() {
   const fogHex = night ? 0x111a2b : sunset ? 0x6d5260 : base[0];
   scene.fog.color.setHex(weather === 'fog' ? (night ? 0x293142 : 0xb7c0c8) : weather === 'rain' ? (night ? 0x182332 : 0x9baebd) : fogHex);
   scene.fog.near = weather === 'fog' ? 35 : weather === 'rain' ? 65 : 120;
-  scene.fog.far = Math.min(weather === 'fog' ? 250 : weather === 'rain' ? 430 : 700, perf.now.view); // haze hides the shorter road
-  scene.fog.near = Math.min(scene.fog.near, scene.fog.far * 0.35);
+  scene.fog.far = weather === 'fog' ? 250 : weather === 'rain' ? 430 : 700;
   dl.intensity = night ? 0.38 : sunset ? 1.25 : 3.2;
   dl.color.setHex(night ? 0x9bbcff : sunset ? 0xffa16b : base[1]);
   hemi.intensity = night ? 0.32 : sunset ? 0.8 : 0.9;
   rainPoints.visible = weather === 'rain';
-  if (player?.userData?.headlights) player.userData.headlights.forEach(l => { l.intensity = night ? 28 : 0; l.visible = night && perf.level > 0; });
+  if (player?.userData?.headlights) player.userData.headlights.forEach(l => { l.intensity = night ? 28 : 0; });
 }
 const rainPositions = new Float32Array(260 * 3);
 for (let i = 0; i < 260; i++) { rainPositions[i * 3] = (Math.random() - 0.5) * 38; rainPositions[i * 3 + 1] = Math.random() * 26 - 5; rainPositions[i * 3 + 2] = -Math.random() * 55; }
@@ -196,11 +178,7 @@ function buildTiles(th) {
   theme = th; scene.fog.color.setHex(LOOK[th][0]); dl.color.setHex(LOOK[th][1]); for (const t of tiles) scene.remove(t);
   applySky(th);
   tiles = Array.from({ length: TILES }, (_, i) => { const t = makeTile(th, i); th === 'coast' ? dressCoast(t, i) : decorate(t, th, i); addFlowers(t, th); addTrees(t, th); t.position.z = TILE - i * TILE; scene.add(t); fillHill(t); return t; });
-  if (perf.level >= 2) tiles.forEach(enrich);
-  thinPlants();
-}
-function thinPlants() { // fewer leaves and flowers on slower phones
-  for (const t of tiles) t.traverse(o => { if (o.isInstancedMesh) { o.userData.full ??= o.count; o.userData.cast ??= o.castShadow; o.count = Math.round(o.userData.full * perf.now.plants); o.castShadow = o.userData.cast && perf.level === 3; } });
+  if (settings().graphicsQuality !== 'low') tiles.forEach(enrich);
 }
 buildTiles('city');
 
@@ -257,8 +235,8 @@ function addRaceNumber(car) {
   const canvas = document.createElement('canvas'); canvas.width = 256; canvas.height = 256;
   const ctx = canvas.getContext('2d'); const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: true, depthWrite: false });
-  const badge = new THREE.Sprite(material); badge.scale.set(0.56, 0.56, 1); badge.position.set(0, 1.92, 0);
+  const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false, depthWrite: false });
+  const badge = new THREE.Sprite(material); badge.scale.set(1.05, 1.05, 1); badge.position.set(0, 3.15, 0);
   badge.renderOrder = 20; car.add(badge); car.userData.raceNumber = { canvas, ctx, texture, badge, value: null };
 }
 function setRaceNumber(car, number) {
@@ -276,7 +254,7 @@ function trafficCar(t) {
   const mesh = makeCar(t.col, false, t.type);
   if (t.dir > 0) { // drives toward the player, so face it that way
     mesh.rotation.y = Math.PI;
-    for (const x of [-0.6, 0.6]) { const s = new THREE.Sprite(glareMat); s.position.set(x, 0.65, t.type === 'bus' || t.type === 'truck' ? -t.len / 2 - 0.1 : -2.5); s.scale.setScalar(1.3); mesh.add(s); }
+    for (const x of [-0.6, 0.6]) { const s = new THREE.Sprite(glareMat); s.position.set(x, 0.65, t.type === 'bus' ? -5.7 : t.type === 'truck' ? -7.2 : -2.5); s.scale.setScalar(1.3); mesh.add(s); }
   }
   return mesh;
 }
@@ -299,6 +277,8 @@ function collisionImpact(x, z, heavy = false) {
   const smoke = new THREE.Mesh(new THREE.SphereGeometry(heavy ? 0.7 : 0.48, 8, 7), smokeMat);
   smoke.scale.set(1, 0.65, 1); smoke.position.y = 0.15; group.add(smoke);
   impacts.push({ group, sparks, smoke, life: 0.55, max: 0.55 });
+  beep(heavy ? 78 : 115, heavy ? 0.34 : 0.22, 'sawtooth');
+  setTimeout(() => beep(heavy ? 430 : 620, 0.09, 'triangle'), 35);
 }
 function updateImpacts(dt) {
   for (let i = impacts.length - 1; i >= 0; i--) {
@@ -324,10 +304,10 @@ function buildWorld(seed) {
 }
 const tz = t => t.z0 + t.dir * t.v * G.T; // traffic is a pure function of race time, so every player sees the same cars
 function setPlayer(idx, k = myCar(), car = save.car) { if (player) scene.remove(player); const paintIndex = save.paint?.[car] ?? 0; const paintOwned = save.paintOwned?.[car] || [0]; const palette = [null, 0xe52b35, 0x1677ff, 0x75e044, 0x202638, 0xf1f2f4, 0xffbd32]; const paint = paintOwned.includes(paintIndex) ? palette[paintIndex] : null; player = makeCar(paint ?? k.color, true, k.type, true, k.name); addRaceNumber(player); if (save.gun) addBarrels(player); player.userData.headlights = [-0.62, 0.62].map(x => { const l = new THREE.PointLight(0xc9e0ff, 0, 58, 2); l.position.set(x, 1.05, -2.1); player.add(l); return l; }); scene.add(player); applyConditions(); }
-const gun = makeGun(scene, GOAL, LANES, trackFrame);
-const mines = makeMines(scene, trackFrame);
+const gun = makeGun(scene, GOAL, LANES);
 const powers = makePowerups(scene, LANES);
 buildWorld(7); setPlayer(0);
+// Refresh the showroom player once the detailed car assets are ready; the procedural car remains visible while loading.
 // ---------- home showroom ----------
 const SHOW = GARAGE.map((car, i) => ({ car, i })).filter(x => CAR_MODELS[x.car.name]).slice(0, 4);
 const studio = makeShowroom(renderer, n => {
@@ -344,59 +324,22 @@ const buildStudio = () => studio.build(SHOW.map(({ car, i }) => {
 $('#showcase').onclick = e => { const k = e.target.dataset.show; if (k !== undefined) studio.show(+k); };
 buildStudio();
 const showNewModels = () => { buildStudio(); clearThumbs(); if (!$('#garage').hidden) garage.refresh(); else if (G.mode === 'menu') setPlayer(G.idx); };
-// The branded boot screen is in index.html, so it appears before this module and 3D assets load.
-const cover = document.querySelector('#boot-screen');
-let bootFallback;
-const reveal = () => {
-  showNewModels();
-  if (!cover?.isConnected) return;
-  cover.querySelector('.boot-track i').style.transform = 'scaleX(1)';
-  cover.querySelector('.boot-foot b').textContent = '100%';
-  cover.style.transition = 'opacity .45s ease, transform .45s ease';
-  cover.style.opacity = '0'; cover.style.transform = 'scale(1.025)';
-  clearTimeout(bootFallback);
-  setTimeout(() => cover.remove(), 480);
-};
-if (cover) bootFallback = setTimeout(reveal, 20000); // safety fallback for slow or unavailable model downloads
-Promise.all([loadModels(), loadCar(GARAGE[save.car || 0]?.name), ...SHOW.map(x => loadCar(x.car.name))]).finally(() => bootShown.then(reveal)).then(() => { return loadGarageCars(showNewModels); }).catch(err => console.warn('Car model loading failed.', err));
+Promise.all([loadModels(), loadCar(GARAGE[save.car || 0]?.name)]).finally(showNewModels).then(() => { return loadGarageCars(showNewModels); }).catch(err => console.warn('Car model loading failed; using built-in cars.', err));
 
-const police = makePolice(scene, { makeCar, lanes: LANES, siren: sfx.siren, frame: z => trackFrame(z) });
-let restore = [];
-const replay = makeReplay({
-  scene, camera, trackX, trackY, canvas: renderer.domElement, player: () => player,
-  cars: () => [player, ...bots.map(b => b.mesh), ...traffic.map(t => t.mesh), ...[...remote.values()].map(r => r.mesh), ...police.meshes()],
-  stage(p) { // keep road, sky and sunlight around the replayed car
-    for (const t of tiles) {
-      t.position.z -= Math.round((t.position.z - (p.z - TILE * 1.5)) / (TILE * TILES)) * TILE * TILES;
-      const f = trackFrame(t.position.z);
-      t.position.x = f.x; t.position.y = f.y; t.rotation.set(f.pitch, f.yaw, 0); t.visible = true;
-    }
-    sky.position.copy(camera.position); mountains.position.set(camera.position.x, 0, camera.position.z);
-    dl.position.set(p.x + sun.x * 60, p.y + sun.y * 60, p.z + sun.z * 60); dl.target.position.copy(p);
-  },
-  open() {
-    const hide = [$('#hud'), $('#end'), $('#pause'), slipHud, fx.view];
-    restore = hide.map(el => [el, el.hidden]); for (const el of hide) el.hidden = true;
-    for (const k of coinList) if (k.mesh) k.mesh.visible = false;
-    confetti(false);
-  },
-  close() { for (const [el, hidden] of restore) el.hidden = hidden; last = performance.now(); }
-});
-for (const b of document.querySelectorAll('[data-replay]')) b.onclick = () => replay.open();
+const police = makePolice(scene, { makeCar, lanes: LANES, beep });
 function begin(seed, ids, th = 'desert', vsComputer = false, duel = null) {
-  replay.clear();
   if (th !== theme) buildTiles(th);
-  buildWorld(seed); if (ids.length > 1) traffic = []; buildStuntCourse(seed); gun.reset(seed); mines.clear(); powers.reset(rng(seed + 99), GOAL); G.stage = null; G.combo = G.comboT = G.slow = 0;
-  Object.assign(G, { ammo: owned(save).length ? (save.extraAmmo ? 3 : 1) : 0, reload: 0, immune: 0 }); // Ammo Pack adds starting shots
+  buildWorld(seed); buildStuntCourse(seed); gun.reset(seed); powers.reset(rng(seed + 99), GOAL); G.stage = null; G.combo = G.comboT = G.slow = 0;
+  Object.assign(G, { ammo: save.gun ? (save.extraAmmo ? 3 : 1) : 0, reload: 0, immune: 0 }); // Ammo Pack adds starting shots
   for (const b of bots) scene.remove(b.mesh); bots = [];
   for (const id of [...remote.keys()]) dropRemote(id);
   G.ids = [...ids].sort(); G.idx = Math.max(0, G.ids.indexOf(net.id));
   MAX_CRASH = LIVES[settings().difficulty] || 5;
-  Object.assign(G, { T: 0, cd: 3, coins: 0, over: 0, crashes: 0, crashes: 0, hits: 0, rams: 0, ramWait: 0, survived: false, ai: vsComputer, cool: 0, shake: 0, fin: {}, mode: 'count' });
+  Object.assign(G, { T: 0, cd: 3, coins: 0, over: 0, crashes: 0, hits: 0, ai: vsComputer, cool: 0, shake: 0, fin: {}, mode: 'count' });
   Object.assign(G, { nitro: save.nitroStart ? 0.65 : 0.3, boost: false, warn: false, duel, seed, track: [], sliding: false, punch: 0, driftTotal: 0, driftCombo: 1, driftTime: 0, elimTimer: 0, nearMisses: 0, nearScore: 0, draftTime: 0, draftScore: 0, hornDown: false, airY: 0, airV: 0, airtime: 0, jumps: 0, jumpScore: 0, speedTrapBest: 0, oilHits: 0, raceMode: duel ? 'duel' : (ids.length > 1 ? 'online' : selectedMode) });
   applyConditions();
   police.reset(GOAL);
-  Object.assign(G.car, { x: vsComputer ? LANES[2] : LANES[G.idx % 4], z: 0, v: 0, st: 0, vx: 0 });
+  Object.assign(G.car, { x: vsComputer ? LANES[2] : LANES[G.idx % 4], z: 0, v: 0, st: 0 });
   setPlayer(G.idx);
   if (duel) { // 1-on-1: the challenged driver starts beside you
     const mesh = makeCar(duel.color, false, 'sport'); mesh.position.set(LANES[3], 0, 0); scene.add(mesh); // opponents use the same -Z-facing geometry as traffic
@@ -422,8 +365,7 @@ function begin(seed, ids, th = 'desert', vsComputer = false, duel = null) {
 const say = s => ($('#msg').textContent = s);
 const net = new Net({
   error: e => say('Multiplayer: ' + (e?.message || 'connection issue')),
-  lobby: (players, ids = []) => (publishProfile(), [...remote.keys()].filter(id => !ids.includes(id)).forEach(dropRemote), say(`Connected to room. Players: ${players}/4\n${rosterLine(ids)}\nWaiting for the host to start the race…`)),
-  hostLeft: () => { say('The host left the room.'); if (net.active) pop('HOST LEFT THE RACE'); },
+  lobby: (players, ids = []) => say(`Connected to room. Players: ${players}/4\n${rosterLine(ids)}\nWaiting for the host to start the race…`),
   peers: n => {
     publishProfile();
     if (net.host) {
@@ -435,7 +377,6 @@ const net = new Net({
   msg: m => {
     if (!m || typeof m !== 'object' || typeof m.t !== 'string') return;
     if (m.t === 'profile') {
-      if (typeof m.id === 'string' && !playerProfiles.has(m.id)) sfx.join();
       if (typeof m.id === 'string') playerProfiles.set(m.id, { name: String(m.name || 'PLAYER').slice(0, 18), avatar: String(m.avatar || '🏁').slice(0, 180) });
       if (G.mode === 'menu' && net.active) say(`Room code: ${room || '—'}\nPlayers: ${net.ids().length}/4\n${rosterLine(net.ids())}`);
     } else if (m.t === 'lobby') {
@@ -445,11 +386,10 @@ const net = new Net({
       if (!r) { const mesh = makeCar(m.c, false, 'sport'); addRaceNumber(mesh); scene.add(mesh); r = { mesh, x: m.x, z: m.z }; remote.set(m.id, r); }
       Object.assign(r, { tx: m.x, tz: m.z, yaw: m.yaw, sp: m.sp, seen: performance.now() });
     } else if (m.t === 'start') begin(m.seed, m.ids, m.theme);
-    else if (m.t === 'shot') { if (m.to === net.id && G.mode === 'race' && G.immune <= 0) { G.car.v *= 0.45; G.shake = 1.2; G.immune = 4; pop('YOU WERE HIT!'); sfx.hit(); } }
-    else if (m.t === 'ram') { if (m.to === net.id && G.mode === 'race' && G.ramWait <= 0) { G.ramWait = 1.5; G.car.x = clamp(G.car.x + m.dir * 2.2, -8.7, 8.7); takeRam(); pop('YOU WERE RAMMED!'); } }
+    else if (m.t === 'shot') { if (m.to === net.id && G.mode === 'race' && G.immune <= 0) { G.car.v *= 0.45; G.shake = 1.2; G.immune = 4; pop('YOU WERE HIT!'); beep(90, 0.4, 'sawtooth'); } }
     else if (m.t === 'fin') { G.fin[m.id] = m.time; renderResults(); }
   },
-  leave: id => { sfx.leave(); dropRemote(id); }
+  leave: id => dropRemote(id)
 });
 function publishProfile() {
   if (!net.active) return;
@@ -465,25 +405,23 @@ function rosterLine(ids = []) {
   }).join('  ·  ');
 }
 function dropRemote(id) { const r = remote.get(id); if (r) { scene.remove(r.mesh); remote.delete(id); } playerProfiles.delete(id); }
+function renderPodium(rows) {
+  $('#podium').innerHTML = [1, 0, 2].map(i => rows[i] && !rows[i].dnf ? `<div class="p${i + 1}" style="height:${[64, 50, 40][i]}px">${['🥇', '🥈', '🥉'][i]}<br>${rows[i].name}</div>` : '<div style="height:24px">–</div>').join('');
+}
 function renderResults() {
   const rows = Object.entries(G.fin).map(([id, time]) => ({
     name: id === net.id || id === 'me' ? 'YOU' : (playerProfiles.get(id)?.name || (bots.some(b => b.name === id) ? id : 'PLAYER')),
     time, dnf: false
   }));
   if (G.ai) {
-    for (const bot of [...bots].sort((a, b) => a.z - b.z)) if (bot.finishTime === null) rows.push({ name: bot.name, time: Infinity, dnf: true, out: bot.wrecked, z: bot.wrecked ? 1 : bot.z });
+    for (const bot of [...bots].sort((a, b) => a.z - b.z)) if (bot.finishTime === null) rows.push({ name: bot.name, time: Infinity, dnf: true });
   }
-  if ((G.ai || G.mode === 'end') && !rows.some(r => r.name === 'YOU')) rows.push({ name: 'YOU', time: Infinity, dnf: true, z: G.car.z });
-  rows.sort((a, b) => (a.time === b.time ? (a.z || 0) - (b.z || 0) : a.time - b.time)); // unfinished cars rank by distance
+  if ((G.ai || G.mode === 'end') && !rows.some(r => r.name === 'YOU')) rows.push({ name: 'YOU', time: Infinity, dnf: true });
+  rows.sort((a, b) => (a.time === b.time ? 0 : a.time - b.time)); renderPodium(rows);
   const you = rows.findIndex(r => r.name === 'YOU'), show = rows.map((r, i) => i).filter(i => i < 4 || i === you); // top 4 plus you
-  $('#res').replaceChildren(...show.map(i => {
-    const r = rows[i], li = document.createElement('li');
-    if (r.name === 'YOU') li.className = 'me';
-    for (const text of [i + 1, r.name, r.dnf ? (r.out ? 'Wrecked' : r.name === 'YOU' ? 'DNF' : 'Racing') : fmt(r.time)]) li.appendChild(document.createElement('span')).textContent = text; // names come from other players
-    return li;
-  }));
-}
-// ---------- input ----------
+  $('#res').textContent = show
+    .map(i => { const r = rows[i]; return `${String(i + 1).padStart(2, '0')}  ${r.name.padEnd(8)}  ${r.dnf ? (r.name === 'YOU' ? 'DNF' : 'racing…') : fmt(r.time)}`; }).join('\n');
+}// ---------- input ----------
 const keys = {}, touch = { gas: false, brake: false, nitro: false, horn: false, steer: null };
 addEventListener('keydown', e => (keys[e.code] = true)); addEventListener('keyup', e => (keys[e.code] = false));
 const held = (el, k) => { el.addEventListener('pointerdown', e => { e.preventDefault(); touch[k] = true; }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(ev, () => (touch[k] = false)); };
@@ -496,32 +434,11 @@ let castInput = { gas:false, brake:false, nitro:false, horn:false, steer:0 };
 const tvReceiverMode = new URLSearchParams(location.search).has('tv');
 window.addEventListener('message', e => {
   if (e.origin !== location.origin || e.data?.type !== 'highway-rush-gamepad') return;
-  if (e.data.cmd === 'autostart') { // a phone just paired: leave the home screen and race
-    if (G.mode === 'menu') { $('#login').hidden = true; $('#solo').click(); }
-    return e.source?.postMessage({ type: 'highway-rush-state', racing: G.mode !== 'menu' }, location.origin);
-  }
-  if (e.data.cmd) return padCommand(e.data.cmd);
   const v = e.data.input || {};
   castInput = { gas:!!v.gas, brake:!!v.brake, nitro:!!v.nitro, horn:!!v.horn, steer:clamp(Number(v.steer)||0,-1,1) };
   touch.horn = castInput.horn;
 });
 if (tvReceiverMode) document.body.classList.add('tv-receiver-mode');
-// Commands from the paired phone gamepad.
-function padCommand(cmd) {
-  if (!osc) initAudio();
-  if (replay.active) { if (cmd === 'pause' || cmd === 'start') replay.close(); return; }
-  const paused = !$('#pause').hidden;
-  if (cmd === 'fire') fire();
-  else if (cmd === 'swap') swapWeapon();
-  else if (cmd.startsWith('weapon:')) { const k = cmd.slice(7); if (owned(save).includes(k)) { save.weapon = k; persist(); hudWait = 0; } }
-  else if (cmd === 'camera') nextCam();
-  else if (cmd === 'pause') $(paused ? '#resume' : '#pbtn').click();
-  else if (cmd === 'start') {
-    if (paused) $('#resume').click();
-    else if (!$('#end').hidden) $('#retry').click();
-    else if (G.mode === 'menu') $('#solo').click();
-  }
-}
 const readInput = () => ({
   gas: touch.gas || castInput.gas || keys.ArrowUp || keys.KeyW,
   brake: touch.brake || castInput.brake || keys.ArrowDown || keys.KeyS || keys.Space,
@@ -530,30 +447,30 @@ const readInput = () => ({
 });
 
 // ---------- audio ----------
-let audioKey = '', osc, vol, ac, lastBeep = 0, endTimer, musicSource, musicGain;
+let osc, vol, ac, lastBeep = 0, endTimer, musicSource, musicGain;
 function syncAudioSettings() {
   if (!ac || !musicGain) return;
   const s = settings(), racing = (G.mode === 'race' || G.mode === 'count') && $('#pause').hidden;
   const target = s.musicEnabled ? (s.musicVolume / 100) * (racing ? 0.35 : 1) * 0.72 : 0;
-  const key = `${target}|${ac.state}|${musicSource?.paused}`;
-  if (key === audioKey) return;
-  audioKey = key;
   musicGain.gain.cancelScheduledValues(ac.currentTime);
   musicGain.gain.setTargetAtTime(target, ac.currentTime, 0.18);
   if (ac.state === 'suspended' && s.musicEnabled) ac.resume().catch(() => {});
   if (musicSource && s.musicEnabled && musicSource.paused) musicSource.play().catch(() => {});
 }
 function saveSettings() { save.settings = { ...settings() }; persist(); syncAudioSettings(); }
-function initAudio() { // a TV browser without full audio support must never block the race
-  try { setupAudio(); } catch (e) { console.warn('Audio unavailable', e); }
+function beep(freq, len = 0.18, type = 'square') {
+  if (!ac || !settings().sfxEnabled || settings().sfxVolume <= 0) return;
+  const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
+  o.type = type; o.frequency.value = freq; g.gain.setValueAtTime(0.12 * settings().sfxVolume / 100, t); g.gain.exponentialRampToValueAtTime(0.001, t + len);
+  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + len);
 }
-function setupAudio() {
+function initAudio() {
   if (osc) { if (ac.state === 'suspended') ac.resume().catch(() => {}); syncAudioSettings(); return; }
   ac = new (window.AudioContext || window.webkitAudioContext)();
   osc = true;
   sfx.initSfx(ac, () => (settings().sfxEnabled ? settings().sfxVolume / 100 : 0));
   musicGain = ac.createGain(); musicGain.gain.value = 0; musicGain.connect(ac.destination);
-  musicSource = new Audio(`${import.meta.env.BASE_URL}audio/race-music.mp3`);
+  musicSource = new Audio('/audio/race-music.mp3');
   musicSource.loop = true; musicSource.preload = 'auto';
   const trackNode = ac.createMediaElementSource(musicSource);
   trackNode.connect(musicGain);
@@ -565,71 +482,7 @@ function setupAudio() {
 document.addEventListener('pointerdown', () => { if (!osc) initAudio(); }, { once: true });
 document.addEventListener('keydown', () => { if (!osc) initAudio(); }, { once: true });
 
-sfx.bindUi();
-// No sound or music while the app is in the background.
-document.addEventListener('visibilitychange', () => {
-  if (!ac) return;
-  if (document.hidden) { musicSource?.pause(); ac.suspend().catch(() => {}); } else { ac.resume().catch(() => {}); syncAudioSettings(); }
-});
-
 // ---------- game loop ----------
-function rumble(p) { // camera shake, thud, phone and gamepad vibration
-  G.shake = Math.max(G.shake, Math.min(1.8, p));
-  if (p >= 0.7) sfx.rumble(p);
-  if (!settings().vibrationEnabled) return;
-  navigator.vibrate?.(p > 1.2 ? [180, 40, 120, 40, 80] : p > 0.7 ? [110, 30, 70] : 35);
-  for (const g of navigator.getGamepads?.() || []) g?.vibrationActuator?.playEffect('dual-rumble', { duration: 250 * p, strongMagnitude: Math.min(1, p * 0.7), weakMagnitude: Math.min(1, p) }).catch(() => {});
-}
-function takeRam() { // every second ram you take counts as one crash
-  if (powers.shielded()) return;
-  G.car.v *= 0.82; if (++G.rams % 2 === 0) G.crashes++;
-  rumble(1.3);
-}
-const RIVAL_LIVES = 6;
-function damage(b, by) {
-  if (b.ghost || b.eliminated || (b.dmg = (b.dmg || 0) + 1) < RIVAL_LIVES) return;
-  b.eliminated = b.wrecked = true; scene.remove(b.mesh);
-  collisionImpact(b.x, b.z, true); pop(`${by} WRECKED ${b.name}!`);
-}
-function rivalFights(dt) { // computer drivers attack whoever is alongside
-  const live = bots.filter(b => !b.eliminated && !b.ghost && b.finishTime === null);
-  const rate = 0.4 + (RAM[settings().difficulty] ?? 0.35) * 0.6;
-  for (const a of live) {
-    if (a.eliminated) continue;
-    a.wait = (a.wait || 0) - dt; a.attack = (a.attack || 0) - dt;
-    if (a.attack <= 0) a.prey = null;
-    if (!a.prey && a.wait <= 0 && G.T > 4 && Math.random() < rate * dt) {
-      a.prey = live.find(o => o !== a && !o.eliminated && Math.abs(o.z - a.z) < 6 && Math.abs(o.x - a.x) < 5.5) || null;
-      a.attack = 1.2;
-    }
-    const o = a.prey;
-    if (!o || o.eliminated) continue;
-    a.lane = o.x; a.x += clamp(o.x - a.x, -6 * dt, 6 * dt);
-    if (Math.abs(o.x - a.x) < 2.5 && Math.abs(o.z - a.z) < 4.9) {
-      const side = Math.sign(o.x - a.x) || (o.x < 0 ? 1 : -1);
-      o.x = o.lane = clamp(o.x + side * 2.4, -8.7, 8.7); o.v *= 0.68; o.crash = 0.9; a.v *= 0.95;
-      a.prey = null; a.wait = 3;
-      const near = Math.abs(a.z - G.car.z);
-      if (near < 60) collisionImpact((a.x + o.x) / 2, (a.z + o.z) / 2, false);
-      if (near < 20) rumble(0.5);
-      damage(o, a.name);
-    }
-  }
-}
-// Rapier has already exchanged the momentum; this adds the sideways knock, effects and scoring.
-function trafficHit(t, c, speedBefore) {
-  if (G.cool > 0) return;
-  G.cool = 0.38;
-  const z = tz(t), side = Math.sign(c.x - t.x) || (c.x <= 0 ? -1 : 1);
-  if (powers.shielded()) { t.vx = -side * 16; c.v = speedBefore; sfx.deflect(); collisionImpact((c.x + t.x) / 2, (c.z + z) / 2, false); return; }
-  const headOn = t.dir > 0, rearEnd = !headOn && c.z - z > t.len / 2 + 1;
-  t.vx = -side * (headOn ? 12 : 8); c.vx += side * (headOn ? 5 : 2.5);
-  c.v = Math.max(c.v, speedBefore * (headOn ? 0.35 : 0.5)); // never stop dead
-  if (headOn) { G.crashes++; G.comboT = 0; pop('HARD COLLISION!'); }
-  else if (rearEnd) { G.hits++; pop('REAR-END HIT · CAR PUSHED ASIDE'); }
-  collisionImpact((c.x + t.x) / 2, (c.z + z) / 2, headOn);
-  rumble(headOn ? 1.6 : 1);
-}
 function drive(dt) {
   const c = G.car, i = readInput();
   G.T += dt; G.cool -= dt;
@@ -640,7 +493,7 @@ function drive(dt) {
       const active = bots.filter(b => !b.eliminated && b.finishTime === null);
       const slowest = [...active, { isPlayer: true, z: G.car.z }].sort((a, b) => b.z - a.z)[0];
       if (slowest?.isPlayer) { pop('ELIMINATED!'); end('eliminated'); return; }
-      if (slowest) { slowest.eliminated = true; scene.remove(slowest.mesh); pop(`${slowest.name} ELIMINATED!`); sfx.eliminated(); }
+      if (slowest) { slowest.eliminated = true; scene.remove(slowest.mesh); pop(`${slowest.name} ELIMINATED!`); beep(180, 0.25, 'triangle'); }
       if (active.length === 1) pop('FINAL RIVAL!');
     }
   }
@@ -664,45 +517,42 @@ function drive(dt) {
     G.draftTime = (G.draftTime || 0) + dt;
     G.draftScore = (G.draftScore || 0) + Math.round(c.v * 0.8 * dt);
   }
-  const top = k.max * SPEED * (G.boost ? 1.25 : 1);
-  c.v += i.gas || G.boost ? k.acc * SPEED * (G.boost ? 2 : 1) * (1 - c.v / (top * 1.15)) * dt : -5 * dt;
+  const top = k.max * (G.boost ? 1.25 : 1);
+  c.v += i.gas || G.boost ? k.acc * (G.boost ? 2 : 1) * (1 - c.v / (top * 1.15)) * dt : -5 * dt;
   const turning = Math.abs(i.steer) > 0.35;
   if (i.brake && turning && c.v > 25) G.sliding = true;
   if (!turning || c.v < 18 || G.boost || Math.abs(c.x) >= 8.6) G.sliding = false;
   if (i.brake) c.v -= (G.sliding ? 8 : 45) * dt;
-  c.v = clamp(c.v, 0, Math.max(top, Math.min(c.v, k.max * SPEED * 1.25) - 20 * dt)); // boost speed fades out smoothly
+  c.v = clamp(c.v, 0, Math.max(top, Math.min(c.v, k.max * 1.25) - 20 * dt)); // boost speed fades out smoothly
+  c.x -= (curveAt(-c.z) / 0.0005) * (c.v / MAXV) ** 2 * 2.8 * dt; // corners push you outward
   c.st += (i.steer - c.st) * Math.min(1, dt * 8);
-  const slide = G.sliding ? 0.65 : 1, wet = weather === 'rain' ? 0.78 : 1;
-  const steerVx = c.st * 14.4 * Math.min(1, c.v / 18) * (1 - (c.v / MAXV) * 0.35) * k.grip * slide * wet
-    - (curveAt(-c.z) / 0.0005) * (c.v / MAXV) ** 2 * 2.8; // corners push you outward
-  const speedBefore = c.v;
-  const touched = physics.step(dt, c, { steerVx, grip: (G.sliding ? 3.5 : 10) * wet * k.grip, traffic, tz, airborne: G.airY >= 1.15, shielded: powers.shielded() });
-  for (const t of touched) trafficHit(t, c, speedBefore);
-  if (Math.abs(c.x) > 8.6) { c.v *= 1 - 0.8 * dt; G.shake = Math.max(G.shake, 0.3); }
+  c.x += c.st * 9 * Math.min(1, c.v / 18) * (1 - (c.v / MAXV) * 0.35) * dt * 1.6 * k.grip * (G.sliding ? 0.65 : 1) * (weather === 'rain' ? 0.78 : 1);
+  if (Math.abs(c.x) > 8.6) { c.v *= 1 - 0.8 * dt; G.shake = Math.max(G.shake, 0.3); } c.x = clamp(c.x, -9, 9);
+  c.z -= c.v * dt;
   // Stunt ramps launch the car; airborne time is simulated with gravity and a clean landing reward.
   if (G.airY > 0 || G.airV > 0) {
     G.airV -= 19 * dt; G.airY = Math.max(0, G.airY + G.airV * dt);
     if (G.airY === 0 && G.airtime > 0) {
       const score = Math.round(G.airtime * 420 + c.v * 2);
       G.jumpScore += score; G.nitro = Math.min(1, G.nitro + Math.min(0.2, G.airtime * 0.035));
-      pop(`CLEAN LANDING · +${score} STUNT PTS`); sfx.land(); G.airtime = 0; G.airV = 0;
+      pop(`CLEAN LANDING · +${score} STUNT PTS`); beep(760, 0.16, 'triangle'); G.airtime = 0; G.airV = 0;
     } else G.airtime += dt;
   }
   for (const ramp of stuntRamps) {
     if (!ramp.used && Math.abs(c.z - ramp.z) < 7 && Math.abs(c.x - ramp.x) < 2.8 && c.v > 28) {
       ramp.used = true; G.airV = 8.5 + Math.min(4, c.v * 0.045); G.airY = 0.05; G.jumps++;
-      G.shake = 0.45; pop('RAMP HIT · AIRBORNE!'); sfx.jump();
+      G.shake = 0.45; pop('RAMP HIT · AIRBORNE!'); beep(520, 0.12, 'sawtooth');
     }
   }
   for (const gate of stuntGates) if (!gate.passed && c.z <= gate.z) {
     gate.passed = true; const speed = Math.round(c.v * 3.6); G.speedTrapBest = Math.max(G.speedTrapBest, speed);
     const reward = Math.max(0, speed - 120) * 2; G.jumpScore += reward; G.nitro = Math.min(1, G.nitro + Math.min(0.12, reward / 5000));
-    pop(`SPEED TRAP · ${speed} KM/H · +${reward} PTS`); sfx.camera();
+    pop(`SPEED TRAP · ${speed} KM/H · +${reward} PTS`); beep(880, 0.18, 'triangle');
   }
   for (const slick of oilSlicks) if (!slick.hit && G.airY < 0.8 && Math.abs(c.z - slick.z) < 4.5 && Math.abs(c.x - slick.x) < 2.15) {
     slick.hit = true; G.oilHits++; c.v *= 0.78;
     c.st = clamp(c.st + (c.x < slick.x ? -0.72 : 0.72), -1, 1);
-    G.shake = Math.max(G.shake, 0.65); pop('OIL SLICK! STEERING LOST'); sfx.oil();
+    G.shake = Math.max(G.shake, 0.65); pop('OIL SLICK! STEERING LOST'); beep(145, 0.22, 'sawtooth');
     if (settings().vibrationEnabled && navigator.vibrate) navigator.vibrate(100);
   }
   const drifting = G.sliding && Math.abs(c.st) > 0.28;
@@ -718,17 +568,16 @@ function drive(dt) {
       const earned = Math.min(0.22, driftCharge * 0.2);
       G.nitro = Math.min(1, G.nitro + earned);
       pop(`DRIFT BANKED · +${Math.round(earned * 100)}% NITRO`);
-      sfx.drift(G.driftCombo);
+      beep(680 + G.driftCombo * 90, 0.13, 'triangle');
     }
     driftCharge = 0; G.driftTime = 0; G.driftCombo = 1; $('#driftHud').hidden = true;
   }
   while (G.track.length <= G.T * 5) G.track.push([Math.round(c.x * 10), Math.round(c.z * 10)]); // 5 samples a second, for ghost challenges
-  const warned = G.warn;
   G.warn = false;
-  G.reload -= dt; G.immune -= dt; G.ramWait -= dt;
+  G.reload -= dt; G.immune -= dt;
   if (gun.pickup(c)) {
-    if (!owned(save).length) { pop('🔒 UNLOCK A WEAPON IN THE ARMOURY'); sfx.error(); }
-    else { G.ammo = Math.min(MAX_AMMO, G.ammo + CRATE_AMMO); pop(`AMMO LOADED · ${G.ammo}`); sfx.load(); }
+    if (!save.gun) pop('🔒 UNLOCK THE GUN IN THE GARAGE');
+    else { G.ammo = Math.min(MAX_AMMO, G.ammo + CRATE_AMMO); pop(`GUN LOADED · ${G.ammo}`); beep(700, 0.15, 'triangle'); }
   }
   for (const t of traffic) {
     if (t.gone) continue;
@@ -736,25 +585,55 @@ function drive(dt) {
     if (t.dir > 0 && dx < 2.4 && c.z - z > 0 && c.z - z < 130) G.warn = true;
     if (!t.near && z > c.z && z < c.z + 8) { // just went past
       t.near = true;
-      if (dx < 6 && c.v > 20) sfx.whoosh(clamp((t.x - c.x) / 5, -1, 1), t.dir > 0 ? 1 : 0.6); // air rush as a car goes by
-      if (dx >= 2.2 && dx < 3.6 && c.v > 30 && G.cool <= 0) { G.nitro = Math.min(1, G.nitro + (t.dir > 0 ? 0.25 : 0.12)); G.nearMisses++; G.combo = G.comboT > 0 ? Math.min(5, G.combo + 1) : 1; G.comboT = 5; G.nearScore += Math.round(c.v * 10) * G.combo; const tight = dx < 2.6; if (tight && !net.active) G.slow = 0.6; pop(`${tight ? 'RAZOR CLOSE!' : t.dir > 0 ? 'HEAD-ON NEAR MISS!' : 'NEAR MISS!'} ×${G.combo}`); sfx.nearMiss(G.combo); }
+      if (dx >= 2.2 && dx < 3.6 && c.v > 30 && G.cool <= 0) { G.nitro = Math.min(1, G.nitro + (t.dir > 0 ? 0.25 : 0.12)); G.nearMisses++; G.combo = G.comboT > 0 ? Math.min(5, G.combo + 1) : 1; G.comboT = 5; G.nearScore += Math.round(c.v * 10) * G.combo; const tight = dx < 2.6; if (tight && !net.active) G.slow = 0.6; pop(`${tight ? 'RAZOR CLOSE!' : t.dir > 0 ? 'HEAD-ON NEAR MISS!' : 'NEAR MISS!'} ×${G.combo}`); beep(900 + G.combo * 150, 0.1, 'triangle'); }
     }
     if (t.dir < 0 && !t.passed && z > c.z + 3) { t.passed = true; G.over++; }
+    const dz = c.z - z, overlapX = 2.15 - Math.abs(t.x - c.x), overlapZ = (t.len / 2 + 2.15) - Math.abs(dz);
+    if (overlapX > 0 && overlapZ > 0 && G.airY < 1.15) {
+      const impactSide = Math.sign(c.x - t.x) || (c.x <= 0 ? -1 : 1);
+      if (powers.shielded()) {
+        t.x = clamp(t.x - impactSide * (overlapX + 1.8), -8.7, 8.7);
+        if (G.cool <= 0) { G.cool = 0.32; collisionImpact((c.x + t.x) / 2, (c.z + z) / 2, false); }
+      } else {
+        // Separate the vehicles immediately so their bodywork can never interpenetrate.
+        const rearEnd = t.dir < 0 && dz > 0 && c.v > t.v + 2;
+        const headOn = t.dir > 0;
+        const freshHit = G.cool <= 0;
+        if (overlapX < overlapZ || rearEnd || headOn) {
+          const shove = Math.max(1.8, overlapX + 1.35);
+          t.x = clamp(t.x - impactSide * shove, -8.7, 8.7);
+          if (rearEnd) {
+            t.x = clamp(t.x + (t.x >= c.x ? 1 : -1) * 1.25, -8.7, 8.7);
+            if (freshHit) { c.v *= 0.9; G.hits++; }
+          } else if (headOn) {
+            if (freshHit) { G.crashes++; G.comboT = 0; c.v *= 0.48; if (settings().vibrationEnabled && navigator.vibrate) navigator.vibrate(180); }
+          } else if (freshHit) c.v *= 0.82;
+        } else if (freshHit) {
+          // A front/rear overlap is resolved longitudinally when a lateral escape is not possible.
+          c.z += dz > 0 ? overlapZ + 0.08 : -(overlapZ + 0.08);
+          c.v *= headOn ? 0.52 : 0.78;
+        }
+        if (freshHit) {
+          G.cool = 0.38; collisionImpact((c.x + t.x) / 2, (c.z + z) / 2, headOn);
+          G.shake = headOn ? 1.2 : 0.85;
+          if (headOn) pop('HARD COLLISION!');
+          else if (rearEnd) pop('REAR-END HIT · CAR PUSHED ASIDE');
+        }
+      }
+    }
   }
   for (const r of remote.values()) { // other players are solid too
     const dx = c.x - r.x, dz = c.z - r.z;
     if (Math.abs(dx) < 2.2 && Math.abs(dz) < 4.9 && G.airY < 1.15) {
       c.x = clamp(r.x + (Math.sign(dx) || 1) * 2.25, -8.7, 8.7);
-      if (G.cool <= 0) { G.cool = 0.38; c.v *= 0.86; rumble(1); collisionImpact((c.x + r.x) / 2, (c.z + r.z) / 2, false); pop('PLAYER CONTACT!');
-        if (Math.abs(c.st) > 0.35 && Math.sign(c.st) !== Math.sign(dx)) { const to = [...remote].find(e => e[1] === r)[0]; net.send({ t: 'ram', id: net.id, to, dir: Math.sign(c.st) }); G.hits++; pop('YOU RAMMED A RIVAL!'); }
-      }
+      if (G.cool <= 0) { G.cool = 0.38; c.v *= 0.86; G.shake = 0.9; collisionImpact((c.x + r.x) / 2, (c.z + r.z) / 2, false); pop('PLAYER CONTACT!'); }
     }
   }
   for (const b of bots) {
     if (b.eliminated) continue;
     if (!b.ghost) {
       b.ram = Math.max(0, (b.ram || 0) - dt);
-      if (!b.ram && b.finishTime === null && Math.abs(c.z - b.z) < 5 && Math.abs(c.x - b.x) < 5.5 && Math.random() < (RAM[settings().difficulty] ?? 0.35) * dt) { b.ram = 1; pop(`${b.name} IS ATTACKING!`); sfx.alert(); }
+      if (!b.ram && b.finishTime === null && Math.abs(c.z - b.z) < 5 && Math.abs(c.x - b.x) < 5.5 && Math.random() < (RAM[settings().difficulty] ?? 0.35) * dt) { b.ram = 1; pop(`${b.name} IS ATTACKING!`); }
       if (b.ram) { b.lane = c.x; b.x += clamp(c.x - b.x, -5 * dt, 5 * dt); }
       for (const t of traffic) { // rivals crash into traffic and knock it aside
         if (t.gone || b.crash > 0) continue;
@@ -762,7 +641,6 @@ function drive(dt) {
         if (Math.abs(dx) < 2.1 && Math.abs(z - b.z) < t.len / 2 + 2.1) {
           t.x = clamp(t.x + (Math.sign(dx) || 1) * 2.4, -8.7, 8.7); b.v *= t.dir > 0 ? 0.5 : 0.75; b.crash = 0.9;
           if (Math.abs(b.z - c.z) < 60) collisionImpact((b.x + t.x) / 2, (b.z + z) / 2, false);
-          if (Math.abs(b.z - c.z) < 20) rumble(0.4);
         }
       }
       const dx = c.x - b.x, dz = c.z - b.z;
@@ -771,7 +649,7 @@ function drive(dt) {
         const side = Math.sign(b.x - c.x) || (c.x < 0 ? 1 : -1);
         const rearEnd = dz > 0 && c.v > b.v + 1;
         // Push the rival out of the player's path. Keep its steering target displaced too.
-        if (b.ram && !powers.shielded()) { c.x = clamp(c.x - side * 1.8, -8.7, 8.7); b.ram = 0; takeRam(); pop(`${b.name} RAMMED YOU!`); }
+        if (b.ram && !powers.shielded()) { c.x = clamp(c.x - side * 1.8, -8.7, 8.7); c.v *= 0.9; b.ram = 0; pop(`${b.name} RAMMED YOU!`); }
         const shove = Math.max(2.1, ox + 1.2);
         b.x = clamp(b.x + side * shove, -8.7, 8.7);
         b.lane = clamp((b.lane ?? b.x) + side * 1.5, -8.7, 8.7);
@@ -780,46 +658,42 @@ function drive(dt) {
         if (freshHit) {
           if (rearEnd) { c.v *= 0.94; G.hits++; pop('RIVAL HIT · PUSHED ASIDE'); }
           else { c.v *= 0.82; G.hits++; }
-          G.cool = 0.38; collisionImpact((c.x + b.x) / 2, (c.z + b.z) / 2, false); rumble(1);
-          damage(b, 'YOU');
+          G.cool = 0.38; collisionImpact((c.x + b.x) / 2, (c.z + b.z) / 2, false);
         }
+        G.shake = 0.9;
       }
     }
-    if (b.z > c.z + 3 && !b.passed) { b.passed = true; G.over++; G.nitro = Math.min(1, G.nitro + 0.15); pop(`OVERTOOK ${b.name}! +NITRO`); sfx.overtake(); }
+    if (b.z > c.z + 3 && !b.passed) { b.passed = true; G.over++; G.nitro = Math.min(1, G.nitro + 0.15); pop(`OVERTOOK ${b.name}! +NITRO`); }
   }
   powers.update(dt, c, coinList, name => {
     if (name === 'nitro') G.nitro = 1;
-    sfx.power(name); pop({ shield: 'SHIELD ON!', magnet: 'COIN MAGNET!', nitro: 'NITRO FULL!' }[name]);
+    sfx.nitro(); pop({ shield: 'SHIELD ON!', magnet: 'COIN MAGNET!', nitro: 'NITRO FULL!' }[name]);
   });
   for (const k of coinList) if (!k.got && Math.abs(k.z - c.z) < 2 && Math.abs(k.x - c.x) < 1.6) { k.got = true; G.coins++; G.nitro = Math.min(1, G.nitro + 0.015); sfx.coin(); k.mesh && (k.mesh.visible = false); }
-  if (G.raceMode === 'police') for (const e of police.update(dt, c, G.crashes, traffic, tz)) {
-    if (e.text) { pop(e.text); sfx.alert(); }
+  if (G.raceMode === 'police') for (const e of police.update(dt, c, G.crashes)) {
+    if (e.text) pop(e.text);
     if (e.ram || e.crash) {
       collisionImpact(e.x, e.z, !!e.crash); G.shake = e.crash ? 1.25 : 1;
       if (!powers.shielded()) {
         c.x = clamp(c.x + (e.pushX || 0), -8.7, 8.7);
         c.v *= e.crash ? 0.38 : (e.speedLoss || 0.78);
-        if (e.crash || e.damage) G.crashes++;
-        c.vx += e.knock || 0; // physics carries the shove
-        rumble(e.crash ? 1.6 : 1);
+        if (e.crash) G.crashes++;
+        if (settings().vibrationEnabled && navigator.vibrate) navigator.vibrate(e.crash ? 220 : 130);
       }
     }
     if (e.busted) return end('busted');
   }
-  if (G.warn && !warned) sfx.warn();
   if (G.crashes >= MAX_CRASH) end('wrecked'); else if (-c.z >= GOAL) end('finish');
-  else if (bots.length && bots.every(b => b.eliminated)) { G.survived = true; end('finish'); }
 }
 function end(kind) {
-  G.mode = 'end'; endedAt = G.T; powers.hide(); police.hide();
+  G.mode = 'end'; powers.hide(); police.hide();
   const chase = G.raceMode === 'police', bossRace = G.raceMode === 'boss';
   const done = kind === 'finish', ahead = Object.values(G.fin).filter(t => t < G.T).length, place = ahead + 1;
   $('#hud').hidden = true;
   if (done) {
     confetti(true);
   }
-  sfx.fanfare(!done ? 'lose' : place === 1 ? 'win' : 'finish');
-  const before = { level: save.level, achievements: (save.achievements || []).length };
+  sfx.fanfare(done);
   $('#end').classList.toggle('victory', kind === 'finish');
   G.cash = Math.round((G.coins * 10 + G.over * 5 + Math.floor(G.driftTotal / 100) + Math.floor(G.nearScore / 100) + Math.floor(G.jumpScore / 80) + Math.floor((G.draftScore || 0) / 25) + (kind === 'finish' ? (chase ? 700 : bossRace ? 900 : 200) : 0)) * (save.coinBonus ? 1.25 : 1));
   const field = 1 + bots.length + remote.size;
@@ -839,132 +713,77 @@ function end(kind) {
   const award = (id, ok) => { if (ok && !save.achievements.includes(id)) { save.achievements.push(id); pop('ACHIEVEMENT UNLOCKED · ' + id.toUpperCase()); } };
   award('first-race', save.races >= 1); award('champion', save.wins >= 5); award('overtaker', save.over >= 50); award('drift-master', save.drift >= 5000); award('close-call', save.nearMisses >= 10);
   save.history = [{ at: Date.now(), mode: G.duel ? 'Duel' : net.active ? 'Online' : (G.raceMode === 'timetrial' ? 'Time Trial' : G.raceMode === 'elimination' ? 'Elimination' : bossRace ? 'Boss challenge' : chase ? 'Police chase' : 'Grand Prix'), opp: G.duel?.name, theme, place: done ? place : 0, field, time: G.T, coins: G.coins, over: G.over }, ...save.history].slice(0, 20);
-  if (done && !chase && !G.survived && (!save.bestTime || G.T < save.bestTime)) save.bestTime = G.T;
-  if (done && !chase && !G.survived && !net.active && (!save.ghost || G.T < save.ghost.time)) save.ghost = { seed: G.seed, theme, time: G.T, pts: [...G.track, [Math.round(G.car.x * 10), -GOAL * 10]] };
+  if (done && !chase && (!save.bestTime || G.T < save.bestTime)) save.bestTime = G.T;
+  if (done && !chase && !net.active && (!save.ghost || G.T < save.ghost.time)) save.ghost = { seed: G.seed, theme, time: G.T, pts: [...G.track, [Math.round(G.car.x * 10), -GOAL * 10]] };
   persist();
-  if (save.level > before.level) setTimeout(sfx.levelUp, 1600);
-  else if (save.achievements.length > before.achievements) setTimeout(sfx.reward, 1600);
   if (done) { G.fin[net.active ? net.id : 'me'] = G.T; if (net.active) net.send({ t: 'fin', id: net.id, time: G.T }); }
-  const title = G.survived ? '🏆 LAST CAR STANDING!' : kind === 'busted' ? '🚓 BUSTED!' : chase && done ? '🚓 YOU ESCAPED!' : bossRace && done && place === 1 ? '👑 BOSS DEFEATED!' : bossRace && done ? '⚔ BOSS WINS · TRY AGAIN' : !done ? 'RACE OVER' : G.duel ? (place === 1 ? `🏆 YOU BEAT ${G.duel.name}!` : `🏁 ${G.duel.name} WINS`) : place === 1 ? '🏆 YOU WIN!' : `🏁 YOU FINISHED ${['', '1st', '2nd', '3rd'][place] || place + 'th'}`;
+  const title = kind === 'busted' ? '🚓 BUSTED!' : chase && done ? '🚓 YOU ESCAPED!' : bossRace && done && place === 1 ? '👑 BOSS DEFEATED!' : bossRace && done ? '⚔ BOSS WINS · TRY AGAIN' : !done ? 'RACE OVER' : G.duel ? (place === 1 ? `🏆 YOU BEAT ${G.duel.name}!` : `🏁 ${G.duel.name} WINS`) : place === 1 ? '🏆 YOU WIN!' : `🏁 YOU FINISHED ${['', '1st', '2nd', '3rd'][place] || place + 'th'}`;
   $('#etitle').textContent = title;
-  $('#etime').textContent = fmt(G.T);
-  $('#estats').innerHTML = [['Overtakes', G.over], ['Near misses', G.nearMisses], ['Coins', G.coins], ['Best speed trap', `${G.speedTrapBest}<small> km/h</small>`], ['Drift points', Math.floor(G.driftTotal)],
-    ['Stunt points', G.jumpScore], ['Jumps', G.jumps], ['Rival hits', G.hits], ['Drafting', `${Math.floor(G.draftTime || 0)}<small> s</small>`], ['Oil hits', G.oilHits]]
-    .map(([label, v]) => `<div><b>${v}</b><span>${label}</span></div>`).join('');
-  $('#ecash').innerHTML = `<b>+${G.cash} GP</b><span>${save.cash} in the bank</span><b>+${100 + Math.floor(G.driftTotal / 20) + Math.floor(G.jumpScore / 100)} XP</b><span>Level ${save.level}</span>`;
-  $('#enote').textContent = G.stage !== null ? careerMap.result(G.stage, done, place, G.coins, G.crashes).trim() : '';
-  $('#ad2x').disabled = !G.cash; $('#ad2x').textContent = `Watch ad, get +${G.cash} GP`; $('#retry').hidden = net.active && !net.host;
+  $('#estats').textContent = `Time ${fmt(G.T)}\nCoins ${G.coins}   Overtakes ${G.over}\nDrift ${Math.floor(G.driftTotal)} pts · Draft ${Math.floor(G.draftTime || 0)}s · Near misses ${G.nearMisses} · Rival hits ${G.hits}\nJumps ${G.jumps} · Stunt ${G.jumpScore} pts · Best speed trap ${G.speedTrapBest} km/h · Oil hits ${G.oilHits}\nXP +${100 + Math.floor(G.driftTotal / 20) + Math.floor(G.jumpScore / 100)} · Level ${save.level}\nCash +${G.cash}  (total ${save.cash})`;
+  if (G.stage !== null) $('#estats').textContent += careerMap.result(G.stage, done, place, G.coins, G.crashes);
+  $('#ad2x').disabled = !G.cash; $('#ad2x').textContent = `📺 Double it: +${G.cash}`; $('#retry').hidden = net.active && !net.host;
   renderResults();
   if (done) { $('#hud').hidden = false; for (const e of $('#hud').children) e.style.visibility = e.id === 'count' ? '' : 'hidden'; $('#count').textContent = title; $('#count').style.cssText = 'font-size:40px;white-space:nowrap'; }
-  endTimer = setTimeout(() => { $('#hud').hidden = true; $('#end').hidden = false; $('#end [data-replay]').hidden = !replay.ready; }, done ? 4000 : 800);
+  endTimer = setTimeout(() => { $('#hud').hidden = true; $('#end').hidden = false; }, done ? 4000 : 800);
 }
 // ---------- cameras: C key or the HUD button cycles them ----------
-const CAMS = ['Chase', 'Driver', 'Aerial', 'Top', 'Auto'];
-const AUTO_RACE_VIEWS = ['TV', 'Side', 'Chase', 'Front', 'Wheel', 'Heli'];
+const CAMS = ['Chase', 'Driver', 'Aerial', 'Top'];
 function showCamName() { $('#cbtn').textContent = '🎥 ' + CAMS[save.cam % CAMS.length]; }
 function nextCam() { save.cam = (save.cam + 1) % CAMS.length; showCamName(); persist(); }
 $('#cbtn').onclick = nextCam;
 addEventListener('keydown', e => { if (e.code === 'KeyC' && !e.repeat && (G.mode === 'race' || G.mode === 'count')) nextCam(); });
 showCamName();
 function updateCamera(c, sh) {
-  const selected = G.mode === 'menu' ? 'Chase' : CAMS[save.cam % CAMS.length];
-  const view = selected === 'Auto' && (G.mode === 'race' || G.mode === 'count')
-    ? AUTO_RACE_VIEWS[Math.floor(G.T / 6) % AUTO_RACE_VIEWS.length] : selected;
-  const jx = (Math.random() - 0.5) * sh * 0.7, jy = (Math.random() - 0.5) * sh * 0.4;
+  const view = G.mode === 'menu' ? 'Chase' : CAMS[save.cam % CAMS.length];
+  const jx = (Math.random() - 0.5) * sh * 0.4, jy = (Math.random() - 0.5) * sh * 0.2;
   const orbit = !$('#garage').hidden || (G.mode === 'end' && $('#etitle').textContent !== 'RACE OVER');
   camera.up.set(0, 1, 0);
-  player.visible = orbit || view !== 'Driver' && view !== 'Wheel';
+  player.visible = orbit || view !== 'Driver';
   let fov = 58 + c.v * 0.12;
   const garageOpen = !$('#garage').hidden;
   if (garageOpen) camera.setViewOffset(viewW(), viewH(), 0, viewH() * 0.02, viewW(), viewH()); else camera.clearViewOffset();
-  if (garageOpen) {
+  if (garageOpen) { // slow turntable around the parked car
     const a = performance.now() / 4500;
     camera.position.set(c.x + Math.sin(a) * 8, 2.3, c.z + Math.cos(a) * 8); camera.lookAt(c.x, 0.7, c.z); fov = 40;
-  } else if (orbit) {
+  } else if (orbit) { // circle the car
     const a = performance.now() / 2500;
     camera.position.set(c.x + Math.sin(a) * 8, 3, c.z + Math.cos(a) * 8); camera.lookAt(c.x, 1, c.z);
   } else if (view === 'Driver') {
     camera.position.set(c.x + jx, 1.75 + jy, c.z - 0.4); camera.lookAt(c.x + c.st * 2, 1.45, c.z - 24);
   } else if (view === 'Aerial') {
-    camera.position.set(c.x * 0.6 + jx, 6 + jy, c.z + 8.5); camera.lookAt(c.x * 0.7, 0.5, c.z - 9); fov = 58 + c.v * 0.08;
-  } else if (view === 'Top') {
-    camera.up.set(0, 0, -1); camera.position.set(jx, 22 + jy, c.z - 8); camera.lookAt(jx, 0, c.z - 8); fov = 60;
-  } else if (view === 'TV') {
-    const side = c.x - trackX(c.z) > 0 ? -1 : 1, anchor = Math.floor(c.z / 55) * 55;
-    camera.position.set(trackX(anchor) + side * 8.5, trackY(anchor) + 3, anchor); camera.lookAt(c.x, c.y + 0.8, c.z); fov = 50;
-  } else if (view === 'Side') {
-    const side = c.x - trackX(c.z) > 0 ? -1 : 1;
-    camera.position.set(c.x + side * 6.5, c.y + 1.8, c.z - 0.5); camera.lookAt(c.x, c.y + 0.7, c.z); fov = 58;
-  } else if (view === 'Front') {
-    const side = c.x - trackX(c.z) > 0 ? -1 : 1;
-    camera.position.set(c.x + side * 1.6, c.y + 1.6, c.z - 8); camera.lookAt(c.x, c.y + 0.8, c.z + 1); fov = 58;
-  } else if (view === 'Wheel') {
-    const side = c.x - trackX(c.z) > 0 ? -1 : 1;
-    camera.position.set(c.x + side * 2, c.y + 0.6, c.z + 2.4); camera.lookAt(c.x + side * 0.6, c.y + 0.7, c.z - 8); fov = 62;
-  } else if (view === 'Heli') {
-    const side = c.x - trackX(c.z) > 0 ? -1 : 1;
-    camera.position.set(c.x + side * 5, c.y + 15, c.z + 10); camera.lookAt(c.x, c.y, c.z - 6); fov = 58;
+    camera.position.set(c.x * 0.6 + jx, 6 + jy, c.z + 8.5); camera.lookAt(c.x * 0.7, 0.5, c.z - 9);
+    fov = 58 + c.v * 0.08;
+  } else if (view === 'Top') { // straight down, driving direction points up the screen
+    camera.up.set(0, 0, -1);
+    camera.position.set(jx, 22 + jy, c.z - 8); camera.lookAt(jx, 0, c.z - 8);
+    fov = 60;
   } else {
     camera.position.set(c.x * 0.9 + jx, 2.7 + jy, c.z + 6.4); camera.lookAt(c.x * 0.9, 1.05, c.z - 10);
   }
   camera.fov = fov + (G.mode === 'race' ? G.punch : 0); camera.updateProjectionMatrix();
 }
-const weapon = () => { const list = owned(save); return list.includes(save.weapon) ? save.weapon : list[0]; };
-function swapWeapon() {
-  const list = owned(save); if (list.length < 2) return;
-  save.weapon = list[(list.indexOf(weapon()) + 1) % list.length]; persist(); hudWait = 0; pop(`${WEAPONS[save.weapon].name.toUpperCase()} READY`); sfx.load();
+function fire() { // hits the nearest car ahead in your lane
+  if (G.mode !== 'race' || !save.gun || G.reload > 0) return;
+  if (G.ammo <= 0) return pop('NO AMMO · GRAB A RED CRATE');
+  sfx.shot();
+  const c = G.car, targets = [];
+  const aim = (x, z, hit) => { const d = c.z - z; if (d > 1 && d < RANGE && Math.abs(x - c.x) < 2.2) targets.push({ x, z, d, hit }); };
+  for (const t of traffic) if (!t.gone) aim(t.x, tz(t), () => { t.gone = true; if (t.mesh) { gun.wreck(t.mesh, c.x); t.mesh = null; } pop('ROAD CLEARED!'); }); // only your road is cleared
+  for (const b of bots) if (!b.ghost) aim(b.x, b.z, () => { b.v *= 0.4; b.crash = 1.5; b.x = clamp(b.x + (b.x >= c.x ? 3 : -3), -8.7, 8.7); b.lane = b.x; pop(`${b.name} HIT!`); });
+  for (const [id, r] of remote) aim(r.x, r.z, () => { net.send({ t: 'shot', id: net.id, to: id }); pop('RIVAL HIT!'); });
+  G.ammo--; G.reload = 0.45; beep(140, 0.22, 'sawtooth');
+  const target = targets.sort((a, b) => a.d - b.d)[0];
+  gun.shoot(c, target || { x: c.x, z: c.z - RANGE });
+  target?.hit();
 }
-function wreckTraffic(t) { t.gone = true; if (t.mesh) { gun.wreck(t.mesh, G.car.x); t.mesh = null; } }
-function stunBot(b, keep, time) { b.v *= keep; b.crash = time; b.x = clamp(b.x + (b.x >= G.car.x ? 3 : -3), -8.7, 8.7); b.lane = b.x; }
-function carsAround() { // everything a weapon can hit
-  const list = [], tell = id => () => net.send({ t: 'shot', id: net.id, to: id });
-  for (const t of traffic) if (!t.gone) list.push({ x: t.x, z: tz(t), hit: () => wreckTraffic(t) });
-  for (const b of bots) if (!b.ghost && !b.eliminated) list.push({ x: b.x, z: b.z, rival: true, hit: () => stunBot(b, 0.4, 1.5) });
-  for (const [id, r] of remote) list.push({ x: r.x, z: r.z, rival: true, hit: tell(id) });
-  return list;
-}
-function fire() {
-  const key = weapon(); if (G.mode !== 'race' || !key || G.reload > 0) return;
-  const { cost } = WEAPONS[key];
-  if (G.ammo < cost) return sfx.empty(), pop(G.ammo ? `NEEDS ${cost} AMMO` : 'NO AMMO · GRAB A RED CRATE');
-  G.ammo -= cost; G.reload = key === 'rocket' || key === 'emp' ? 1.2 : 0.45; sfx.shot();
-  const c = G.car, cars = carsAround(), ahead = t => c.z - t.z;
-  const nearest = (range, width) => cars.filter(t => ahead(t) > 1 && ahead(t) < range && Math.abs(t.x - c.x) < width).sort((a, b) => ahead(a) - ahead(b))[0];
-  let hits = [];
-  if (key === 'mine') { mines.drop(c.x, c.z + 6); return pop('MINE DROPPED'); }
-  if (key === 'gun') { const t = nearest(RANGE, 2.2); gun.shoot(c, t || { x: c.x, z: c.z - RANGE }); if (t) hits = [t]; }
-  if (key === 'scatter') {
-    hits = cars.filter(t => ahead(t) > 1 && ahead(t) < 45 && Math.abs(t.x - c.x) < 6);
-    for (const dx of [-4, 0, 4]) gun.burst(c.x + dx, c.z - 22, 0.6);
-  }
-  if (key === 'rocket') {
-    const t = nearest(130, 20), at = t || { x: c.x, z: c.z - 130 };
-    gun.shoot(c, at, 2.5); hits = cars.filter(o => Math.abs(o.z - at.z) < 14 && Math.abs(o.x - at.x) < 6);
-  }
-  if (key === 'emp') { hits = cars.filter(t => t.rival && Math.abs(ahead(t)) < 70); gun.burst(c.x, c.z, 4); G.shake = 0.6; }
-  hits.forEach(t => t.hit());
-  if (hits.length) { sfx.explode(); pop(hits.length > 1 ? `${hits.length} CARS HIT!` : 'DIRECT HIT!'); }
-}
-function updateMines(dt) {
-  mines.update(dt, G.T, m => {
-    const t = traffic.find(t => !t.gone && Math.abs(t.x - m.x) < 2 && Math.abs(tz(t) - m.z) < t.len / 2 + 1);
-    const b = !t && bots.find(b => !b.ghost && !b.eliminated && Math.abs(b.x - m.x) < 2.2 && Math.abs(b.z - m.z) < 3);
-    if (!t && !b) return false;
-    if (t) wreckTraffic(t); else { stunBot(b, 0.3, 2); pop(`${b.name} HIT YOUR MINE!`); }
-    gun.burst(m.x, m.z, 1.5); sfx.explode(); return true;
-  });
-}
-$('#swap').addEventListener('pointerdown', e => { e.preventDefault(); swapWeapon(); });
-addEventListener('keydown', e => { if (e.code === 'KeyQ' && !e.repeat && G.mode === 'race') swapWeapon(); });
 $('#fire').addEventListener('pointerdown', e => { e.preventDefault(); fire(); });
 addEventListener('keydown', e => { if (e.code === 'KeyF' && !e.repeat) fire(); });
-function ghostRun(b, dt) { // follow another driver's recorded run
+function replay(b, dt) { // follow another driver's recorded run
   const p = b.ghost.pts, i = Math.min(p.length - 1, Math.floor(G.T * 5)), f = Math.min(1, G.T * 5 - i), a = p[i], n = p[i + 1];
   const x = (n ? a[0] + (n[0] - a[0]) * f : a[0]) / 10;
   const z = n ? (a[1] + (n[1] - a[1]) * f) / 10 : G.T >= b.ghost.time ? Math.min(b.z, -GOAL) - b.v * dt * 0.5 : a[1] / 10;
   b.v = dt ? Math.max(0, (b.z - z) / dt) : 0; b.lane = b.x; b.x = x; b.z = z;
 }
-let hudWait = 0, endedAt = 0;
 function update(dt) {
   const c = G.car;
   if (G.mode === 'race') {
@@ -974,7 +793,7 @@ function update(dt) {
   if (G.mode === 'count') {
     G.cd -= dt; const n = Math.ceil(G.cd);
     if (n !== lastBeep) {
-      lastBeep = n; if (n > 0) sfx.count(); else sfx.go();
+      lastBeep = n; beep(n > 0 ? 440 : 880, n > 0 ? 0.2 : 0.6);
       $('#count').style.cssText = ''; for (const e of $('#hud').children) e.style.visibility = '';
       $('#count').textContent = n > 0 ? n : 'GO!'; $('#lights').hidden = false;
       [...$('#lights').children].forEach((l, i) => (l.className = n <= 0 ? 'green' : i < 4 - n ? 'red' : ''));
@@ -985,10 +804,9 @@ function update(dt) {
   if (G.mode === 'end') { G.T += dt; c.v = Math.max(0, c.v - 28 * dt); c.z -= c.v * dt; }
   if (G.mode === 'race' || G.mode === 'end') for (const b of bots) {
     if (b.eliminated) continue;
-    if (b.ghost) ghostRun(b, dt); else driveRival(b, dt, c.z, traffic, tz, LANES, GOAL, [...bots.filter(o => !o.eliminated), c]);
+    if (b.ghost) replay(b, dt); else driveRival(b, dt, c.z, traffic, tz, LANES, GOAL, [...bots, c]);
     if (b.finishTime === null && -b.z >= GOAL) { b.finishTime = G.T; G.fin[b.name] = G.T; renderResults(); }
   }
-  if (G.mode === 'race') rivalFights(dt);
   // Live race positions: the car furthest along the course is #1.
   if (G.mode === 'count' || G.mode === 'race' || G.mode === 'end') {
     const standings = [{ mesh: player, progress: -c.z, key: 'player' },
@@ -998,22 +816,22 @@ function update(dt) {
     standings.forEach((entry, i) => setRaceNumber(entry.mesh, i + 1));
   }
   crowd.cheer(performance.now() / 1000, G.mode === 'end' || -c.z > GOAL - 200);
-  gun.update(dt, performance.now() / 1000, c.z); if (G.mode === 'race') updateMines(dt);
+  gun.update(dt, performance.now() / 1000, c.z);
+  $('#fire').hidden = !save.gun; $('#fire').textContent = `🔫 ${G.ammo}`; $('#fire').classList.toggle('empty-gun', !G.ammo);
   finish.update(performance.now() / 1000, dt, -c.z > GOAL - 120 && G.mode !== 'menu');
   if (G.mode === 'menu') { G.T += dt; c.v = 0; c.st = 0; } // parked: the home screen shows the studio
   for (const t of tiles) {
     t.position.z -= Math.round((t.position.z - (c.z - TILE * 3.5)) / (TILE * TILES)) * TILE * TILES;
     const f = trackFrame(t.position.z);
     t.position.x = f.x; t.position.y = f.y; t.rotation.set(f.pitch, f.yaw, 0);
-    t.visible = t.position.z > c.z - perf.now.view - TILE / 2;
   }
   for (const t of traffic) {
-    const z = tz(t), vis = !t.gone && z < c.z + 30 + t.len && z > c.z - Math.min(380, perf.now.view) && G.mode !== 'menu';
+    const z = tz(t), vis = !t.gone && z < c.z + 30 + t.len && z > c.z - 380 && G.mode !== 'menu';
     if (vis && !t.mesh) { t.mesh = trafficCar(t); scene.add(t.mesh); }
     if (t.mesh) {
       t.mesh.visible = vis;
       const f = trackFrame(z); t.mesh.position.set(t.x + f.x, f.y, z);
-      t.mesh.rotation.y = f.yaw + (t.dir > 0 ? Math.PI : 0) - (t.vx || 0) * 0.05; t.mesh.rotation.x = f.pitch; // knocked cars twist
+      t.mesh.rotation.y = f.yaw + (t.dir > 0 ? Math.PI : 0); t.mesh.rotation.x = f.pitch;
     }
   }
   for (const b of bots) {
@@ -1044,7 +862,6 @@ function update(dt) {
     G.send = 0; net.send({ t: 's', id: net.id, x: +c.x.toFixed(2), z: +c.z.toFixed(1), yaw: +player.rotation.y.toFixed(3), sp: Math.round(c.v), c: COLORS[G.idx % COLORS.length] });
   }
   updateImpacts(dt); updateRain(dt);
-  if (G.mode === 'race' || (G.mode === 'end' && G.T - endedAt < 2)) replay.record(dt);
   drawMinimap(dt, c);
   mini.style.display = (G.mode === 'race' || G.mode === 'count') ? 'block' : 'none';
   $('#driftHud').style.borderColor = slipstream ? '#55dfff' : '';
@@ -1052,41 +869,24 @@ function update(dt) {
   updateCamera(c, sh);
   const cameraFrame = trackFrame(c.z);
   camera.position.x += cameraFrame.x; camera.position.y += cameraFrame.y;
-  camera.rotateY(cameraFrame.yaw); camera.rotateX(cameraFrame.pitch); camera.rotateZ((Math.random() - 0.5) * sh * 0.06);
+  camera.rotateY(cameraFrame.yaw); camera.rotateX(cameraFrame.pitch);
   sky.position.copy(camera.position); mountains.position.set(camera.position.x, 0, camera.position.z);
   dl.position.set(c.x + cameraFrame.x + sun.x * 60, cameraFrame.y + sun.y * 60, c.z + sun.z * 60);
   dl.target.position.set(c.x + cameraFrame.x, cameraFrame.y, c.z);
-  const input = readInput(), racing = G.mode === 'race', counting = G.mode === 'count';
-  const skid = !racing || G.airY > 0 ? 0 : G.driftTime > 0 ? 1 : input.brake && c.v > 20 ? 0.7 : 0;
-  // during the countdown the accelerator revs the engine
-  sfx.engine(counting ? (input.gas ? 14 : 2) : c.v, racing || counting, G.boost, skid, racing && G.airY === 0 && Math.abs(c.x) > 8.5 && c.v > 8, weather === 'rain');
+  sfx.engine(c.v, G.mode === 'race', G.boost, G.mode === 'race' && G.driftTime > 0);
   syncAudioSettings();
   if ($('#slipstreamHud')) { $('#slipstreamHud').hidden = !slipstream; }
-  if ((hudWait -= dt) > 0) return; // text and layout changes are costly, so 15 a second
-  hudWait = 1 / 15;
-  const w = weapon(); $('#fire').hidden = !w; $('#swap').hidden = owned(save).length < 2;
-  if (w) { $('#fire').textContent = `${WEAPONS[w].icon} ${G.ammo}`; $('#fire').classList.toggle('empty-gun', G.ammo < WEAPONS[w].cost); }
-  if (tvReceiverMode) parent.postMessage({ type: 'highway-rush-hud', hud: { weapons: owned(save), weapon: w || null, ammo: G.ammo, nitro: G.nitro, speed: Math.round(Math.abs(c.v) * 3.6) } }, location.origin);
-  $('#coins').textContent = G.coins * 10; $('#time').textContent = fmt(G.T); $('#dist').textContent = (-c.z / 1000).toFixed(2);
+  $('#coins').textContent = G.coins; $('#time').textContent = fmt(G.T); $('#dist').textContent = (-c.z / 1000).toFixed(2);
   $('#over').textContent = G.over; $('#crash').textContent = `${G.crashes}/${MAX_CRASH}`; $('#kmh').textContent = Math.round(c.v * 3.6); $('#spd').style.setProperty('--a', clamp(c.v * 3.6 / 380, 0, 1) * 270 - 135 + 'deg');
-  const others = [...remote.values(), ...bots.filter(b => !b.eliminated)];
+  const others = [...remote.values(), ...bots];
   $('#nitro').style.setProperty('--fill', Math.round(G.nitro * 100) + '%');
   $('#warn').hidden = !(G.warn && G.mode === 'race');
   $('#prog').innerHTML = others.length ? others.map(r => `<i style="left:${clamp(-r.z / GOAL, 0, 1) * 100}%"></i>`).join('') + `<i class="me" style="left:${clamp(-c.z / GOAL, 0, 1) * 100}%"></i>` : '';
   $('#pos').textContent = others.length ? `P${1 + others.filter(r => r.z < c.z).length}/${others.length + 1}` : '';
 }
-const draw = () => { if (perf.now.bloom) composer.render(); else renderer.render(scene, camera); };
 let last = performance.now();
-renderer.setAnimationLoop(now => {
-  const real = (now - last) / 1000; let dt = Math.min(real, 0.1); last = now;
-  if (replay.active) { sfx.quiet(); bend.value = 0; replay.render(Math.min(real, 0.1)); draw(); return; }
-  perf.frame(real, G.mode === 'race');
-  // Slow phones get two small steps instead of slow motion, so the race keeps real-time speed.
-  if (G.mode === 'paused') sfx.quiet(); else if (dt > 0.05) { update(dt / 2); update(dt / 2); } else update(dt);
-  bend.value = G.mode === 'menu' ? 0 : curveAt(-G.car.z);
-  if (G.mode === 'menu' && $('#garage').hidden) studio.render(dt, viewW(), viewH()); else draw();
-});
-addEventListener('resize', () => { renderer.setSize(viewW(), viewH()); composer?.setSize(viewW(), viewH()); camera.aspect = viewW() / viewH(); camera.updateProjectionMatrix(); });
+renderer.setAnimationLoop(now => { const dt = Math.min((now - last) / 1000, 0.05); last = now; if (G.mode !== 'paused') update(dt); bend.value = G.mode === 'menu' ? 0 : curveAt(-G.car.z); if (G.mode === 'menu' && $('#garage').hidden) studio.render(dt, viewW(), viewH()); else composer.render(); });
+addEventListener('resize', () => { renderer.setSize(viewW(), viewH()); composer.setSize(viewW(), viewH()); camera.aspect = viewW() / viewH(); });
 
 
 // ---------- menu, pause, end, rewarded ad ----------
@@ -1107,23 +907,21 @@ $('#weather').onchange = e => { weather = e.target.value; applyConditions(); };
 $('#timeOfDay').onchange = e => { timeOfDay = e.target.value; applyConditions(); };
 const showCarName = () => {
   const k = myCar(), bar = (label, v) => `<div>${label}<i><b style="width:${Math.min(100, Math.round(v * 100))}%"></b></i></div>`;
-  $('#stats').innerHTML = [['GP', (save.cash || 0).toLocaleString()], ['Coins', (save.coins || 0).toLocaleString()], ['Level', save.level || 1], ['Wins', save.wins || 0]].map(([l, v]) => `<div><b>${v}</b><small>${l}</small></div>`).join('');
+  $('#stats').innerHTML = [['Coins', (save.cash || 0).toLocaleString()], ['Level', save.level || 1], ['Wins', save.wins || 0]].map(([l, v]) => `<div><b>${v}</b><small>${l}</small></div>`).join('');
   $('#spec').innerHTML = `<h3>${k.name}</h3>` + bar('Top speed', k.max / 90) + bar('Acceleration', k.acc / 32) + bar('Handling', k.grip / 1.4);
 };
 const garage = initGarage({
   getSave: () => save, persist,
   preview: i => setPlayer(G.idx, carStats(save, i), i),
   thumb: carThumb,
-  onClose: () => { $('#garage').hidden = true; $('#armoury').hidden = true; setPlayer(G.idx); buildStudio(); showCarName(); social.home(); }
+  onClose: () => { $('#garage').hidden = true; setPlayer(G.idx); buildStudio(); showCarName(); social.home(); }
 });
-$('#car').onclick = () => { $('#menu').hidden = $('#chip').hidden = true; $('#garage').hidden = false; $('#armoury').hidden = true; garage.open(); };
-const armoury = initArmoury({ getSave: () => save, persist, onBack: () => { $('#armoury').hidden = true; $('#garage').hidden = false; garage.refresh(); } });
-initShop({ getSave: () => save, persist, onChange: () => { showCarName(); if (!$('#garage').hidden) garage.refresh(); if (!$('#armoury').hidden) armoury.render(); } });
+$('#car').onclick = () => { $('#menu').hidden = $('#chip').hidden = true; $('#garage').hidden = false; garage.open(); };
 showCarName();
 for (const r of document.querySelectorAll('[name=raceMode]')) r.onchange = () => { selectedMode = r.value; };
 $('#solo').onclick = () => { initAudio(); lockLandscape(); begin(Date.now() & 0xffffff, ['me'], pick, selectedMode !== 'timetrial'); };
-$('#host').onclick = async () => { initAudio(); lockLandscape(); try { say('Creating room...'); room = await net.createHost(); say(`Room code: ${room}. Share it with friends.\nPlayers: 1/4`); $('#go').hidden = false; $('#go').disabled = true; $('#go').textContent = 'Waiting for another player…'; } catch (e) { sfx.error(); say('Could not create room: ' + (e.message || e.type)); } };
-$('#join').onclick = async () => { initAudio(); lockLandscape(); try { say('Joining...'); await net.join($('#code').value); sfx.join(); say('Connected. Waiting for the host to start...'); } catch (e) { sfx.error(); say('Could not join: ' + (e.message || e.type)); } };
+$('#host').onclick = async () => { initAudio(); lockLandscape(); try { say('Creating room...'); room = await net.createHost(); say(`Room code: ${room}. Share it with friends.\nPlayers: 1/4`); $('#go').hidden = false; $('#go').disabled = true; $('#go').textContent = 'Waiting for another player…'; } catch (e) { say('Could not create room: ' + (e.message || e.type)); } };
+$('#join').onclick = async () => { initAudio(); lockLandscape(); try { say('Joining...'); await net.join($('#code').value); say('Connected. Waiting for the host to start...'); } catch (e) { say('Could not join: ' + (e.message || e.type)); } };
 $('#go').onclick = () => {
   const ids = net.ids();
   if (!net.host || ids.length < 2 || ids.length > 4) return say('At least 2 players are needed to start.');
@@ -1143,7 +941,7 @@ function startStage(i, stage) {
   G.stage = i;
 }
 const careerMap = makeCareerMap({ getSave: () => save, persist, start: startStage });
-const mapBtn = document.createElement('button'); mapBtn.textContent = 'Career map'; mapBtn.id = 'mapBtn'; mapBtn.className = 'sec'; mapBtn.onclick = careerMap.open;
+const mapBtn = document.createElement('button'); mapBtn.textContent = 'Career map'; mapBtn.className = 'sec'; mapBtn.onclick = careerMap.open;
 $('#careerBtn').before(mapBtn);
 // Home groups: one sheet at a time replaces the button grid.
 const openSheet = name => {
@@ -1168,14 +966,13 @@ async function invite() {
 $('#retry').onclick = () => { if (G.stage !== null) return startStage(G.stage, lastStage); if (G.duel) return startDuel(G.duel); const seed = Date.now() & 0xffffff, ids = net.active ? net.ids() : ['me']; if (net.active) net.send({ t: 'start', seed, ids, theme: pick }); begin(seed, ids, pick, G.ai); };
 $('#ad2x').onclick = async () => {
   const bonus = G.cash; $('#ad2x').disabled = true;
-  if (await showAd(save, bonus)) { save.cash += bonus; persist(); $('#enote').textContent = `Bonus +${bonus} added. You now have ${save.cash} cash.`; toast(`+${bonus} cash`); }
+  if (await showAd(save, bonus)) { save.cash += bonus; persist(); $('#estats').textContent += `\nBonus +${bonus} (total ${save.cash})`; toast(`+${bonus} cash`); }
   else $('#ad2x').disabled = false;
 };
-$('#pbtn').onclick = () => { if (G.mode === 'race') { sfx.pause(); $('#pause').hidden = false; $('#pause [data-replay]').hidden = net.active || !replay.ready; if (!net.active) G.mode = 'paused'; syncAudioSettings(); } };
-$('#resume').onclick = () => { sfx.resume(); $('#pause').hidden = true; if (G.mode === 'paused') G.mode = 'race'; syncAudioSettings(); };
+$('#pbtn').onclick = () => { if (G.mode === 'race') { $('#pause').hidden = false; if (!net.active) G.mode = 'paused'; syncAudioSettings(); } };
+$('#resume').onclick = () => { $('#pause').hidden = true; if (G.mode === 'paused') G.mode = 'race'; syncAudioSettings(); };
 $('#quit').onclick = () => { save.cash += G.coins * 10; persist(); location.reload(); };
-$('#menu2').onclick = $('#endBack').onclick = () => location.reload();
-$('#pauseBack').onclick = () => $('#resume').click();
+$('#menu2').onclick = () => location.reload();
 
 
 const settingsUI = initSettingsUI();
