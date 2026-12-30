@@ -9,14 +9,13 @@ on:
       - "public/**"
       - "android-res/**"
       - "android-signing/**"
-      - "Upload files/My-race-updated-files.zip"
       - "index.html"
       - "package.json"
       - "vite.config.js"
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build-apk:
@@ -24,37 +23,6 @@ jobs:
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
-
-      - name: Apply supplied updated files to repository
-        run: |
-          set -euo pipefail
-          ARCHIVE="Upload files/My-race-updated-files.zip"
-          test -f "$ARCHIVE"
-          TEMP_DIR="$(mktemp -d)"
-          unzip -q "$ARCHIVE" -d "$TEMP_DIR"
-
-          cp "$TEMP_DIR/index.html" index.html
-          mkdir -p src public android-res android-signing
-          cp "$TEMP_DIR/src/account.js" src/account.js
-          cp "$TEMP_DIR/src/boot.js" src/boot.js
-          cp "$TEMP_DIR/src/main.js" src/main.js
-          cp "$TEMP_DIR/src/net.js" src/net.js
-          cp "$TEMP_DIR/src/social.js" src/social.js
-          cp "$TEMP_DIR/src/ui.css" src/ui.css
-          cp "$TEMP_DIR/public/icon.png" public/icon.png
-          cp "$TEMP_DIR/public/net-config.json" public/net-config.json
-          cp -a "$TEMP_DIR/android-res/." android-res/
-          cp "$TEMP_DIR/android-signing/debug.keystore" android-signing/debug.keystore
-
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- index.html src/account.js src/boot.js src/main.js src/net.js src/social.js src/ui.css public/icon.png public/net-config.json android-res android-signing
-          if ! git diff --cached --quiet; then
-            git commit -m "Apply supplied My-race updated files"
-            git push origin HEAD:main
-          else
-            echo "Supplied files are already applied."
-          fi
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
