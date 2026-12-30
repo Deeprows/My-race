@@ -853,36 +853,51 @@ function end(kind) {
   endTimer = setTimeout(() => { $('#hud').hidden = true; $('#end').hidden = false; $('#end [data-replay]').hidden = !replay.ready; }, done ? 4000 : 800);
 }
 // ---------- cameras: C key or the HUD button cycles them ----------
-const CAMS = ['Chase', 'Driver', 'Aerial', 'Top'];
+const CAMS = ['Chase', 'Driver', 'Aerial', 'Top', 'Auto'];
+const AUTO_RACE_VIEWS = ['TV', 'Side', 'Chase', 'Front', 'Wheel', 'Heli'];
 function showCamName() { $('#cbtn').textContent = '🎥 ' + CAMS[save.cam % CAMS.length]; }
 function nextCam() { save.cam = (save.cam + 1) % CAMS.length; showCamName(); persist(); }
 $('#cbtn').onclick = nextCam;
 addEventListener('keydown', e => { if (e.code === 'KeyC' && !e.repeat && (G.mode === 'race' || G.mode === 'count')) nextCam(); });
 showCamName();
 function updateCamera(c, sh) {
-  const view = G.mode === 'menu' ? 'Chase' : CAMS[save.cam % CAMS.length];
+  const selected = G.mode === 'menu' ? 'Chase' : CAMS[save.cam % CAMS.length];
+  const view = selected === 'Auto' && (G.mode === 'race' || G.mode === 'count')
+    ? AUTO_RACE_VIEWS[Math.floor(G.T / 2.5) % AUTO_RACE_VIEWS.length] : selected;
   const jx = (Math.random() - 0.5) * sh * 0.7, jy = (Math.random() - 0.5) * sh * 0.4;
   const orbit = !$('#garage').hidden || (G.mode === 'end' && $('#etitle').textContent !== 'RACE OVER');
   camera.up.set(0, 1, 0);
-  player.visible = orbit || view !== 'Driver';
+  player.visible = orbit || view !== 'Driver' && view !== 'Wheel';
   let fov = 58 + c.v * 0.12;
   const garageOpen = !$('#garage').hidden;
   if (garageOpen) camera.setViewOffset(viewW(), viewH(), 0, viewH() * 0.02, viewW(), viewH()); else camera.clearViewOffset();
-  if (garageOpen) { // slow turntable around the parked car
+  if (garageOpen) {
     const a = performance.now() / 4500;
     camera.position.set(c.x + Math.sin(a) * 8, 2.3, c.z + Math.cos(a) * 8); camera.lookAt(c.x, 0.7, c.z); fov = 40;
-  } else if (orbit) { // circle the car
+  } else if (orbit) {
     const a = performance.now() / 2500;
     camera.position.set(c.x + Math.sin(a) * 8, 3, c.z + Math.cos(a) * 8); camera.lookAt(c.x, 1, c.z);
   } else if (view === 'Driver') {
     camera.position.set(c.x + jx, 1.75 + jy, c.z - 0.4); camera.lookAt(c.x + c.st * 2, 1.45, c.z - 24);
   } else if (view === 'Aerial') {
-    camera.position.set(c.x * 0.6 + jx, 6 + jy, c.z + 8.5); camera.lookAt(c.x * 0.7, 0.5, c.z - 9);
-    fov = 58 + c.v * 0.08;
-  } else if (view === 'Top') { // straight down, driving direction points up the screen
-    camera.up.set(0, 0, -1);
-    camera.position.set(jx, 22 + jy, c.z - 8); camera.lookAt(jx, 0, c.z - 8);
-    fov = 60;
+    camera.position.set(c.x * 0.6 + jx, 6 + jy, c.z + 8.5); camera.lookAt(c.x * 0.7, 0.5, c.z - 9); fov = 58 + c.v * 0.08;
+  } else if (view === 'Top') {
+    camera.up.set(0, 0, -1); camera.position.set(jx, 22 + jy, c.z - 8); camera.lookAt(jx, 0, c.z - 8); fov = 60;
+  } else if (view === 'TV') {
+    const side = c.x - trackX(c.z) > 0 ? -1 : 1, anchor = Math.floor(c.z / 55) * 55;
+    camera.position.set(trackX(anchor) + side * 8.5, trackY(anchor) + 3, anchor); camera.lookAt(c.x, c.y + 0.8, c.z); fov = 50;
+  } else if (view === 'Side') {
+    const side = c.x - trackX(c.z) > 0 ? -1 : 1;
+    camera.position.set(c.x + side * 6.5, c.y + 1.8, c.z - 0.5); camera.lookAt(c.x, c.y + 0.7, c.z); fov = 58;
+  } else if (view === 'Front') {
+    const side = c.x - trackX(c.z) > 0 ? -1 : 1;
+    camera.position.set(c.x + side * 1.6, c.y + 1.6, c.z - 8); camera.lookAt(c.x, c.y + 0.8, c.z + 1); fov = 58;
+  } else if (view === 'Wheel') {
+    const side = c.x - trackX(c.z) > 0 ? -1 : 1;
+    camera.position.set(c.x + side * 2, c.y + 0.6, c.z + 2.4); camera.lookAt(c.x + side * 0.6, c.y + 0.7, c.z - 8); fov = 62;
+  } else if (view === 'Heli') {
+    const side = c.x - trackX(c.z) > 0 ? -1 : 1;
+    camera.position.set(c.x + side * 5, c.y + 15, c.z + 10); camera.lookAt(c.x, c.y, c.z - 6); fov = 58;
   } else {
     camera.position.set(c.x * 0.9 + jx, 2.7 + jy, c.z + 6.4); camera.lookAt(c.x * 0.9, 1.05, c.z - 10);
   }
