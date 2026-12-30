@@ -1,62 +1,40 @@
 <!doctype html>
-<html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#080d19">
-<title>Highway Rush — Connect your phone</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#070a12"><title>Highway Rush — TV Receiver</title>
 <style>
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#06070b;color:#f4f5f7;font:600 16px system-ui,-apple-system,"Segoe UI",sans-serif}[hidden]{display:none!important}
-#game,#pair,#bg{position:fixed;inset:0;width:100%;height:100%;border:0}
-#pair{z-index:2;overflow:hidden;background:#06070b;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr);gap:3vmin 4vmin;padding:4vmin 5vmin 6vmin}
-#bg{z-index:0;background:radial-gradient(ellipse 60% 40% at 38% 80%,#ff6b1933,transparent 70%),linear-gradient(#06070b 0 55%,#121521 75%,#06070b)}
-#pair::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2vmin;background:repeating-conic-gradient(#e9e9e9 0 25%,#111 0 50%) 0 0/2vmin 2vmin;opacity:.7}
-header,.intro,.pass{position:relative;z-index:1}
-header{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px}
-.brand{font-style:italic;font-weight:900;font-size:clamp(18px,4.5vmin,44px);white-space:nowrap}.brand span{color:#ffc928}
-.brand small{margin-left:.6em;padding:.15em .5em;border-radius:6px;background:#e5233d;font-size:.5em;vertical-align:middle}
-.live{display:flex;align-items:center;gap:10px;min-width:0;padding:1.2vmin 2vmin;border-radius:99px;background:#10131cd9;border:1px solid #ffffff1f}
-.live i{flex:none;width:10px;height:10px;border-radius:50%;background:#ffc928;box-shadow:0 0 10px #ffc928;animation:blink 1.2s infinite alternate}
-.live[data-state=ready] i{background:#3be38b;box-shadow:0 0 10px #3be38b}.live[data-state=error] i{background:#ff4d5e;box-shadow:0 0 10px #ff4d5e;animation:none}
-#status{margin:0;font-size:clamp(11px,2vmin,18px);line-height:1.3;color:#d7dbe3}
-.intro{align-self:start;max-width:56vw}
-h1{margin:0;font-style:italic;font-weight:900;font-size:clamp(28px,8vmin,88px);line-height:.95;text-transform:uppercase;text-shadow:0 6px 30px #000}h1 span{display:block;color:#ffc928}
-ol{margin:3vmin 0 0;padding:0;list-style:none;counter-reset:s;display:grid;gap:1.4vmin}
-li{counter-increment:s;display:flex;align-items:center;gap:1.6vmin;font-size:clamp(13px,2.5vmin,24px);text-shadow:0 2px 8px #000}
-li::before{content:counter(s);flex:none;display:grid;place-items:center;width:2em;height:2em;transform:skewX(-10deg);border-radius:6px;background:#ffc928;color:#111;font-weight:900;font-size:.85em}
-.pass{align-self:center;justify-self:end;width:min(52vmin,38vw);min-width:250px;display:grid;justify-items:center;gap:2vmin;padding:2.6vmin;border-radius:26px;background:#10131ce6;border:1px solid #ffffff24;border-top:4px solid #ffc928;box-shadow:0 30px 90px #000c}
-.pass>b{font-size:clamp(11px,1.8vmin,17px);letter-spacing:.3em;color:#aeb4c2}
-.qr{position:relative;width:min(100%,44vh);aspect-ratio:1;padding:1.2vmin;border-radius:18px;background:#fff}
-#qr{display:block;width:100%;height:100%}
-.spin{position:absolute;inset:0;margin:auto;width:44px;height:44px;border-radius:50%;border:5px solid #0002;border-top-color:#e5233d;animation:spin .9s linear infinite}
-#qr:not([hidden])+.spin{display:none}
-#pin{display:grid;grid-template-columns:repeat(6,1fr);gap:1vmin;width:100%}
-#pin b{padding:1vmin 0;border-radius:10px;background:#05060a;border:1px solid #ffffff26;color:#ffc928;text-align:center;font-size:clamp(20px,4.6vmin,44px);font-weight:900}
-#retry{min-height:40px;padding:0 24px;border:0;border-radius:99px;background:#ffc928;color:#111;font:800 14px system-ui,sans-serif;cursor:pointer}
-#chip{position:fixed;z-index:3;left:50%;top:14px;transform:translateX(-50%);min-height:40px;padding:0 18px;border:1px solid #ffffff2e;border-radius:999px;background:#10131cee;color:#fff;font:800 14px system-ui,sans-serif;cursor:pointer}
-button:focus-visible{outline:3px solid #fff;outline-offset:3px}
-@keyframes blink{to{opacity:.35}}@keyframes spin{to{transform:rotate(1turn)}}
-@media(orientation:portrait){
-#pair{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto;align-content:space-between;justify-items:center}
-header{grid-column:1;width:100%;flex-direction:column}
-.intro{max-width:none;order:2;text-align:left}h1{display:none}ol{margin:0}
-.pass{justify-self:center;width:min(86vw,54vh);min-width:0}.qr{width:min(100%,38vh)}}
-@media(orientation:landscape) and (max-height:480px){.pass{gap:6px;padding:10px}.pass>b{display:none}.qr{width:min(100%,46vh)}h1{font-size:9vh}}
-@media(prefers-reduced-motion:reduce){.live i,.spin{animation:none}}
-</style><link rel="dns-prefetch" href="//budgetezy.org">
-<link rel="preconnect" href="https://budgetezy.org" crossorigin>
-</head><body>
-<iframe id="game" allow="autoplay; fullscreen" title="Highway Rush game"></iframe>
-<section id="pair" aria-label="Connect your phone to Highway Rush"><canvas id="bg" aria-hidden="true"></canvas>
-<header><a href="./connectivity.html" style="flex:none;padding:8px 16px;border-radius:99px;background:#ffffff1f;color:#fff;text-decoration:none">‹ Back</a><div class="brand">HIGHWAY <span>RUSH</span><small>TV</small></div><div class="live"><i></i><p id="status" role="status">Preparing secure connection…</p></div></header>
-<div class="intro"><h1>Grab your phone.<span>Start your engine.</span></h1>
-<ol><li>Open Highway Rush, then tap Connectivity</li><li>Tap Open receiver and scan this code</li><li>Your phone is the controller. Race!</li></ol></div>
-<div class="pass"><b>SCAN TO DRIVE</b><div class="qr"><img id="qr" alt="Scan this QR code with your phone" hidden><i class="spin"></i></div><div id="pin" aria-label="Pairing code"></div><button id="retry" type="button" hidden>Try again</button></div>
-</section><button id="chip" type="button" hidden>Pair a phone</button>
-<script>
-// Plain script, so it still runs if the main one cannot: say what went wrong instead of waiting forever.
-(function(){
-  function fail(text){if(document.querySelector('#pin b'))return;document.querySelector('#status').textContent=text;document.querySelector('.live').dataset.state='error';document.querySelector('#retry').hidden=false;}
-  addEventListener('error',function(e){if(e.target&&e.target.tagName==='SCRIPT')fail('A game file did not download. Check the internet, then try again.');else if(e.message)fail('Page error: '+e.message);},true);
-  setTimeout(function(){fail('The pairing script has not started. Try again. If it repeats, the site was not published from the build.');},15000);
-  document.querySelector('#retry').onclick=function(){location.reload();};
-})();
-</script>
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#070a12;color:#f5f7fb;font:600 16px "Chakra Petch",system-ui,sans-serif}
+[hidden]{display:none!important}
+#game{position:absolute;inset:0;width:100%;height:100%;border:0}
+#pair{position:fixed;inset:0;overflow:auto;display:flex;background:linear-gradient(90deg,#070a12f5,#070a12d0 55%,#070a1255);padding:4vmin 6vw}
+.box{margin:auto;width:min(980px,100%);display:grid;grid-template-columns:1.3fr auto;gap:4vmin 5vw;align-items:center}
+h1{margin:0 0 2vmin;font:italic 700 clamp(26px,6vmin,58px)/1 "Chakra Petch",system-ui,sans-serif;text-transform:uppercase}
+h1 em{color:#ffd21f}
+ol{margin:0 0 2vmin;padding-left:22px;line-height:1.9;color:#a9b4c8;font-size:clamp(13px,2.4vmin,20px)}
+#pin{display:flex;gap:1vmin}
+#pin b{width:clamp(34px,9vmin,80px);padding:1.5vmin 0;text-align:center;font-size:clamp(26px,7vmin,62px);color:#ffd21f;background:#ffffff12;border:1px solid #ffffff30;border-radius:14px}
+figure{margin:0;padding:16px;border-radius:24px;background:#fff;color:#070a12;text-align:center}
+#qr{display:block;width:clamp(120px,30vmin,260px);aspect-ratio:1}
+#status{margin:3vmin 0;color:#4be3a0}
+button,a{font:700 15px "Chakra Petch",system-ui,sans-serif;border:1px solid #ffffff30;border-radius:99px;padding:11px 20px;margin:0 6px 6px 0;background:#ffffff14;color:#fff;cursor:pointer;text-decoration:none;display:inline-block}
+#hide{background:#ffd21f;color:#070a12}
+:focus-visible{outline:3px solid #4fdcff;outline-offset:2px}
+#chip{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:#070a12cc;opacity:.75;font-size:12px;padding:6px 14px}
+@media(max-width:600px){.box{grid-template-columns:1fr;justify-items:start}}
+#pair{background:radial-gradient(ellipse at 75% 75%,#ff4d1f55,transparent 55%),#070a12;padding:4vmin 5vw}
+#bg{position:fixed;inset:0;width:100%;height:100%}
+#pair:after{content:"";position:fixed;inset:0;pointer-events:none;background:linear-gradient(90deg,#070a12e6,#070a1288 35%,transparent 60%)}
+.box{position:relative;z-index:1;margin:auto auto auto 0;width:min(520px,100%);display:block;padding:3.5vmin;border-radius:28px;background:#0b101db3;border:1px solid #ffffff24;border-top:4px solid #ffd21f;backdrop-filter:blur(14px);box-shadow:0 30px 80px #000a}
+figure{position:fixed;right:4vw;bottom:5vh}
+#qr{width:clamp(110px,22vmin,210px)}
+@media(max-width:800px){figure{position:static;width:max-content;margin-top:12px}}
+</style></head><body>
+<iframe id="game" src="./index.html?tv=1" allow="autoplay; fullscreen" title="Highway Rush"></iframe>
+<section id="pair"><canvas id="bg" aria-hidden="true"></canvas><div class="box"><div>
+<h1>Highway <em>Rush</em> TV</h1>
+<ol><li>On your phone, open Connectivity and tap Open receiver</li><li>Scan the code here, or type it under Pair controller</li><li>Press Start on your phone</li></ol>
+<div id="pin" aria-label="Pairing code"></div>
+<p id="status" role="status">Starting receiver…</p>
+<button id="hide">Continue to game</button><button id="full">Full screen</button><button id="renew">New code</button><button id="copy">Copy phone link</button><a href="./connectivity.html#tv">Back</a>
+</div><figure><img id="qr" alt="Pairing QR code" hidden><figcaption>Scan to play</figcaption></figure></div></section>
+<button id="chip" hidden>Pair a phone</button>
 <script type="module" src="./src/receiver.js"></script></body></html>

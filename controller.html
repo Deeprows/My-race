@@ -1,120 +1,47 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#080808">
-<title>Highway Rush — Connect to receiver</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#070a12"><title>Highway Rush — Gamepad</title>
 <style>
-:root{color-scheme:dark;--bg:#080808;--panel:#171717;--line:#343434;--yellow:#ffc928;--muted:#b8b8b8;--white:#f7f7f7}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--white);font:600 15px system-ui,-apple-system,Segoe UI,sans-serif}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#070a12;overscroll-behavior:none}
+body{position:fixed;inset:0;color:#f5f7fb;font:700 14px "Chakra Petch",system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;background:radial-gradient(ellipse at 0 100%,#4fdcff30,transparent 55%),radial-gradient(ellipse at 100% 100%,#ff4d2e3a,transparent 55%),#070a12}
+/* always landscape, even with rotation lock on */
+@media (orientation:portrait){body{inset:auto;top:0;left:100vw;width:100vh;width:100dvh;height:100vw;height:100dvw;transform:rotate(90deg);transform-origin:0 0}}
 [hidden]{display:none!important}
-button,input{font:inherit}
-button{cursor:pointer;color:var(--white);border:1px solid var(--line);border-radius:18px;background:#191919;font-weight:750;min-height:56px;padding:12px 18px}
-button:active{transform:scale(.985);filter:brightness(1.12)}
-:focus-visible{outline:3px solid var(--yellow);outline-offset:3px}
-#connect{position:fixed;inset:0;overflow:hidden;touch-action:none;display:grid;grid-template-rows:auto minmax(0,1fr);gap:2.5vmin;background:radial-gradient(ellipse at 85% 100%,#3a2c0c,transparent 55%),var(--bg);padding:max(2.5vmin,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(3vmin,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
-.top{display:flex;align-items:center;gap:12px}
-.back{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:#161616;color:#fff;text-decoration:none;font-size:26px;line-height:1;padding-bottom:4px}
-h1{flex:1;font-size:20px;margin:0;font-weight:800;letter-spacing:-.3px}
-.badge{display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:99px;border:1px solid var(--line);background:#141414;font-size:12px;color:var(--muted)}
-.badge i{width:8px;height:8px;border-radius:50%;background:#8a8a8a}
-.content{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;min-height:0;width:100%;max-width:960px;margin:0 auto;max-height:440px;align-self:center}
-.card{display:flex;flex-direction:column;justify-content:center;gap:min(3.2vmin,16px);min-height:0;overflow:hidden;background:linear-gradient(160deg,#1c1c1c,#121212);border:1px solid #2e2e2e;border-radius:22px;padding:min(4.5vmin,24px)}
-h2{margin:0;font-size:clamp(15px,5vmin,20px);letter-spacing:-.2px}
-ol{margin:0;padding:0;list-style:none;display:grid;gap:min(3vmin,14px);counter-reset:s}
-li{counter-increment:s;display:flex;gap:12px;align-items:center;font-size:clamp(12px,3.6vmin,15px);line-height:1.4;font-weight:500;color:#cfcfcf}
-li::before{content:counter(s);display:grid;place-items:center;width:28px;height:28px;flex:none;border-radius:9px;background:#ffc9281f;color:var(--yellow);font-weight:800;font-size:13px}
-.link{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 6px 6px 14px;border-radius:14px;background:#0b0b0b;border:1px solid #2e2e2e}
-.link span{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:12px;color:var(--muted)}
-.copy{min-height:34px;padding:4px 14px;border:0;border-radius:10px;background:#ffc9281f;color:var(--yellow);font-size:12px}
-#scan{width:100%;min-height:clamp(46px,15vmin,62px);background:var(--yellow);color:#111;border:0;border-radius:16px;font-size:17px;display:flex;align-items:center;justify-content:center;gap:10px}
-#scan svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2}
-.or{display:flex;align-items:center;gap:12px;color:#777;font-size:11px;letter-spacing:.14em;text-transform:uppercase}
-.or::before,.or::after{content:"";flex:1;height:1px;background:#303030}
-.pin{display:flex;gap:8px}
-#code{flex:1;min-width:0;width:100%;height:clamp(44px,13vmin,54px);border-radius:14px;border:1px solid #3a3a3a;background:#090909;color:#fff;text-align:center;font-size:19px;font-weight:800;letter-spacing:.24em;text-transform:uppercase}
-#code:focus{border-color:var(--yellow);outline:0}
-#connectBtn{min-height:0;border-radius:14px;padding:0 18px;background:#262626}
-#connectBtn:disabled{opacity:.5}
-#status{min-height:18px;color:var(--yellow);font-size:12px;text-align:center;line-height:1.4}
-@media (orientation:portrait){.content{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;align-content:center;max-width:520px;max-height:none;align-self:stretch}.card{padding:20px}.join{order:-1}}
-@media (orientation:portrait) and (max-height:640px){.content{gap:10px}.card{padding:14px;gap:10px}.guide h2,.or{display:none}ol{gap:6px}}
-#pad{height:100%;height:100dvh;display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:8px;padding:8px max(20px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));touch-action:none;background:radial-gradient(ellipse at 50% 120%,#3a2c0c,transparent 60%),var(--bg);user-select:none;-webkit-user-select:none}
-#pad button{min-height:0;touch-action:none}
-#pad header{display:flex;gap:6px;align-items:center}
-#pad header b{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--yellow);font-size:12px}
-#pad header button{padding:6px 12px;border-radius:99px;min-height:34px;font-size:13px}
-#rack{display:flex;gap:6px;align-items:center;min-width:0;height:46px}
-.wp{flex:1;max-width:110px;min-width:0;height:100%;padding:2px 4px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10px;line-height:1.2}
-.wp i{font-style:normal;font-size:18px}
-#pad .wp[aria-pressed=true]{background:var(--yellow);border-color:var(--yellow);color:#111}
-#noWeapon{color:var(--muted);font-size:12px}
-#noWeapon[hidden]{display:none}
-#ammo{display:flex;gap:4px;margin-left:auto}
-#ammo i{width:8px;height:24px;border-radius:3px;background:#ffffff1f;transform:skewX(-12deg)}
-#ammo i.full{background:#ff5a36}
-#rack output{min-width:74px;text-align:right;font-size:11px;color:var(--muted)}
-#speed{font-size:22px;color:var(--white);font-variant-numeric:tabular-nums}
-#play{display:grid;grid-template-columns:1.2fr .85fr 1fr;gap:14px;min-height:0}
-#wheel{position:relative;align-self:end;height:72%;border-radius:999px;border:2px solid #ffc92888;background:#171717;display:flex;align-items:center;justify-content:space-between;padding:0 18px;font-size:28px;color:var(--yellow)}
-#knob{position:absolute;left:50%;top:50%;width:80px;height:80px;margin:-40px;border-radius:50%;border:6px solid var(--yellow);background:#27200d;box-shadow:0 0 28px #ffc92855;pointer-events:none}
-#actions{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1.6fr) minmax(0,1fr);gap:8px;min-height:0}
-#fire{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px;border:3px solid #ff8a80;background:linear-gradient(160deg,#e0452f,#7c1b12);text-transform:uppercase}
-#fire i{font-style:normal;font-size:clamp(22px,11vmin,40px);line-height:1.2}
-#fire span{font-size:13px}
-#pad #fire.dry{background:#1c1414;border-color:#5a3330;color:#a98c88}
-#nitro{--fill:30%;border:2px solid #54c8ff;background:linear-gradient(to top,#1389ff var(--fill),#101820 var(--fill));padding:0}
-#horn{font-size:22px;padding:0}
+button,input{font:inherit;color:inherit}
+button{border:1px solid #ffffff26;border-radius:18px;background:linear-gradient(160deg,#27324d,#121a2c);box-shadow:inset 0 1px #ffffff22,0 6px 16px #0008;font-weight:700;touch-action:none}
+button.on,button:active{transform:translateY(2px) scale(.97);filter:brightness(1.5)}
+#connect{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:12px}
+#connect a{position:absolute;left:16px;top:12px;color:#ffd21f;text-decoration:none;padding:8px}
+h1{margin:0;font-style:italic;font-size:24px;text-transform:uppercase}
+input{width:min(300px,70%);padding:10px;border-radius:14px;border:1px solid #ffffff40;background:#0b101d;text-align:center;font-size:26px;letter-spacing:.35em;text-transform:uppercase;user-select:text;touch-action:auto}
+#scan{width:min(300px,70%);padding:11px}
+#scanner{position:fixed;inset:0;z-index:9;background:#000;display:flex;flex-direction:column}
+#scanner video{flex:1;min-height:0;width:100%;object-fit:contain}
+#scanner p{margin:0;padding:12px;text-align:center;color:#fff;font:700 15px system-ui}
+#scanner button{margin:0 16px max(16px,env(safe-area-inset-bottom));padding:14px}
+#join{width:min(300px,70%);padding:13px;background:#ffd21f;color:#070a12}
+#status{min-height:18px;color:#ffc15a}
+#pad{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr);gap:10px;padding:8px 26px 14px}
+header{display:flex;gap:8px;align-items:center}
+header b{flex:1;color:#4be3a0}
+header button{padding:8px 14px;border-radius:99px}
+#play{display:grid;grid-template-columns:1.25fr .55fr 1fr;gap:14px;min-height:0}
+#wheel{position:relative;align-self:end;height:78%;border-radius:999px;border:2px solid #4fdcff66;background:#0b101dcc;display:flex;align-items:center;justify-content:space-between;padding:0 18px;font-size:30px;color:#4fdcff}
+#knob{position:absolute;left:50%;top:50%;width:84px;height:84px;margin:-42px;border-radius:50%;border:6px solid #4fdcff;background:#16233c;box-shadow:0 0 28px #4fdcff77;pointer-events:none}
+#actions{display:grid;gap:8px;grid-auto-rows:1fr;min-height:0}
+#nitro{border-color:#4fdcff;color:#4fdcff}
 #pedals{display:grid;grid-template-columns:1fr 1.15fr;gap:12px;align-items:end;min-height:0}
-#brake,#gas{font-size:17px;text-transform:uppercase;padding:0}
-#brake{height:74%;background:linear-gradient(160deg,#d34a3e,#671914)}
-#gas{height:100%;background:linear-gradient(160deg,#ffc928,#a56a00);color:#111}
-#pad button.on{filter:brightness(1.4)}
-#scanner{position:fixed;inset:0;z-index:99;overflow:hidden;touch-action:none;background:var(--bg);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:12px 20px;padding:max(2.5vmin,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(3vmin,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
-#scanner .scan-head{grid-column:1/-1;display:flex;align-items:center;gap:12px}
-#scanner .scan-head strong{flex:1;font-size:20px}
-#scanner .scan-head button{display:grid;place-items:center;width:40px;height:40px;min-height:0;padding:0;border-radius:12px;background:#161616;font-size:26px}
-#scanner svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2}
-#scanner .view{position:relative;justify-self:end;align-self:center;height:100%;max-width:100%;aspect-ratio:1/1;border-radius:24px;overflow:hidden;background:#151515}
-#scanner video{width:100%;height:100%;object-fit:cover}
-#scanner .frame{position:absolute;inset:12%;--c:var(--yellow) 0 0;background:linear-gradient(var(--c)) 0 0/34px 4px,linear-gradient(var(--c)) 0 0/4px 34px,linear-gradient(var(--c)) 100% 0/34px 4px,linear-gradient(var(--c)) 100% 0/4px 34px,linear-gradient(var(--c)) 0 100%/34px 4px,linear-gradient(var(--c)) 0 100%/4px 34px,linear-gradient(var(--c)) 100% 100%/34px 4px,linear-gradient(var(--c)) 100% 100%/4px 34px;background-repeat:no-repeat}
-#scanner .frame::after{content:"";position:absolute;left:6%;right:6%;top:6%;height:2px;background:var(--yellow);box-shadow:0 0 14px var(--yellow);animation:sweep 2s ease-in-out infinite alternate}
-@keyframes sweep{to{top:94%}}
-#scanner .info{align-self:center;max-width:360px}
-#scanner .info h2{margin-bottom:10px}
-#scanner .info p{margin:0 0 14px;font-size:14px;line-height:1.55;font-weight:500;color:#c8c8c8}
-#scanner .info small{display:block;color:#888;font-size:12px;line-height:1.5}
-@media (orientation:portrait){#scanner{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}#scanner .view{justify-self:center;height:auto;width:100%;max-height:100%}#scanner .info{justify-self:center;text-align:center}}
-@media (orientation:portrait){#pad{position:absolute;top:0;left:100vw;width:100vh;width:100dvh;height:100vw;height:100dvw;transform:rotate(90deg);transform-origin:0 0}}
-</style>
-</head>
-<body>
-<section id="connect">
-<header class="top"><a class="back" href="./connectivity.html" aria-label="Back">‹</a><h1>Connect to receiver</h1><span class="badge"><i></i>Not connected</span></header>
-<div class="content">
-<section class="card guide">
-<h2>Play on your TV or laptop</h2>
-<ol><li>Open the receiver page on the big screen</li><li>Scan its QR code, or type the TV code</li><li>Your phone becomes the controller</li></ol>
-<div class="link"><span>deeprows.github.io/My-race/receiver.html</span><button class="copy" id="copy" aria-label="Copy receiver link">Copy</button></div>
-</section>
-<section class="card join">
-<button id="scan"><svg viewBox="0 0 24 24"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 8h8v8H8z"/></svg>Scan TV QR code</button>
-<div class="or">or enter code</div>
-<div class="pin"><input id="code" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="TV CODE" aria-label="Six character TV code"><button id="connectBtn">Connect</button></div>
-<div id="status" role="status">Ready to connect to your TV or laptop.</div>
-</section>
-</div>
-</section>
+#brake,#gas{font-size:17px;text-transform:uppercase;background:repeating-linear-gradient(#0000 0 12px,#0004 12px 17px),linear-gradient(160deg,#ff5d5d,#8c1717)}
+#brake{height:72%}
+#gas{height:100%;background:repeating-linear-gradient(#0000 0 12px,#0004 12px 17px),linear-gradient(160deg,#3ddc8c,#066c40)}
+</style></head><body>
+<section id="connect"><a href="./connectivity.html#controller">‹ Back</a><h1>Connect to your TV</h1><input id="code" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="TV CODE" aria-label="TV code"><button id="join">Connect gamepad</button><button id="scan">Scan TV QR code</button><div id="status" role="status">Enter the 6-character code</div></section>
 <main id="pad" hidden>
 <header><b id="link">● Connected</b><button data-cmd="start">▶ Start</button><button data-cmd="camera">🎥 View</button><button data-cmd="pause">Ⅱ Pause</button><button id="disconnect">✕ Exit</button></header>
-<nav id="rack" aria-label="Weapons"><button class="wp" data-cmd="weapon:gun" hidden><i>🔫</i><span>Blaster</span></button><button class="wp" data-cmd="weapon:scatter" hidden><i>💥</i><span>Scatter</span></button><button class="wp" data-cmd="weapon:mine" hidden><i>💣</i><span>Mine</span></button><button class="wp" data-cmd="weapon:rocket" hidden><i>🚀</i><span>Rocket</span></button><button class="wp" data-cmd="weapon:emp" hidden><i>⚡</i><span>EMP</span></button><span id="noWeapon">Buy weapons in the Armoury</span><div id="ammo" aria-label="Ammo"><i></i><i></i><i></i><i></i><i></i><i></i></div><output><b id="speed">0</b> km/h</output></nav>
-<section id="play"><div id="wheel" aria-label="Steering: slide left or right"><span>◀</span><span>▶</span><i id="knob"></i></div><div id="actions"><button id="fire" data-cmd="fire"><i id="fireIcon">🎯</i><span id="fireName">Fire</span></button><button id="nitro">N₂O</button><button id="horn">📣</button></div><div id="pedals"><button id="brake">Brake</button><button id="gas">Gas</button></div></section>
+<section id="play">
+<div id="wheel" aria-label="Steering: slide left or right"><span>◀</span><span>▶</span><i id="knob"></i></div>
+<div id="actions"><button id="nitro">N₂O</button><button data-cmd="fire">🔫 Fire</button><button id="horn">📣 Horn</button></div>
+<div id="pedals"><button id="brake">Brake</button><button id="gas">Gas</button></div>
+</section>
 </main>
-<script type="module" src="./src/controller.js"></script>
-<script>
-document.querySelector('#copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText('https://deeprows.github.io/My-race/receiver.html');document.querySelector('#status').textContent='Receiver link copied';}catch{document.querySelector('#status').textContent='Unable to copy link';}});
-</script>
-</body>
-</html>
+<script type="module" src="./src/controller.js"></script></body></html>
