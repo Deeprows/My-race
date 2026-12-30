@@ -1,13 +1,15 @@
 import { Peer } from 'peerjs';
 import QRCode from 'qrcode';
 import { receiverBackground } from './receiverbg.js';
+import { pageMusic } from './music.js';
 const $ = s => document.querySelector(s);
 const background = receiverBackground($('#bg'));
 let peer, connection, last = 0, newest = 0, url = '';
 const status = s => ($('#status').textContent = s);
 const toGame = data => $('#game').contentWindow.postMessage({ type: 'highway-rush-gamepad', ...data }, location.origin);
+const music = pageMusic('receiver', () => !$('#pair').hidden); // while racing the game plays its own
 const panel = open => {
-  $('#pair').hidden = !open; $('#chip').hidden = open;
+  $('#pair').hidden = !open; music.sync(); $('#chip').hidden = open;
   background(open); // no rendering cost while racing
   $('#chip').textContent = connection ? '● Phone connected' : 'Pair a phone';
   (open ? $('#hide') : $('#game')).focus();
