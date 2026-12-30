@@ -22,7 +22,7 @@ export function initGarage({ getSave, persist, preview, thumb, onClose }) {
   let view = 0;
   function render() {
     const save = getSave(), k = carStats(save, view), lv = levels(save, view), mine = owned(save).includes(view);
-    $('#gCash').textContent = `🪙 ${save.cash.toLocaleString()}`;
+    $('#gCash').textContent = `GP ${save.cash.toLocaleString()} ＋`;
     $('#carName').textContent = k.name;
     $('#carName').dataset.state = mine ? (save.car === view ? 'Your car' : 'Owned') : 'Locked';
     $('#carStats').innerHTML = PARTS.map(([key, name, , top]) => {
@@ -61,7 +61,7 @@ export function initGarage({ getSave, persist, preview, thumb, onClose }) {
   }
   const spend = cost => {
     const save = getSave();
-    if (save.cash < cost) { toast(`You need ${cost - save.cash} more cash`); sfx.error(); return false; }
+    if (save.cash < cost) { toast(`You need ${cost - save.cash} more GP`); sfx.error(); return false; }
     save.cash -= cost; sfx.buy(); return true;
   };
   const browse = d => { view = (view + d + GARAGE.length) % GARAGE.length; preview(view); render(); };
@@ -106,7 +106,7 @@ export function initGarage({ getSave, persist, preview, thumb, onClose }) {
   };
   $('#gAd').onclick = async () => {
     const save = getSave();
-    if (await showAd(save, AD_REWARD)) { save.cash += AD_REWARD; persist(); toast(`+${AD_REWARD} cash`); render(); }
+    if (await showAd(save, AD_REWARD)) { save.cash += AD_REWARD; persist(); toast(`+${AD_REWARD} GP`); render(); }
   };
   return { open() { view = getSave().car; preview(view); render(); }, refresh() { preview(view); render(); } };
 }
