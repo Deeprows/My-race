@@ -32,20 +32,65 @@ function drop(message) {
 function connect() {
   const code = $('#code').value.trim().toUpperCase();
   if (!/^[A-Z0-9]{6}$/.test(code)) return status('Enter the 6-character TV code.');
-  $('#connectBtn').disabled = true; status('Connecting…');
-  const p = (peer = new Peer());
-  timeout = setTimeout(() => drop('TV not found. Check the code and try again.'), 12000);
-  p.on('open', () => {
-    conn = p.connect('hrtv-' + code.toLowerCase(), { reliable: false, serialization: 'json' }); // unordered: a late packet never blocks newer steering
-    conn.on('open', () => { sfx.join(); clearTimeout(timeout); $('#connect').hidden = true; $('#pad').hidden = false; tries = 0; path = ''; send(); navigator.wakeLock?.request('screen').catch(() => {}); });
-    conn.on('data', d => { if (d?.t === 'pong') $('#link').textContent = `● ${path || 'Connected'} · ${Math.round(performance.now() - d.at)} ms`; });
-    conn.on('close', () => {
-      if (p !== peer) return;
-      drop('Connection lost. Reconnecting…');
-      if (tries++ < 3) setTimeout(() => { if (!peer) connect(); }, 1000);
+  $('#connectBtn').disabled = true;
+  status('Connecting…');
+  clearTimeout(timeout);
+  let attempts = 0;
+  const deadline = Date.now() + 18000;
+
+  const attempt = () => {
+    if (Date.now() >= deadline) {
+      drop('TV not found. Make sure the receiver says “Ready. Waiting for your phone…” and try again.');
+      return;
+    }
+    attempts++;
+    const p = (peer = new Peer());
+    let settled = false;
+    const retry = () => {
+      if (settled || p !== peer) return;
+      settled = true;
+      p.destroy();
+      peer = null; conn = null;
+      status('Receiver is still registering… retrying (' + attempts + ')');
+      timeout = setTimeout(attempt, 800);
+    };
+    timeout = setTimeout(() => {
+      if (p !== peer || settled) return;
+      settled = true;
+      p.destroy(); peer = null; conn = null;
+      if (Date.now() < deadline) timeout = setTimeout(attempt, 500);
+      else drop('TV not found. Make sure the receiver is ready and try again.');
+    }, 4500);
+
+    p.on('open', () => {
+      if (p !== peer || settled) return;
+      const c = (conn = p.connect('hrtv-' + code.toLowerCase(), { reliable: false, serialization: 'json' }));
+      c.on('open', () => {
+        if (p !== peer) return;
+        settled = true; clearTimeout(timeout); sfx.join();
+        $('#connect').hidden = true; $('#pad').hidden = false;
+        tries = 0; path = ''; send();
+        navigator.wakeLock?.request('screen').catch(() => {});
+      });
+      c.on('data', d => { if (d?.t === 'pong') $('#link').textContent = `● ${path || 'Connected'} · ${Math.round(performance.now() - d.at)} ms`; });
+      c.on('close', () => {
+        if (p !== peer) return;
+        drop('Connection lost. Reconnecting…');
+        if (tries++ < 3) setTimeout(() => { if (!peer) connect(); }, 1000);
+      });
+      c.on('error', e => {
+        if (p !== peer) return;
+        if (e.type === 'peer-unavailable') retry();
+        else drop('Could not connect: ' + e.type);
+      });
     });
-  });
-  p.on('error', e => { if (p === peer) drop('Could not connect: ' + e.type); });
+    p.on('error', e => {
+      if (p !== peer) return;
+      if (e.type === 'peer-unavailable') retry();
+      else drop('Could not connect: ' + e.type);
+    });
+  };
+  attempt();
 }
 
 // Every held control registers a way to let go, so nothing can stick.
