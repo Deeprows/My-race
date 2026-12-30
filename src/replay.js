@@ -7,15 +7,16 @@ const AUTO = ['TV', 'Side', 'Chase', 'Front', 'Wheel', 'Heli'];
 const mix = (a, b, k) => a + (b - a) * k;
 const turn = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 
-export function makeReplay({ scene, camera, trackX, trackY, cars, player, stage, open: onOpen, close: onClose }) {
+export function makeReplay({ scene, camera, trackX, trackY, cars, player, stage, canvas, open: onOpen, close: onClose }) {
   let frames = [], clock = 0, wait = 0, t = 0, speed = 1, playing = true, angle = 'Auto', saved = null;
+  let recorder = null, recordingStream = null, composite = null, compositeCtx = null, captureTimer = null, chunks = [];
 
   const ui = document.createElement('div'); ui.id = 'replay'; ui.hidden = true;
-  ui.innerHTML = `<header><button class="navback" data-exit aria-label="Back">‹ Back</button><h2>Replay</h2><span class="rp-shot"></span></header>
-    <footer><div class="rp-bar"><button data-play>Pause</button><input type="range" min="0" max="1000" value="0" aria-label="Replay position"><button data-speed>1×</button></div>
-    <div class="rp-angles">${ANGLES.map(a => `<button data-angle="${a}">${a}</button>`).join('')}</div></footer>`;
+  ui.innerHTML = '<header><button class="navback" data-exit aria-label="Back">‹ Back</button><h2>Replay</h2><span class="rp-shot"></span></header>' +
+    '<footer><div class="rp-bar"><button data-play>Pause</button><input type="range" min="0" max="1000" value="0" aria-label="Replay position"><button data-speed>1×</button><button data-record>● Record clip</button></div>' +
+    '<div class="rp-angles">' + ANGLES.map(a => '<button data-angle="' + a + '">' + a + '</button>').join('') + '</div></footer>';
   document.body.appendChild(ui);
-  const slider = ui.querySelector('input'), shot = ui.querySelector('.rp-shot'), playBtn = ui.querySelector('[data-play]');
+  const slider = ui.querySelector('input'), shot = ui.querySelector('.rp-shot'), playBtn = ui.querySelector('[data-play]'), recordBtn = ui.querySelector('[data-record]');
   const length = () => frames.length ? frames[frames.length - 1].t - frames[0].t : 0;
   const sync = () => {
     playBtn.textContent = playing ? 'Pause' : 'Play';
@@ -34,11 +35,10 @@ export function makeReplay({ scene, camera, trackX, trackY, cars, player, stage,
     frames.push({ t: clock, items });
     if (frames.length > KEEP) frames.shift();
   }
-  function clear() { if (saved) close(); frames = []; clock = wait = 0; }
+  function clear() { if (saved) close(); stopRecording(false); frames = []; clock = wait = 0; }
 
   function open() {
     if (frames.length < 10) return false;
-    // Remember how the live scene looked, so closing the replay changes nothing.
     saved = new Map();
     const all = new Set(cars().filter(Boolean));
     for (const f of frames) for (const m of f.items.keys()) all.add(m);
@@ -48,11 +48,13 @@ export function makeReplay({ scene, camera, trackX, trackY, cars, player, stage,
     }
     t = 0; speed = 1; playing = true; angle = 'Auto'; ui.hidden = false;
     ui.querySelector('[data-speed]').textContent = '1×';
-    sync(); onOpen();
-    return true;
+    recordBtn.disabled = !canvas?.captureStream || !window.MediaRecorder;
+    recordBtn.textContent = '● Record clip';
+    sync(); onOpen(); return true;
   }
   function close() {
     if (!saved) return;
+    stopRecording(false);
     for (const [m, s] of saved) {
       m.position.copy(s.p); m.rotation.copy(s.r); m.visible = s.visible;
       if (!s.attached) scene.remove(m);
@@ -78,8 +80,8 @@ export function makeReplay({ scene, camera, trackX, trackY, cars, player, stage,
     }
     const p = player().position;
     const view = angle === 'Auto' ? AUTO[Math.floor(t / 2.5) % AUTO.length] : angle;
-    const side = p.x - trackX(p.z) > 0 ? -1 : 1; // shoot from the side with more road
-    const anchor = Math.floor(p.z / 55) * 55; // trackside camera post
+    const side = p.x - trackX(p.z) > 0 ? -1 : 1;
+    const anchor = Math.floor(p.z / 55) * 55;
     const [from, to] = {
       TV: [[trackX(anchor) + side * 8.5, trackY(anchor) + 3, anchor], [p.x, p.y + 0.8, p.z]],
       Chase: [[p.x, p.y + 2.7, p.z + 6.6], [p.x, p.y + 1, p.z - 10]],
@@ -93,13 +95,66 @@ export function makeReplay({ scene, camera, trackX, trackY, cars, player, stage,
     camera.fov = view === 'TV' ? 50 : 58; camera.updateProjectionMatrix();
     stage(p);
     slider.value = total ? Math.round(t / total * 1000) : 0;
-    const label = angle === 'Auto' ? `${view} camera` : '';
+    const label = angle === 'Auto' ? view + ' camera' : '';
     if (shot.textContent !== label) shot.textContent = label;
+  }
+
+  function paintWatermarkedFrame() {
+    if (!composite || !canvas) return;
+    const w = canvas.width || 1280, h = canvas.height || 720;
+    if (composite.width !== w || composite.height !== h) { composite.width = w; composite.height = h; }
+    compositeCtx.drawImage(canvas, 0, 0, w, h);
+    const pad = Math.max(14, Math.round(w * 0.018));
+    const fontSize = Math.max(16, Math.round(w * 0.027));
+    compositeCtx.font = '900 ' + fontSize + 'px Arial, sans-serif';
+    const label = 'HIGHWAY RUSH', tw = compositeCtx.measureText(label).width;
+    const x = w - tw - pad * 2, y = h - pad * 1.2;
+    compositeCtx.fillStyle = 'rgba(0,0,0,.58)';
+    compositeCtx.fillRect(x - pad * .55, y - fontSize * 1.15, tw + pad * 1.1, fontSize * 1.65);
+    compositeCtx.fillStyle = '#ffd21f'; compositeCtx.shadowColor = '#000'; compositeCtx.shadowBlur = 5;
+    compositeCtx.fillText(label, x, y); compositeCtx.shadowBlur = 0;
+  }
+  function stopRecording(download = true) {
+    if (!recorder) return;
+    const active = recorder; recorder = null;
+    clearInterval(captureTimer); captureTimer = null;
+    active.onstop = () => {
+      if (download && chunks.length) {
+        const blob = new Blob(chunks, { type: active.mimeType || 'video/webm' });
+        const href = URL.createObjectURL(blob), a = document.createElement('a');
+        a.href = href; a.download = 'highway-rush-replay-' + new Date().toISOString().replace(/[:.]/g, '-') + '.webm';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(href), 60000);
+      }
+      chunks = [];
+    };
+    try { if (active.state !== 'inactive') active.stop(); } catch {}
+    if (recordingStream) recordingStream.getTracks().forEach(track => track.stop());
+    recordingStream = null; recordBtn.textContent = '● Record clip';
+  }
+  function startRecording() {
+    if (!canvas?.captureStream || !window.MediaRecorder) { recordBtn.disabled = true; return; }
+    const w = canvas.width || 1280, h = canvas.height || 720;
+    composite = document.createElement('canvas'); composite.width = w; composite.height = h;
+    compositeCtx = composite.getContext('2d');
+    if (!compositeCtx) return;
+    recordingStream = composite.captureStream(30);
+    const mime = ['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(type => MediaRecorder.isTypeSupported(type));
+    try { recorder = new MediaRecorder(recordingStream, mime ? { mimeType: mime } : undefined); }
+    catch { recordBtn.textContent = 'Recording unavailable'; return; }
+    chunks = [];
+    recorder.ondataavailable = e => { if (e.data?.size) chunks.push(e.data); };
+    recorder.start(500);
+    paintWatermarkedFrame();
+    captureTimer = setInterval(paintWatermarkedFrame, 1000 / 30);
+    recordBtn.textContent = '■ Stop & save';
+    setTimeout(() => { if (recorder) stopRecording(true); }, 30000);
   }
 
   ui.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.hasAttribute('data-exit')) return close();
+    if (b.hasAttribute('data-record')) return recorder ? stopRecording(true) : startRecording();
     if (b.hasAttribute('data-play')) playing = !playing;
     else if (b.hasAttribute('data-speed')) { speed = speed === 1 ? 0.5 : speed === 0.5 ? 0.25 : 1; b.textContent = speed + '×'; }
     else if (b.dataset.angle) angle = b.dataset.angle;
