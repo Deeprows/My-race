@@ -7,7 +7,7 @@ export function makePolice(scene, { makeCar, lanes, siren: wail, frame = () => (
   hud.innerHTML = '<div></div><div style="height:6px;margin-top:4px;background:#fff2;border-radius:6px;overflow:hidden"><i style="display:block;height:100%;background:#ff3d6e"></i></div>';
   hud.hidden = true; document.body.appendChild(hud);
   const label = hud.firstChild, meter = hud.querySelector('i');
-  const bar = new THREE.BoxGeometry(0.55, 0.2, 0.35);
+  const bar = new THREE.BoxGeometry(0.38, 0.12, 0.22);
   const red = new THREE.MeshBasicMaterial(), blue = new THREE.MeshBasicMaterial();
   let cars = [], blocks = [], bust = 0, clock = 0, wait = 0, next = 0, end = 0, hits = 0, grace = 0;
   const ROLES = ['left', 'right', 'rear', 'front'];
@@ -22,7 +22,7 @@ export function makePolice(scene, { makeCar, lanes, siren: wail, frame = () => (
   function cruiser(x, z, isBlock = false) {
     const mesh = makeCar(0x151a26, false, 'sport');
     for (const [mat, dx] of [[red, -0.3], [blue, 0.3]]) {
-      const light = new THREE.Mesh(bar, mat); light.position.set(dx, 1.55, 0); mesh.add(light);
+      const light = new THREE.Mesh(bar, mat); light.position.set(dx, 1.02, -0.05); mesh.add(light);
     }
     mesh.position.set(x, 0, z); scene.add(mesh);
     return { mesh, x, z, v: 0, vx: 0, stun: 0, charge: 0, isBlock };
