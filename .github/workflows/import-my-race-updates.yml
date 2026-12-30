@@ -66,7 +66,24 @@ jobs:
             exit 0
           fi
           git commit -m "Apply My Race gameplay and logo updates"
-          git push
+          # Another workflow or direct push may update main after checkout.
+          # Rebase this import on the newest remote commit and retry safely.
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main
+            if ! git rebase origin/main; then
+              echo "::error::Rebase conflict while integrating uploaded files. No remote changes were overwritten."
+              git rebase --abort || true
+              exit 1
+            fi
+            if git push origin HEAD:main; then
+              echo "Uploaded update committed successfully to the latest main."
+              exit 0
+            fi
+            echo "Push attempt $attempt was rejected; retrying after fetching main."
+            sleep $((attempt * 2))
+          done
+          echo "::error::Could not push after five attempts."
+          exit 1
       - name: Verify production build
         continue-on-error: true
         run: |
