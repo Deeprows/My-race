@@ -863,7 +863,7 @@ showCamName();
 function updateCamera(c, sh) {
   const selected = G.mode === 'menu' ? 'Chase' : CAMS[save.cam % CAMS.length];
   const view = selected === 'Auto' && (G.mode === 'race' || G.mode === 'count')
-    ? AUTO_RACE_VIEWS[Math.floor(G.T / 2.5) % AUTO_RACE_VIEWS.length] : selected;
+    ? AUTO_RACE_VIEWS[Math.floor(G.T / 6) % AUTO_RACE_VIEWS.length] : selected;
   const jx = (Math.random() - 0.5) * sh * 0.7, jy = (Math.random() - 0.5) * sh * 0.4;
   const orbit = !$('#garage').hidden || (G.mode === 'end' && $('#etitle').textContent !== 'RACE OVER');
   camera.up.set(0, 1, 0);
