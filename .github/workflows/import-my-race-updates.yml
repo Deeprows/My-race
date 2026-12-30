@@ -2,10 +2,9 @@ name: Import My Race uploaded bundles
 on:
   push:
     paths:
-      - "Upload files/My-race-updated-files.zip"
-      - "Upload files/My-race-connectivity-update.zip"
-      - "Upload files/My-race-visuals-update.zip"
+      - "Upload files/*.zip"
       - ".github/workflows/import-my-race-updates.yml"
+  workflow_dispatch:
 permissions:
   contents: write
 concurrency:
@@ -19,54 +18,73 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Extract all uploaded My Race bundles
+      - name: Validate and apply every uploaded game bundle
         shell: bash
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          import pathlib, zipfile, tempfile, shutil
-          archives = [
-              pathlib.Path("Upload files/My-race-updated-files.zip"),
-              pathlib.Path("Upload files/My-race-connectivity-update.zip"),
-              pathlib.Path("Upload files/My-race-visuals-update.zip"),
+          import pathlib, zipfile, tempfile, shutil, hashlib
+          folder = pathlib.Path("Upload files")
+          names = [
+              "My-race-updated-files.zip",
+              "My-race-connectivity-update.zip",
+              "My-race-visuals-update.zip",
+              "highway-rush-gamepad-update.zip",
+              "highway-rush-receiver-fire.zip",
+              "highway-rush-updated-files.zip",
           ]
+          archives = [folder / n for n in names]
+          missing = [str(p) for p in archives if not p.is_file()]
+          if missing:
+              raise SystemExit("Missing required uploaded bundles: " + ", ".join(missing))
+          applied, collisions = {}, {}
           with tempfile.TemporaryDirectory() as td:
               temp = pathlib.Path(td)
-              changed = []
-              for archive in archives:
-                  if not archive.exists():
-                      continue
-                  print(f"Inspecting {archive}")
+              for index, archive in enumerate(archives, 1):
+                  print(f"\n===== BUNDLE {index}/6: {archive.name} =====")
                   with zipfile.ZipFile(archive) as z:
                       bad = z.testzip()
                       if bad:
                           raise SystemExit(f"Corrupt ZIP entry in {archive}: {bad}")
+                      members = [i for i in z.infolist() if not i.is_dir()]
+                      if not members:
+                          raise SystemExit(f"{archive} contains no files")
+                      print(f"Validated {len(members)} files")
                       stage = temp / archive.stem
                       stage.mkdir()
                       z.extractall(stage)
-                      files = [p for p in stage.rglob("*") if p.is_file()]
-                      if not files:
-                          raise SystemExit(f"{archive} contains no files.")
-                      roots = [p for p in stage.iterdir()]
+                      roots = list(stage.iterdir())
                       source_root = stage
                       if len(roots) == 1 and roots[0].is_dir():
                           candidate = roots[0]
-                          if (candidate / "index.html").exists() or (candidate / "src").is_dir():
+                          if ((candidate / "index.html").exists() or
+                              (candidate / "src").is_dir() or
+                              (candidate / "package.json").exists()):
                               source_root = candidate
-                      for src in files:
+                      for src in sorted(p for p in stage.rglob("*") if p.is_file()):
                           rel = src.relative_to(source_root) if src.is_relative_to(source_root) else src.relative_to(stage)
-                          # Workflow definitions require the separate workflows permission;
-                          # apply application files here and leave workflow files untouched.
                           if rel.parts[:2] == (".github", "workflows"):
-                              print(f"  SKIP protected workflow file: {rel}")
+                              print(f"SKIP workflow permission-protected file: {rel}")
                               continue
-                          dest = pathlib.Path(rel)
+                          if rel.parts[0] == ".git":
+                              continue
+                          key = rel.as_posix()
+                          digest = hashlib.sha256(src.read_bytes()).hexdigest()
+                          if key in applied:
+                              collisions.setdefault(key, []).append((archive.name, digest))
+                              print(f"OVERLAP {key}: {applied[key][0]} -> {archive.name}")
+                          dest = pathlib.Path(key)
                           dest.parent.mkdir(parents=True, exist_ok=True)
                           shutil.copy2(src, dest)
-                          changed.append(str(rel))
-                          print(f"  applied: {rel}")
-              if not changed:
-                  raise SystemExit("No application files were found in the uploaded bundles.")
+                          applied[key] = (archive.name, digest)
+                          print(f"APPLIED {key}")
+          print("\n===== IMPORT SUMMARY =====")
+          print(f"All 6 archives validated. Final application files: {len(applied)}")
+          print(f"Overlapping paths: {len(collisions)} (later bundles take precedence in listed order)")
+          for path, entries in collisions.items():
+              print("OVERLAP HISTORY", path, entries)
+          if not applied:
+              raise SystemExit("No application files were imported")
           PY
       - name: Commit imported application files
         shell: bash
@@ -76,16 +94,16 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           if git diff --cached --quiet; then
-            echo "::error::The uploaded bundles contain no application-file differences from main."
+            echo "::error::All six bundles match the current repository; no file changes were produced."
             exit 1
           fi
           git diff --cached --stat
-          git commit -m "Apply uploaded My Race application updates"
+          git commit -m "Apply all six uploaded Highway Rush game bundles"
           for attempt in 1 2 3 4 5; do
             git fetch origin main
             git rebase origin/main
             if git push origin HEAD:main; then
-              echo "Uploaded application files committed to main."
+              echo "All six uploaded bundles applied to main."
               exit 0
             fi
             sleep $((attempt * 2))
