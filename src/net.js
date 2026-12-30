@@ -86,7 +86,8 @@ export class Net {
     c.open ? reg() : c.on('open', reg);
     c.on('data', d => {
       if (!d || typeof d !== 'object' || Array.isArray(d) || typeof d.t !== 'string') return;
-      if (d.t === 'room-full') { this.on.error?.(new Error(d.message || 'Room is full')); return; }
+      if (this.host && !this.conns.has(c.peer)) return; // a turned-away 5th player
+      if (d.t === 'room-full') { this.conns.delete(c.peer); this.close(); this.on.error?.(new Error(d.message || 'Room is full')); return; }
       if (d.t === 'lobby') { this.on.lobby?.(d.players, d.ids); return; }
       if (d.t === 'host-left') { this.on.hostLeft?.(); return; }
       if (d.t === 's') {
