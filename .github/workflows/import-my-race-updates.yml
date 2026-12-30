@@ -1,8 +1,10 @@
-name: Import My Race uploaded gameplay bundle
+name: Import My Race uploaded bundles
 on:
   push:
     paths:
       - "Upload files/My-race-updated-files.zip"
+      - "Upload files/My-race-connectivity-update.zip"
+      - "Upload files/My-race-visuals-update.zip"
       - ".github/workflows/import-my-race-updates.yml"
 permissions:
   contents: write
@@ -17,40 +19,56 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Extract uploaded gameplay files into their repository paths
+      - name: Extract all uploaded My Race bundles
         shell: bash
         run: |
           set -euo pipefail
           python3 - <<'PY'
           import pathlib, zipfile, tempfile, shutil
-          archive = pathlib.Path("Upload files/My-race-updated-files.zip")
-          if not archive.is_file():
-              raise SystemExit(f"Missing uploaded archive: {archive}")
-          with zipfile.ZipFile(archive) as z:
-              bad = z.testzip()
-              if bad:
-                  raise SystemExit(f"Corrupt ZIP entry: {bad}")
-              with tempfile.TemporaryDirectory() as tmp:
-                  temp = pathlib.Path(tmp)
-                  z.extractall(temp)
-                  files = [p for p in temp.rglob("*") if p.is_file()]
-                  if not files:
-                      raise SystemExit("Uploaded ZIP contains no files.")
-                  roots = [p for p in temp.iterdir()]
-                  source_root = temp
-                  if len(roots) == 1 and roots[0].is_dir():
-                      candidate = roots[0]
-                      if (candidate / "index.html").exists() or (candidate / "src").is_dir():
-                          source_root = candidate
-                  print("Files found in uploaded archive:")
-                  for src in files:
-                      rel = src.relative_to(source_root) if src.is_relative_to(source_root) else src.relative_to(temp)
-                      print(f"  {rel}")
-                      dest = pathlib.Path(rel)
-                      dest.parent.mkdir(parents=True, exist_ok=True)
-                      shutil.copy2(src, dest)
+          archives = [
+              pathlib.Path("Upload files/My-race-updated-files.zip"),
+              pathlib.Path("Upload files/My-race-connectivity-update.zip"),
+              pathlib.Path("Upload files/My-race-visuals-update.zip"),
+          ]
+          with tempfile.TemporaryDirectory() as td:
+              temp = pathlib.Path(td)
+              changed = []
+              for archive in archives:
+                  if not archive.exists():
+                      continue
+                  print(f"Inspecting {archive}")
+                  with zipfile.ZipFile(archive) as z:
+                      bad = z.testzip()
+                      if bad:
+                          raise SystemExit(f"Corrupt ZIP entry in {archive}: {bad}")
+                      stage = temp / archive.stem
+                      stage.mkdir()
+                      z.extractall(stage)
+                      files = [p for p in stage.rglob("*") if p.is_file()]
+                      if not files:
+                          raise SystemExit(f"{archive} contains no files.")
+                      roots = [p for p in stage.iterdir()]
+                      source_root = stage
+                      if len(roots) == 1 and roots[0].is_dir():
+                          candidate = roots[0]
+                          if (candidate / "index.html").exists() or (candidate / "src").is_dir():
+                              source_root = candidate
+                      for src in files:
+                          rel = src.relative_to(source_root) if src.is_relative_to(source_root) else src.relative_to(stage)
+                          # Workflow definitions require the separate workflows permission;
+                          # apply application files here and leave workflow files untouched.
+                          if rel.parts[:2] == (".github", "workflows"):
+                              print(f"  SKIP protected workflow file: {rel}")
+                              continue
+                          dest = pathlib.Path(rel)
+                          dest.parent.mkdir(parents=True, exist_ok=True)
+                          shutil.copy2(src, dest)
+                          changed.append(str(rel))
+                          print(f"  applied: {rel}")
+              if not changed:
+                  raise SystemExit("No application files were found in the uploaded bundles.")
           PY
-      - name: Commit imported gameplay files
+      - name: Commit imported application files
         shell: bash
         run: |
           set -euo pipefail
@@ -58,15 +76,16 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           if git diff --cached --quiet; then
-            echo "::error::Archive extracted but produced no repository changes."
+            echo "::error::The uploaded bundles contain no application-file differences from main."
             exit 1
           fi
-          git commit -m "Apply uploaded My Race gameplay files"
+          git diff --cached --stat
+          git commit -m "Apply uploaded My Race application updates"
           for attempt in 1 2 3 4 5; do
             git fetch origin main
             git rebase origin/main
             if git push origin HEAD:main; then
-              echo "Gameplay files committed to main."
+              echo "Uploaded application files committed to main."
               exit 0
             fi
             sleep $((attempt * 2))
