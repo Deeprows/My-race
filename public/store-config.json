@@ -1,0 +1,12 @@
+{
+  "publicKey": "",
+  "verifyUrl": "",
+  "currency": "NGN",
+  "packs": [
+    { "id": "c130",  "coins": 130,  "amount": 1500 },
+    { "id": "c550",  "coins": 550,  "amount": 6000 },
+    { "id": "c1040", "coins": 1040, "amount": 10000 },
+    { "id": "c2130", "coins": 2130, "amount": 20000 },
+    { "id": "c5700", "coins": 5700, "amount": 50000 }
+  ]
+}
