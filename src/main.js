@@ -7,7 +7,7 @@ import { bend, curveAt } from './bend.js';
 import { addTrees } from './trees.js';
 import { addFlowers } from './flowers.js';
 import { loadModels, loadCar, loadGarageCars, CAR_MODELS } from './models.js';
-import { makeCar, spinCar, makeTile, fillHill, CAR_LEN, TILE } from './assets.js';
+import { makeCar, spinCar, makeTile, fillHill, CAR_LEN, TILE, roadMat } from './assets.js';
 import { GARAGE, RIVALS, SPEED, driveRival, makeCrowd, confetti } from './race.js';
 import { makePowerups } from './powerups.js';
 import { makePolice } from './police.js';
@@ -75,7 +75,7 @@ const viewW = () => rotated.matches ? innerHeight : innerWidth, viewH = () => ro
 const renderer = new THREE.WebGLRenderer({ antialias: (navigator.deviceMemory || 4) > 3, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.setSize(viewW(), viewH());
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 function detectGraphicsTier(r) {
   const gl = r.getContext(), memory = navigator.deviceMemory || 4, cores = navigator.hardwareConcurrency || 4;
   const maxTexture = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 2048;
@@ -177,6 +177,9 @@ function applyConditions() {
   dl.color.setHex(night ? 0x9bbcff : sunset ? 0xffa16b : base[1]);
   hemi.intensity = night ? 0.32 : sunset ? 0.8 : 0.9;
   rainPoints.visible = weather === 'rain';
+  const wet = weather === 'rain'; // wet asphalt mirrors the sky and lights
+  roadMat.roughness = wet ? 0.32 : 1; roadMat.envMapIntensity = wet ? 1.8 : 0.8; roadMat.color.setHex(wet ? 0x8a8f99 : 0xffffff);
+  renderer.toneMappingExposure = night ? 1.3 : sunset ? 1.18 : 1.1;
   if (player?.userData?.headlights) player.userData.headlights.forEach(l => { l.intensity = night ? 28 : 0; l.visible = night && perf.level > 0; });
 }
 const rainPositions = new Float32Array(260 * 3);
@@ -1075,7 +1078,11 @@ function update(dt) {
   $('#prog').innerHTML = others.length ? others.map(r => `<i style="left:${clamp(-r.z / GOAL, 0, 1) * 100}%"></i>`).join('') + `<i class="me" style="left:${clamp(-c.z / GOAL, 0, 1) * 100}%"></i>` : '';
   $('#pos').textContent = others.length ? `P${1 + others.filter(r => r.z < c.z).length}/${others.length + 1}` : '';
 }
-const draw = () => { if (perf.now.bloom) composer.render(); else renderer.render(scene, camera); };
+const draw = () => { if (perf.now.bloom) {
+    composer.grade.uniforms.speed.value = G.mode === 'race' ? Math.min(1, Math.max(0, (G.car.v - 25) / 65)) + (G.boost ? 0.5 : 0) : 0;
+    composer.grade.uniforms.texel.value.set(1 / renderer.domElement.width, 1 / renderer.domElement.height);
+    composer.render();
+  } else renderer.render(scene, camera); };
 let last = performance.now();
 renderer.setAnimationLoop(now => {
   const real = (now - last) / 1000; let dt = Math.min(real, 0.1); last = now;
