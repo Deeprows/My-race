@@ -4,7 +4,7 @@ const ITEMS = {
   gun: { price:1200, label:'Twin-barrel blaster', note:'Blaster unlocked. Collect red ammo crates during races.' },
   extraAmmo: { price:2200, label:'Ammo pack', note:'You will start each race with 3 shots.' },
   nitroStart: { price:1800, label:'Nitro starter', note:'Your starting nitro reserve has increased.' },
-  coinBonus: { price:3000, label:'Coin magnet', note:'Race cash rewards are increased by 25%.' }
+  coinBonus: { price:3000, label:'Coin multiplier', note:'Race cash rewards are increased by 25%.' }
 };
 export function initArmoury({getSave,persist,onBack}) {
   function render() {
