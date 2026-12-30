@@ -13,7 +13,6 @@ concurrency:
   cancel-in-progress: false
 jobs:
   import:
-    if: github.actor != 'github-actions[bot]'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -27,8 +26,6 @@ jobs:
           import pathlib, zipfile, tempfile, shutil
           archives = [
               pathlib.Path("Upload files/My-race-updated-files.zip"),
-              pathlib.Path("Upload files/My-race-connectivity-update.zip"),
-              pathlib.Path("Upload files/My-race-visuals-update.zip"),
           ]
           with tempfile.TemporaryDirectory() as td:
               temp = pathlib.Path(td)
