@@ -1,5 +1,6 @@
 import { Peer } from 'peerjs';
 import jsQR from 'jsqr';
+import { pageMusic } from './music.js';
 const $ = s => document.querySelector(s);
 const state = { gas: false, brake: false, nitro: false, horn: false, steer: 0 };
 const status = s => ($('#status').textContent = s);
@@ -112,3 +113,5 @@ document.addEventListener('contextmenu', e => e.preventDefault());
 $('#code').value = new URLSearchParams(location.search).get('code') || '';
 if ($('#code').value) connect(); // arrived by QR code
 else if (new URLSearchParams(location.search).has('scan')) scan();
+
+pageMusic('controller');
