@@ -41,19 +41,37 @@ li::before{content:counter(s);display:grid;place-items:center;width:28px;height:
 #status{min-height:18px;color:var(--yellow);font-size:12px;text-align:center;line-height:1.4}
 @media (orientation:portrait){.content{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;align-content:center;max-width:520px;max-height:none;align-self:stretch}.card{padding:20px}.join{order:-1}}
 @media (orientation:portrait) and (max-height:640px){.content{gap:10px}.card{padding:14px;gap:10px}.guide h2,.or{display:none}ol{gap:6px}}
-#pad{height:100%;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr);gap:10px;padding:8px 26px max(14px,env(safe-area-inset-bottom));touch-action:none}
-#pad header{display:flex;gap:8px;align-items:center}
-#pad header b{flex:1;color:#ffc928}
-#pad header button{padding:8px 14px;border-radius:99px;min-height:38px}
-#play{display:grid;grid-template-columns:1.25fr .55fr 1fr;gap:14px;min-height:0}
-#wheel{position:relative;align-self:end;height:78%;border-radius:999px;border:2px solid #ffc92888;background:#171717;display:flex;align-items:center;justify-content:space-between;padding:0 18px;font-size:30px;color:#ffc928}
-#knob{position:absolute;left:50%;top:50%;width:84px;height:84px;margin:-42px;border-radius:50%;border:6px solid #ffc928;background:#27200d;box-shadow:0 0 28px #ffc92855;pointer-events:none}
-#actions{display:grid;gap:8px;grid-auto-rows:1fr;min-height:0}
-#nitro{border-color:#ffc928;color:#ffc928}
+#pad{height:100%;height:100dvh;display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:8px;padding:8px max(20px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));touch-action:none;background:radial-gradient(ellipse at 50% 120%,#3a2c0c,transparent 60%),var(--bg);user-select:none;-webkit-user-select:none}
+#pad button{min-height:0;touch-action:none}
+#pad header{display:flex;gap:6px;align-items:center}
+#pad header b{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--yellow);font-size:12px}
+#pad header button{padding:6px 12px;border-radius:99px;min-height:34px;font-size:13px}
+#rack{display:flex;gap:6px;align-items:center;min-width:0;height:46px}
+.wp{flex:1;max-width:110px;min-width:0;height:100%;padding:2px 4px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10px;line-height:1.2}
+.wp i{font-style:normal;font-size:18px}
+#pad .wp[aria-pressed=true]{background:var(--yellow);border-color:var(--yellow);color:#111}
+#noWeapon{color:var(--muted);font-size:12px}
+#noWeapon[hidden]{display:none}
+#ammo{display:flex;gap:4px;margin-left:auto}
+#ammo i{width:8px;height:24px;border-radius:3px;background:#ffffff1f;transform:skewX(-12deg)}
+#ammo i.full{background:#ff5a36}
+#rack output{min-width:74px;text-align:right;font-size:11px;color:var(--muted)}
+#speed{font-size:22px;color:var(--white);font-variant-numeric:tabular-nums}
+#play{display:grid;grid-template-columns:1.2fr .85fr 1fr;gap:14px;min-height:0}
+#wheel{position:relative;align-self:end;height:72%;border-radius:999px;border:2px solid #ffc92888;background:#171717;display:flex;align-items:center;justify-content:space-between;padding:0 18px;font-size:28px;color:var(--yellow)}
+#knob{position:absolute;left:50%;top:50%;width:80px;height:80px;margin:-40px;border-radius:50%;border:6px solid var(--yellow);background:#27200d;box-shadow:0 0 28px #ffc92855;pointer-events:none}
+#actions{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1.6fr) minmax(0,1fr);gap:8px;min-height:0}
+#fire{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px;border:3px solid #ff8a80;background:linear-gradient(160deg,#e0452f,#7c1b12);text-transform:uppercase}
+#fire i{font-style:normal;font-size:clamp(22px,11vmin,40px);line-height:1.2}
+#fire span{font-size:13px}
+#pad #fire.dry{background:#1c1414;border-color:#5a3330;color:#a98c88}
+#nitro{--fill:30%;border:2px solid #54c8ff;background:linear-gradient(to top,#1389ff var(--fill),#101820 var(--fill));padding:0}
+#horn{font-size:22px;padding:0}
 #pedals{display:grid;grid-template-columns:1fr 1.15fr;gap:12px;align-items:end;min-height:0}
-#brake,#gas{font-size:17px;text-transform:uppercase}
-#brake{height:72%;background:linear-gradient(160deg,#d34a3e,#671914)}
+#brake,#gas{font-size:17px;text-transform:uppercase;padding:0}
+#brake{height:74%;background:linear-gradient(160deg,#d34a3e,#671914)}
 #gas{height:100%;background:linear-gradient(160deg,#ffc928,#a56a00);color:#111}
+#pad button.on{filter:brightness(1.4)}
 #scanner{position:fixed;inset:0;z-index:99;overflow:hidden;touch-action:none;background:var(--bg);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:12px 20px;padding:max(2.5vmin,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(3vmin,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 #scanner .scan-head{grid-column:1/-1;display:flex;align-items:center;gap:12px}
 #scanner .scan-head strong{flex:1;font-size:20px}
@@ -91,7 +109,8 @@ li::before{content:counter(s);display:grid;place-items:center;width:28px;height:
 </section>
 <main id="pad" hidden>
 <header><b id="link">● Connected</b><button data-cmd="start">▶ Start</button><button data-cmd="camera">🎥 View</button><button data-cmd="pause">Ⅱ Pause</button><button id="disconnect">✕ Exit</button></header>
-<section id="play"><div id="wheel" aria-label="Steering: slide left or right"><span>◀</span><span>▶</span><i id="knob"></i></div><div id="actions"><button id="nitro">N₂O</button><button data-cmd="fire">Fire</button><button id="horn">Horn</button></div><div id="pedals"><button id="brake">Brake</button><button id="gas">Gas</button></div></section>
+<nav id="rack" aria-label="Weapons"><button class="wp" data-cmd="weapon:gun" hidden><i>🔫</i><span>Blaster</span></button><button class="wp" data-cmd="weapon:scatter" hidden><i>💥</i><span>Scatter</span></button><button class="wp" data-cmd="weapon:mine" hidden><i>💣</i><span>Mine</span></button><button class="wp" data-cmd="weapon:rocket" hidden><i>🚀</i><span>Rocket</span></button><button class="wp" data-cmd="weapon:emp" hidden><i>⚡</i><span>EMP</span></button><span id="noWeapon">Buy weapons in the Armoury</span><div id="ammo" aria-label="Ammo"><i></i><i></i><i></i><i></i><i></i><i></i></div><output><b id="speed">0</b> km/h</output></nav>
+<section id="play"><div id="wheel" aria-label="Steering: slide left or right"><span>◀</span><span>▶</span><i id="knob"></i></div><div id="actions"><button id="fire" data-cmd="fire"><i id="fireIcon">🎯</i><span id="fireName">Fire</span></button><button id="nitro">N₂O</button><button id="horn">📣</button></div><div id="pedals"><button id="brake">Brake</button><button id="gas">Gas</button></div></section>
 </main>
 <script type="module" src="./src/controller.js"></script>
 <script>
