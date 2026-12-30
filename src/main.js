@@ -71,17 +71,22 @@ function detectGraphicsTier(r) {
   const maxTexture = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 2048;
   const maxRenderbuffer = gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) || 2048;
   const dpr = Math.min(devicePixelRatio || 1, 2), pixels = innerWidth * innerHeight * dpr * dpr;
+  const mobile = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
+  // Phones must not be classified as high-end just because their GPU reports large texture limits.
+  if (mobile) return memory >= 8 && cores >= 8 && maxTexture >= 8192 && pixels < 3500000 ? 'medium' : 'low';
   const score = (memory >= 8 ? 2 : memory >= 4 ? 1 : 0) + (cores >= 8 ? 2 : cores >= 4 ? 1 : 0) + (maxTexture >= 8192 ? 2 : maxTexture >= 4096 ? 1 : 0) + (maxRenderbuffer >= 8192 ? 1 : 0) - (pixels > 5000000 ? 1 : 0);
   return score >= 5 ? 'high' : score >= 2 ? 'medium' : 'low';
 }
 const AUTO_GRAPHICS_TIER = detectGraphicsTier(renderer);
 function applyGraphicsQuality() {
   const requested = settings().graphicsQuality || 'auto';
-  const q = requested === 'auto' ? AUTO_GRAPHICS_TIER : requested;
-  const ratio = q === 'low' ? 1 : q === 'medium' ? 1.35 : Math.min(devicePixelRatio || 1, 2);
+  const mobile = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
+  let q = requested === 'auto' ? AUTO_GRAPHICS_TIER : requested;
+  if (mobile && q === 'high') q = 'medium'; // cap costly effects on phones to keep the menu responsive
+  const ratio = q === 'low' ? 1 : q === 'medium' ? 1.15 : Math.min(devicePixelRatio || 1, 1.6);
   renderer.setPixelRatio(Math.min(ratio, devicePixelRatio || 1));
-  renderer.shadowMap.enabled = true;
-  dl.shadow.mapSize.setScalar(q === 'high' ? 2048 : q === 'medium' ? 1024 : 512);
+  renderer.shadowMap.enabled = q !== 'low';
+  dl.shadow.mapSize.setScalar(q === 'high' ? 1536 : q === 'medium' ? 768 : 512);
   dl.shadow.needsUpdate = true;
   renderer.domElement.dataset.graphicsTier = q;
 }
@@ -178,7 +183,9 @@ function buildTiles(th) {
   theme = th; scene.fog.color.setHex(LOOK[th][0]); dl.color.setHex(LOOK[th][1]); for (const t of tiles) scene.remove(t);
   applySky(th);
   tiles = Array.from({ length: TILES }, (_, i) => { const t = makeTile(th, i); th === 'coast' ? dressCoast(t, i) : decorate(t, th, i); addFlowers(t, th); addTrees(t, th); t.position.z = TILE - i * TILE; scene.add(t); fillHill(t); return t; });
-  if (settings().graphicsQuality !== 'low') tiles.forEach(enrich);
+  const requested = settings().graphicsQuality || 'auto';
+  const tier = requested === 'auto' ? AUTO_GRAPHICS_TIER : requested;
+  if (tier !== 'low') tiles.forEach(enrich);
 }
 buildTiles('city');
 
