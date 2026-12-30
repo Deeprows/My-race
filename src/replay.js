@@ -224,5 +224,5 @@ export function makeReplay({ scene, camera, trackX, trackY, cars, player, stage,
   slider.addEventListener('input', () => { t = slider.value / 1000 * length(); playing = false; sync(); });
   addEventListener('keydown', e => { if (saved && e.code === 'Escape') close(); });
 
-  return { record, clear, open, close, render, capture, get active() { return !!saved; }, get ready() { return frames.length >= 10; } };
+  return { record, sound, clear, open, close, render, capture, get active() { return !!saved; }, get ready() { return frames.length >= 10; } };
 }
