@@ -270,3 +270,9 @@ body #end button.navback{padding:0 18px 0 14px;border-radius:0;font-size:13px}
 @keyframes ldSpin{to{transform:rotate(1turn)}}
 @keyframes ldRun{from{transform:translateX(-100%)}to{transform:translateX(260%)}}
 @media (prefers-reduced-motion:reduce){#loader b{display:none}#loader i{animation-duration:2s}}
+
+
+/* replay clip export control */
+body #replay [data-record]{min-width:118px;background:var(--sun);color:var(--ink);font-weight:900}
+body #replay [data-record]:disabled{opacity:.45}
+@media(max-width:560px){#replay .rp-bar{flex-wrap:wrap}#replay .rp-bar input{order:5;flex-basis:100%}body #replay [data-record]{min-width:112px}}
