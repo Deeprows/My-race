@@ -97,5 +97,16 @@ export function initShop({ getSave, persist, onChange }) {
       s.login = { date: day(), streak: at }; s.coins = (s.coins || 0) + coins; sfx.buy(); toast(`+${coins} Coins`); changed();
     }
   });
-  addEventListener('click', e => { if (e.target.closest('[data-shop]')) { el.hidden = false; render(); if (ready()) settle(); } });
+  const openStore = () => { el.hidden = false; render(); if (ready()) settle(); };
+  addEventListener('click', e => {
+    if (e.target.closest('[data-shop], #gCash, #armCash')) openStore();
+  });
+  for (const trigger of document.querySelectorAll('#gCash, #armCash')) {
+    trigger.setAttribute('role', 'button');
+    trigger.setAttribute('tabindex', '0');
+    trigger.setAttribute('aria-label', 'Open coin store');
+    trigger.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openStore(); }
+    });
+  }
 }
