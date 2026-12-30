@@ -29,7 +29,7 @@ export function initSocial({ onUser, onDuel, onInvite }) {
     const u = current(), guest = u.id === 'guest';
     $('#chip').innerHTML = guest
       ? `${LINK}<div class="ac-top"><span class="ac-face">👤</span><div><b>Join the grid</b><small>Save your record and get ranked</small></div></div><button class="ac-main" data-go="new">Create account</button><button class="sec" data-go="in">I already have one · Sign in</button>`
-      : `${LINK}<div class="ac-top"><span class="ac-face">${face(u)}</span><div><b>${u.name}</b><small>Rank #${drivers().find(d => d.id === u.id).rank}</small></div></div><div class="ac-stats"><span><b>${u.races}</b>Races</span><span><b>${u.wins}</b>Wins</span><span><b>${u.cash}</b>Cash</span></div><button class="ac-main" data-go="profile">View profile ›</button>`;
+      : `${LINK}<div class="ac-top"><span class="ac-face">${face(u)}</span><div><b>${u.name}</b><small>Rank #${drivers().find(d => d.id === u.id).rank}</small></div></div><div class="ac-stats"><span><b>${u.races}</b>Races</span><span><b>${u.wins}</b>Wins</span><span><b>${u.cash}</b>GP</span></div><button class="ac-main" data-go="profile">View profile ›</button>`;
     show('menu');
   };
 
