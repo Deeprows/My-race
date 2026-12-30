@@ -72,7 +72,7 @@ function connect() {
         tries = 0; path = ''; send();
         navigator.wakeLock?.request('screen').catch(() => {});
       });
-      c.on('data', d => { if (d?.t === 'pong') $('#link').textContent = `● ${path || 'Connected'} · ${Math.round(performance.now() - d.at)} ms`; });
+      c.on('data', d => { if (d?.t === 'hud') showHud(d); if (d?.t === 'pong') $('#link').textContent = `● ${path || 'Connected'} · ${Math.round(performance.now() - d.at)} ms`; });
       c.on('close', () => {
         if (p !== peer) return;
         drop('Connection lost. Reconnecting…');
@@ -91,6 +91,26 @@ function connect() {
     });
   };
   attempt();
+}
+
+// Live weapon, ammo, nitro and speed from the TV.
+const AMMO_COST = { gun: 1, scatter: 1, mine: 1, rocket: 2, emp: 2 };
+let lastAmmo = 0;
+function showHud({ weapons = [], weapon, ammo = 0, nitro = 0, speed = 0 }) {
+  document.querySelectorAll('.wp').forEach(b => {
+    const key = b.dataset.cmd.slice(7);
+    b.hidden = !weapons.includes(key);
+    b.setAttribute('aria-pressed', key === weapon);
+    if (key === weapon) { $('#fireIcon').textContent = b.querySelector('i').textContent; $('#fireName').textContent = b.querySelector('span').textContent; }
+  });
+  $('#noWeapon').hidden = weapons.length > 0;
+  if (!weapon) { $('#fireIcon').textContent = '🔒'; $('#fireName').textContent = 'No weapon'; }
+  $('#fire').classList.toggle('dry', !weapon || ammo < AMMO_COST[weapon]);
+  document.querySelectorAll('#ammo i').forEach((pip, i) => pip.classList.toggle('full', i < ammo));
+  $('#nitro').style.setProperty('--fill', Math.round(nitro * 100) + '%');
+  $('#speed').textContent = speed;
+  if (ammo > lastAmmo) navigator.vibrate?.([20, 40, 20]); // crate picked up
+  lastAmmo = ammo;
 }
 
 // Every held control registers a way to let go, so nothing can stick.
