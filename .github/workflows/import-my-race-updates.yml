@@ -1,8 +1,9 @@
-name: Import My Race update and logo bundles
+name: Import My Race uploaded gameplay bundle
 on:
   push:
     paths:
-      - "My upload/IMPORT-MY-RACE-UPDATES.txt"
+      - "Upload files/My-race-updated-files.zip"
+      - ".github/workflows/import-my-race-updates.yml"
 permissions:
   contents: write
 concurrency:
@@ -16,76 +17,63 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          persist-credentials: true
-      - name: Extract and merge uploaded bundles
+      - name: Extract uploaded gameplay files into their repository paths
         shell: bash
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          import zipfile, tempfile, pathlib, shutil, re
-          root = pathlib.Path(".")
-          update_zip = root / "My upload/My-race-updated-files.zip"
-          logo_zip = root / "My upload/My-race-logo-update.zip"
-          with tempfile.TemporaryDirectory() as td:
-              td = pathlib.Path(td)
-              update_dir, logo_dir = td / "update", td / "logo"
-              update_dir.mkdir(); logo_dir.mkdir()
-              with zipfile.ZipFile(update_zip) as z: z.extractall(update_dir)
-              with zipfile.ZipFile(logo_zip) as z: z.extractall(logo_dir)
-              for source in update_dir.rglob("*"):
-                  if source.is_file():
-                      dest = root / source.relative_to(update_dir)
+          import pathlib, zipfile, tempfile, shutil
+          archive = pathlib.Path("Upload files/My-race-updated-files.zip")
+          if not archive.is_file():
+              raise SystemExit(f"Missing uploaded archive: {archive}")
+          with zipfile.ZipFile(archive) as z:
+              bad = z.testzip()
+              if bad:
+                  raise SystemExit(f"Corrupt ZIP entry: {bad}")
+              with tempfile.TemporaryDirectory() as tmp:
+                  temp = pathlib.Path(tmp)
+                  z.extractall(temp)
+                  files = [p for p in temp.rglob("*") if p.is_file()]
+                  if not files:
+                      raise SystemExit("Uploaded ZIP contains no files.")
+                  roots = [p for p in temp.iterdir()]
+                  source_root = temp
+                  if len(roots) == 1 and roots[0].is_dir():
+                      candidate = roots[0]
+                      if (candidate / "index.html").exists() or (candidate / "src").is_dir():
+                          source_root = candidate
+                  print("Files found in uploaded archive:")
+                  for src in files:
+                      rel = src.relative_to(source_root) if src.is_relative_to(source_root) else src.relative_to(temp)
+                      print(f"  {rel}")
+                      dest = pathlib.Path(rel)
                       dest.parent.mkdir(parents=True, exist_ok=True)
-                      shutil.copy2(source, dest)
-              game_index = root / "index.html"
-              logo_index = logo_dir / "index.html"
-              game_html = game_index.read_text()
-              logo_html = logo_index.read_text()
-              pattern = r'<h1 class="wordmark">Highway<br>Rush</h1>'
-              replacement = re.search(r'<h1 class="wordmark" aria-label="Highway Rush">.*?</h1>', logo_html, re.S)
-              if not re.search(pattern, game_html):
-                  raise SystemExit("Expected game-update wordmark was not found; refusing an unsafe merge.")
-              if not replacement:
-                  raise SystemExit("Logo SVG wordmark was not found in logo bundle.")
-              game_index.write_text(re.sub(pattern, replacement.group(0), game_html, count=1))
-              logo_css = logo_dir / "src/ui.css"
-              if logo_css.exists():
-                  dest = root / "src/ui.css"
-                  dest.parent.mkdir(parents=True, exist_ok=True)
-                  shutil.copy2(logo_css, dest)
+                      shutil.copy2(src, dest)
           PY
-          rm -f "My upload/IMPORT-MY-RACE-UPDATES.txt"
-      - name: Commit imported updates
+      - name: Commit imported gameplay files
+        shell: bash
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add index.html src
+          git add -A
           if git diff --cached --quiet; then
-            echo "No source changes detected."
-            exit 0
+            echo "::error::Archive extracted but produced no repository changes."
+            exit 1
           fi
-          git commit -m "Apply My Race gameplay and logo updates"
-          # Another workflow or direct push may update main after checkout.
-          # Rebase this import on the newest remote commit and retry safely.
+          git commit -m "Apply uploaded My Race gameplay files"
           for attempt in 1 2 3 4 5; do
             git fetch origin main
-            if ! git rebase origin/main; then
-              echo "::error::Rebase conflict while integrating uploaded files. No remote changes were overwritten."
-              git rebase --abort || true
-              exit 1
-            fi
+            git rebase origin/main
             if git push origin HEAD:main; then
-              echo "Uploaded update committed successfully to the latest main."
+              echo "Gameplay files committed to main."
               exit 0
             fi
-            echo "Push attempt $attempt was rejected; retrying after fetching main."
             sleep $((attempt * 2))
           done
-          echo "::error::Could not push after five attempts."
+          echo "::error::Push failed after five attempts."
           exit 1
       - name: Verify production build
-        continue-on-error: true
         run: |
           npm install --no-audit --no-fund
           npm run build
