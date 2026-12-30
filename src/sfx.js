@@ -14,6 +14,7 @@ export function initSfx(ctx, getLevel) {
   eng = [['sawtooth', 1], ['square', 0.5], ['sawtooth', 1.51]].map(([type, ratio]) => { const o = ac.createOscillator(); o.type = type; o.connect(filter); o.start(); return { o, ratio }; });
   windGain = loop('lowpass', 900); skidGain = loop('bandpass', 2300); rumbleGain = loop('lowpass', 140); rainGain = loop('highpass', 4200);
 }
+export const tapInto = node => out.connect(node); // copy of all effects, for replay clips
 function gain(v) { const g = ac.createGain(); g.gain.value = v; return g; }
 function loop(type, freq) {
   const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = gain(0);
