@@ -75,8 +75,7 @@ async function start() {
   url = new URL('./controller.html?code=' + code, location.href).href;
   $('#qr').hidden = true;
   $('#retry').hidden = true;
-  status('Preparing your QR code…');
-  renderPairingQr(url, generation);
+  status('Registering receiver with pairing service…');
 
   let ready = false;
   const readyTimer = setTimeout(() => {
@@ -98,6 +97,9 @@ async function start() {
   peer.on('open', () => {
     ready = true;
     clearTimeout(readyTimer);
+    // Publish the QR only after PeerJS confirms this receiver ID is registered.
+    // Otherwise a fast scan can reach the signalling server before the ID exists.
+    renderPairingQr(url, generation);
     if (!connection) status('Ready. Waiting for your phone…', 'ready');
     loadGame(); loadScene();
   });
