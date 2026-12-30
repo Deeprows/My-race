@@ -6,9 +6,20 @@ export class Net {
   get active() { return !!this.peer && !this.peer.destroyed; }
   get id() { return this.peer?.id; }
   ids() { return [this.id, ...this.conns.keys()]; }
-  _open(id) {
+  async _ice() { // STUN finds direct routes; TURN (public/net-config.json) relays when mobile networks block them
+    if (this.ice) return this.ice;
+    const stun = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
+    try {
+      const cfg = await (await fetch('./net-config.json', { cache: 'no-store' })).json();
+      if (cfg.iceServers?.length) this.ice = [...stun, ...cfg.iceServers];
+    } catch {}
+    return this.ice;
+  }
+  async _open(id) {
+    this.peer?.destroy(); this.peer = null; this.host = false; this.conns.clear(); this.seen?.clear(); // leave any earlier room
+    const ice = await this._ice();
     return new Promise((res, rej) => {
-      const p = new Peer(id);
+      const p = new Peer(id, ice ? { config: { iceServers: ice } } : undefined);
       let settled = false;
       const fail = e => {
         if (settled) { this.on.error?.(e); return; }
@@ -77,6 +88,7 @@ export class Net {
       if (!d || typeof d !== 'object' || Array.isArray(d) || typeof d.t !== 'string') return;
       if (d.t === 'room-full') { this.on.error?.(new Error(d.message || 'Room is full')); return; }
       if (d.t === 'lobby') { this.on.lobby?.(d.players, d.ids); return; }
+      if (d.t === 'host-left') { this.on.hostLeft?.(); return; }
       if (d.t === 's') {
         const seen = (this.seen ||= new Map());
         if (d.n <= seen.get(d.id)) return; // drop late positions
@@ -92,6 +104,7 @@ export class Net {
         this._broadcastLobby();
         this.on.peers?.(this.conns.size + 1);
         this.on.leave?.(c.peer);
+        if (!this.host) this.on.hostLeft?.();
       }
     });
     c.on('error', e => this.on.error?.(e));
