@@ -342,6 +342,3 @@ body #pfFace{display:grid;place-items:center;flex:none;width:64px;height:64px;bo
 #pfEdit .pe-av button[aria-pressed=true]{outline:3px solid #ffc928}
 .pe-card input{height:36px;border-radius:10px;border:1px solid #8ea2ff55;background:#0a0e20;color:#fff;padding:0 10px;font:inherit}
 .pe-row{display:flex;gap:8px}.pe-row button{flex:1;height:40px}.pe-err{margin:0;color:#ff8098;font-size:12px}
-
-#swap{width:48px;height:48px;padding:0;border-radius:50%;font-size:20px;touch-action:none}
-#swap[hidden]{display:none}
