@@ -293,7 +293,7 @@ try{if(sessionStorage.getItem('hr_booted'))document.querySelector('#boot-screen'
 </svg></h1>
   <div class="sheets">
 <div class="sheet" id="sh-career" hidden><div class="sheet-head"><button class="sec" data-close aria-label="Back">‹</button><b>My career</b></div><button id="careerBtn" class="sec">📈 Progress &amp; challenges</button><button id="leaderboardBtn" class="sec">🏆 Leaderboard</button></div>
-<div class="sheet" id="sh-friends" hidden><div class="sheet-head"><button class="sec" data-close aria-label="Back">‹</button><b>Play with friends</b></div><button id="host" class="sec">Create room</button><div class="row"><input id="code" maxlength="4" placeholder="CODE" aria-label="Room code"><button id="join" class="sec">Join</button></div><button id="go" hidden>Start multiplayer race</button></div>
+<div class="sheet" id="sh-friends" hidden><div class="sheet-head"><button class="sec" data-close aria-label="Back">‹</button><b>PLAYER VS PLAYER</b></div><button id="host" class="sec">Create room</button><div class="row"><input id="code" maxlength="4" placeholder="CODE" aria-label="Room code"><button id="join" class="sec">Join</button></div><button id="go" hidden>Start multiplayer race</button></div>
 <div id="msg" aria-live="polite"></div>
   </div>
   <div class="hm-info"><div id="showcase"></div><div id="spec" hidden></div><div id="stats"></div></div>
@@ -301,7 +301,7 @@ try{if(sessionStorage.getItem('hr_booted'))document.querySelector('#boot-screen'
     <button id="car">Garage</button>
     <button id="setupBtn">Race setup</button>
     <button data-open="career">Career</button>
-    <button data-open="friends">Friends</button>
+    <button data-open="friends">PvP Race</button>
     <button id="settingsBtn">Settings</button>
   </nav>
   <button id="solo">Start race</button>
@@ -345,7 +345,7 @@ try{if(sessionStorage.getItem('hr_booted'))document.querySelector('#boot-screen'
     <article class="arm-item"><b>🔫 Twin-barrel blaster</b><p>Unlocks the in-game blaster. Hit rival cars in online races; collect red crates for ammo.</p><strong>1,200 coins</strong><button data-arm="gun">Unlock blaster</button></article>
     <article class="arm-item"><b>📦 Ammo pack</b><p>Start each race with 3 shots instead of 1.</p><strong>2,200 coins</strong><button data-arm="extraAmmo">Buy ammo pack</button></article>
     <article class="arm-item"><b>⚡ Nitro starter</b><p>Begin each race with a larger nitro reserve.</p><strong>1,800 coins</strong><button data-arm="nitroStart">Unlock nitro starter</button></article>
-    <article class="arm-item"><b>🧲 Coin magnet</b><p>Earn 25% more cash from race rewards.</p><strong>3,000 coins</strong><button data-arm="coinBonus">Unlock coin magnet</button></article>
+    <article class="arm-item"><b>🪙 Coin multiplier</b><p>Earn 25% more cash from race rewards.</p><strong>3,000 coins</strong><button data-arm="coinBonus">Unlock coin magnet</button></article>
   </div>
   <p id="armNote" role="status">Choose an upgrade to purchase it.</p>
 </div>
