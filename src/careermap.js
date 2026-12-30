@@ -23,7 +23,7 @@ export function makeCareerMap({ getSave, persist, start }) {
     const podiums = Object.values(champ.stages).filter(points => points >= 15).length;
     const claims = champ.sponsorClaims ||= [];
     const [name, scene, weather, , need] = STAGES[picked], got = stars[picked] || 0, open = unlocked(stars, picked);
-    const sponsor = (title, goal, id, cash) => `<div class="cm-goal"><span>${title}<small>${claims.includes(id) ? 'Paid out' : `${cash} cash`}</small></span><b>${Math.min(podiums, goal)}/${goal}</b><i><u style="width:${Math.min(100, podiums / goal * 100)}%"></u></i></div>`;
+    const sponsor = (title, goal, id, cash) => `<div class="cm-goal"><span>${title}<small>${claims.includes(id) ? 'Paid out' : `${cash} GP`}</small></span><b>${Math.min(podiums, goal)}/${goal}</b><i><u style="width:${Math.min(100, podiums / goal * 100)}%"></u></i></div>`;
     const goal = (bit, text) => `<li class="${got & bit ? 'on' : ''}">${text}</li>`;
     view.innerHTML = `<header class="bar"><button class="back" data-back>Back</button><h2>Career map</h2><span class="cm-points"><b>${total}</b> points, ${rank}</span></header>
       <aside class="cm-side"><p>${played} of ${STAGES.length} rounds raced</p>${sponsor('Sponsor podiums', 3, 1, '1,200')}${sponsor('Elite podiums', 6, 2, '2,500')}</aside>
@@ -54,11 +54,11 @@ export function makeCareerMap({ getSave, persist, start }) {
     let championshipPrize = '';
     const podiums = Object.values(champ.stages).filter(points => points >= 15).length;
     champ.sponsorClaims ||= [];
-    if (podiums >= 3 && !champ.sponsorClaims.includes(1)) { champ.sponsorClaims.push(1); save.cash += 1200; championshipPrize += '\n✦ Sponsor contract completed! +1,200 cash.'; }
-    if (podiums >= 6 && !champ.sponsorClaims.includes(2)) { champ.sponsorClaims.push(2); save.cash += 2500; championshipPrize += '\n★ Elite sponsor completed! +2,500 cash.'; }
+    if (podiums >= 3 && !champ.sponsorClaims.includes(1)) { champ.sponsorClaims.push(1); save.cash += 1200; championshipPrize += '\n✦ Sponsor contract completed! +1,200 GP.'; }
+    if (podiums >= 6 && !champ.sponsorClaims.includes(2)) { champ.sponsorClaims.push(2); save.cash += 2500; championshipPrize += '\n★ Elite sponsor completed! +2,500 GP.'; }
     if (Object.keys(champ.stages).length === STAGES.length && !champ.trophyClaimed) {
       champ.trophyClaimed = true; save.cash += 2500;
-      championshipPrize = '\n🏆 CAREER CHAMPION! Season trophy and 2,500 bonus cash unlocked!';
+      championshipPrize = '\n🏆 CAREER CHAMPION! Season trophy and 2,500 bonus GP unlocked!';
     }
     if (place > 3) { persist(); return `${STAGES[i][0]}: +${earned} championship points · Total ${total} pts` + championshipPrize; }
     const stars = (save.stars ||= {}), got = 1 | (coins >= STAGES[i][4] ? 2 : 0) | (crashes === 0 ? 4 : 0);
@@ -67,7 +67,7 @@ export function makeCareerMap({ getSave, persist, start }) {
     const owned = (save.owned ||= [...new Set([0, save.car])]);
     if (i === STAGES.length - 1 && place === 1 && !owned.includes(4)) { owned.push(4); prize = '\n🏆 Champion car unlocked! Pick it in the Garage.'; }
     persist();
-    return prize + championshipPrize + `\n${STAGES[i][0]}: +${earned} championship points · Total ${total} pts · ${'★'.repeat(bits(got))}${gained ? `  +${gained * 100} cash` : ''}`;
+    return prize + championshipPrize + `\n${STAGES[i][0]}: +${earned} championship points · Total ${total} pts · ${'★'.repeat(bits(got))}${gained ? `  +${gained * 100} GP` : ''}`;
   };
   return { open, result };
 }
