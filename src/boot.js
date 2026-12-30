@@ -26,6 +26,7 @@ function start() {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   const canvas = renderer.domElement;
   cover.querySelector('canvas').replaceWith(canvas);
+  const reveal3d = () => cover.classList.add('hero'); // fade the 2D race once the 3D car is ready
 
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(32, 1, 0.1, 100), car = new THREE.Group();
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -40,7 +41,7 @@ function start() {
     const box = new THREE.Box3().setFromObject(m), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
     const s = 4.6 / Math.max(size.x, size.z);
     m.position.set(-mid.x, -box.min.y, -mid.z).multiplyScalar(s); m.scale.multiplyScalar(s);
-    car.add(m); t0 = performance.now();
+    car.add(m); t0 = performance.now(); reveal3d();
     setTimeout(done, 2400);
   }).catch(() => done());
 

@@ -330,3 +330,15 @@ body #shop .sh-grid button{width:100%;max-width:140px;height:36px;padding:0;back
 body #shop .sh-grid button:disabled{background:#ffffff14;color:var(--dim);opacity:1}
 .sh-note{margin:0;min-height:16px;text-align:center;font-size:12px;color:var(--sun)}
 #gCash,#armCash{cursor:pointer}
+
+/* driver profile */
+body #profile .pf-id{background:linear-gradient(120deg,#ff3d6e55,#3ee6ff33);border:1px solid #ffffff24;border-radius:18px;padding:14px}
+body #pfFace{display:grid;place-items:center;flex:none;width:64px;height:64px;border-radius:50%;font-size:40px;background:#0b101d;box-shadow:0 0 0 3px #ffc928}
+#pfBio{margin:6px 0;font-size:12px;color:#c5cad8}
+#pfEdit{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:#04060ce6;padding:10px}
+.pe-card{display:grid;gap:8px;width:min(420px,100%);max-height:100%;overflow:auto;padding:16px;border-radius:18px;background:#121833;border-top:4px solid #ffc928;color:#fff}
+.pe-card h2{margin:0;font-size:18px}.pe-av{display:flex;flex-wrap:wrap;gap:6px}
+#pfEdit .pe-av button{width:40px;height:40px;font-size:20px;background:#222b52}
+#pfEdit .pe-av button[aria-pressed=true]{outline:3px solid #ffc928}
+.pe-card input{height:36px;border-radius:10px;border:1px solid #8ea2ff55;background:#0a0e20;color:#fff;padding:0 10px;font:inherit}
+.pe-row{display:flex;gap:8px}.pe-row button{flex:1;height:40px}.pe-err{margin:0;color:#ff8098;font-size:12px}

@@ -422,7 +422,8 @@ function begin(seed, ids, th = 'desert', vsComputer = false, duel = null) {
 const say = s => ($('#msg').textContent = s);
 const net = new Net({
   error: e => say('Multiplayer: ' + (e?.message || 'connection issue')),
-  lobby: (players, ids = []) => say(`Connected to room. Players: ${players}/4\n${rosterLine(ids)}\nWaiting for the host to start the race…`),
+  lobby: (players, ids = []) => (publishProfile(), [...remote.keys()].filter(id => !ids.includes(id)).forEach(dropRemote), say(`Connected to room. Players: ${players}/4\n${rosterLine(ids)}\nWaiting for the host to start the race…`)),
+  hostLeft: () => { say('The host left the room.'); if (net.active) pop('HOST LEFT THE RACE'); },
   peers: n => {
     publishProfile();
     if (net.host) {
