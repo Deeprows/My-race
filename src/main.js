@@ -344,21 +344,23 @@ const buildStudio = () => studio.build(SHOW.map(({ car, i }) => {
 $('#showcase').onclick = e => { const k = e.target.dataset.show; if (k !== undefined) studio.show(+k); };
 buildStudio();
 const showNewModels = () => { buildStudio(); clearThumbs(); if (!$('#garage').hidden) garage.refresh(); else if (G.mode === 'menu') setPlayer(G.idx); };
-// The branded boot screen is in index.html, so it appears before this module and 3D assets load.
+// Reveal the playable menu immediately. Vehicle assets continue loading in the background;
+// a slow or failed model download must never keep the home screen covered or unresponsive.
 const cover = document.querySelector('#boot-screen');
-let bootFallback;
 const reveal = () => {
   showNewModels();
   if (!cover?.isConnected) return;
-  cover.querySelector('.boot-track i').style.transform = 'scaleX(1)';
-  cover.querySelector('.boot-foot b').textContent = '100%';
-  cover.style.transition = 'opacity .45s ease, transform .45s ease';
-  cover.style.opacity = '0'; cover.style.transform = 'scale(1.025)';
-  clearTimeout(bootFallback);
-  setTimeout(() => cover.remove(), 480);
+  const bar = cover.querySelector('.boot-track i'), pct = cover.querySelector('.boot-foot b');
+  if (bar) bar.style.transform = 'scaleX(1)';
+  if (pct) pct.textContent = '100%';
+  cover.style.transition = 'opacity .25s ease';
+  cover.style.opacity = '0';
+  setTimeout(() => cover.remove(), 280);
 };
-if (cover) bootFallback = setTimeout(reveal, 20000); // safety fallback for slow or unavailable model downloads
-Promise.all([loadModels(), loadCar(GARAGE[save.car || 0]?.name), ...SHOW.map(x => loadCar(x.car.name))]).finally(() => bootShown.then(reveal)).then(() => { return loadGarageCars(showNewModels); }).catch(err => console.warn('Car model loading failed.', err));
+reveal();
+Promise.all([loadModels(), loadCar(GARAGE[save.car || 0]?.name), ...SHOW.map(x => loadCar(x.car.name))])
+  .then(() => loadGarageCars(showNewModels))
+  .catch(err => console.warn('Car model loading failed; keeping the menu available.', err));
 
 const police = makePolice(scene, { makeCar, lanes: LANES, siren: sfx.siren, frame: z => trackFrame(z) });
 let restore = [];
