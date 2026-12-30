@@ -7,7 +7,10 @@ const RX = 6, RZ = 6.5, HOLD = 4.5; // ring size, seconds each car stays in fron
 
 export function makeShowroom(renderer, onFeature) {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(34, 2, 0.1, 100);
-  scene.background = new THREE.Color(0x0a101f);
+  // Keep the home screen visually populated while car models are downloading.
+  const backdrop = new THREE.TextureLoader().load(import.meta.env.BASE_URL + 'loading.jpg');
+  backdrop.colorSpace = THREE.SRGBColorSpace;
+  scene.background = backdrop;
   scene.fog = new THREE.Fog(0x0a101f, 24, 46);
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture; pmrem.dispose();
