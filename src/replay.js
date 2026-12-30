@@ -9,7 +9,7 @@ const turn = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 
 export function makeReplay({ scene, camera, trackX, trackY, cars, player, stage, canvas, open: onOpen, close: onClose }) {
   let frames = [], clock = 0, wait = 0, t = 0, speed = 1, playing = true, angle = 'Auto', saved = null;
-  let recorder = null, recordingStream = null, composite = null, compositeCtx = null, captureTimer = null, chunks = [];
+  let recorder = null, recordingStream = null, composite = null, compositeCtx = null, captureTimer = null, recordingLimitTimer = null, chunks = [];
 
   const ui = document.createElement('div'); ui.id = 'replay'; ui.hidden = true;
   ui.innerHTML = '<header><button class="navback" data-exit aria-label="Back">‹ Back</button><h2>Replay</h2><span class="rp-shot"></span></header>' +
@@ -118,19 +118,29 @@ export function makeReplay({ scene, camera, trackX, trackY, cars, player, stage,
     if (!recorder) return;
     const active = recorder; recorder = null;
     clearInterval(captureTimer); captureTimer = null;
-    active.onstop = () => {
+    clearTimeout(recordingLimitTimer); recordingLimitTimer = null;
+    active.onstop = async () => {
       if (download && chunks.length) {
         const blob = new Blob(chunks, { type: active.mimeType || 'video/webm' });
-        const href = URL.createObjectURL(blob), a = document.createElement('a');
-        a.href = href; a.download = 'highway-rush-replay-' + new Date().toISOString().replace(/[:.]/g, '-') + '.webm';
-        document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(() => URL.revokeObjectURL(href), 60000);
+        const ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
+        const filename = 'highway-rush-replay-' + new Date().toISOString().replace(/[:.]/g, '-') + '.' + ext;
+        const file = new File([blob], filename, { type: blob.type });
+        // Mobile browsers can offer Save to Files/Downloads through the native share sheet.
+        if (navigator.canShare?.({ files: [file] }) && navigator.share) {
+          try { await navigator.share({ files: [file], title: 'Highway Rush replay' }); }
+          catch (e) { if (e?.name !== 'AbortError') downloadFile(blob, filename); }
+        } else downloadFile(blob, filename);
       }
       chunks = [];
     };
     try { if (active.state !== 'inactive') active.stop(); } catch {}
     if (recordingStream) recordingStream.getTracks().forEach(track => track.stop());
     recordingStream = null; recordBtn.textContent = '● Record clip';
+  }
+  function downloadFile(blob, filename) {
+    const href = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = href; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(href), 60000);
   }
   function startRecording() {
     if (!canvas?.captureStream || !window.MediaRecorder) { recordBtn.disabled = true; return; }
@@ -139,7 +149,7 @@ export function makeReplay({ scene, camera, trackX, trackY, cars, player, stage,
     compositeCtx = composite.getContext('2d');
     if (!compositeCtx) return;
     recordingStream = composite.captureStream(30);
-    const mime = ['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(type => MediaRecorder.isTypeSupported(type));
+    const mime = ['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm','video/mp4'].find(type => MediaRecorder.isTypeSupported(type));
     try { recorder = new MediaRecorder(recordingStream, mime ? { mimeType: mime } : undefined); }
     catch { recordBtn.textContent = 'Recording unavailable'; return; }
     chunks = [];
@@ -148,7 +158,7 @@ export function makeReplay({ scene, camera, trackX, trackY, cars, player, stage,
     paintWatermarkedFrame();
     captureTimer = setInterval(paintWatermarkedFrame, 1000 / 30);
     recordBtn.textContent = '■ Stop & save';
-    setTimeout(() => { if (recorder) stopRecording(true); }, 30000);
+    recordingLimitTimer = setTimeout(() => { if (recorder) stopRecording(true); }, 30000);
   }
 
   ui.addEventListener('click', e => {
