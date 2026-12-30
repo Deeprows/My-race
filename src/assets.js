@@ -46,7 +46,7 @@ function sandTexture() {
   return tex(c, true, [112, 12]);
 }
 const rt = roadTextures();
-const roadMat = new THREE.MeshStandardMaterial({ ...rt, roughness: 1, normalScale: new THREE.Vector2(1.6, 1.6), envMapIntensity: 0.8 }); // deeper asphalt grain
+export const roadMat = new THREE.MeshStandardMaterial({ ...rt, roughness: 1, normalScale: new THREE.Vector2(1.6, 1.6), envMapIntensity: 0.8 }); // deeper asphalt grain
 // Photographed asphalt (ambientCG Road011A, CC0) with four-lane markings; the drawn road stays if a file is missing.
 for (const [slot, file] of [['map', 'color'], ['normalMap', 'normal'], ['roughnessMap', 'rough']]) new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}road/${file}.jpg`, t => {
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, TILE / 20); t.anisotropy = 8;

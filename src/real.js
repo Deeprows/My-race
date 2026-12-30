@@ -3,7 +3,29 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { makeSky } from './coast.js';
+
+// Film-style finish: speed blur at the edges, sharper detail, richer colour and a soft vignette.
+const GRADE = {
+  uniforms: { tDiffuse: { value: null }, speed: { value: 0 }, texel: { value: new THREE.Vector2() } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float speed; uniform vec2 texel; varying vec2 vUv;
+    void main(){
+      vec2 d = vUv - vec2(0.5, 0.55); float edge = smoothstep(0.12, 0.6, length(d));
+      vec3 c = texture2D(tDiffuse, vUv).rgb;
+      vec3 near = (texture2D(tDiffuse, vUv + vec2(texel.x, 0.0)).rgb + texture2D(tDiffuse, vUv - vec2(texel.x, 0.0)).rgb
+        + texture2D(tDiffuse, vUv + vec2(0.0, texel.y)).rgb + texture2D(tDiffuse, vUv - vec2(0.0, texel.y)).rgb) * 0.25;
+      c += (c - near) * 0.35;
+      float k = speed * edge * 0.045;
+      if (k > 0.001) { vec3 sum = c; for (int i = 1; i < 7; i++) sum += texture2D(tDiffuse, vUv - d * k * float(i) / 6.0).rgb; c = sum / 7.0; }
+      float l = dot(c, vec3(0.299, 0.587, 0.114));
+      c = mix(vec3(l), c, 1.14);
+      c = mix(c, c * c * (3.0 - 2.0 * c), 0.18);
+      c *= 1.0 - 0.3 * smoothstep(0.35, 0.8, length(d));
+      gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
+    }`
+};
 
 // Reflections taken from the game's own sky, plus bright strips that give car paint its highlights.
 export function skyReflections(renderer) {
@@ -18,7 +40,8 @@ export function makeComposer(renderer, scene, camera, w, h, tier = 'high') {
   const samples = tier === 'low' ? 0 : tier === 'medium' ? 2 : 4;
   const c = new EffectComposer(renderer, new THREE.WebGLRenderTarget(Math.max(1, Math.round(w * ratio)), Math.max(1, Math.round(h * ratio)), { type: THREE.HalfFloatType, samples }));
   c.setPixelRatio(ratio); c.setSize(w, h);
-  c.addPass(new RenderPass(scene, camera)); c.addPass(new UnrealBloomPass(new THREE.Vector2(w, h), 0.3, 0.45, 1.1)); c.addPass(new OutputPass());
+  c.addPass(new RenderPass(scene, camera)); c.addPass(new UnrealBloomPass(new THREE.Vector2(w, h), 0.42, 0.55, 0.95)); c.addPass(new OutputPass());
+  c.grade = new ShaderPass(GRADE); c.addPass(c.grade);
   return c;
 }
 

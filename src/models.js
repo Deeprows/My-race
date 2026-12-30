@@ -24,7 +24,11 @@ export function heroCar(color, key = 'hero') { // 'rival' is a lighter model for
     o.castShadow = true;
     if (/^paint_(?!black)/i.test(o.material.name)) {
       const id = key + color;
-      if (!paints.has(id)) { const p = o.material.clone(); p.color.set(color); p.envMapIntensity = 1.6; p.roughness = Math.min(p.roughness, 0.25); paints.set(id, p); }
+      if (!paints.has(id)) { // lacquered car paint: metallic base under a glossy clear coat
+        const p = new THREE.MeshPhysicalMaterial();
+        THREE.MeshStandardMaterial.prototype.copy.call(p, o.material);
+        p.defines = { STANDARD: '', PHYSICAL: '' };
+        p.clearcoat = 1; p.clearcoatRoughness = 0.06; p.metalness = Math.max(p.metalness, 0.45); p.color.set(color); p.envMapIntensity = 1.6; p.roughness = Math.min(p.roughness, 0.25); paints.set(id, p); }
       o.material = paints.get(id);
     }
   });

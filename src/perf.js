@@ -3,8 +3,8 @@ export const LEVELS = [
   // ratio = render resolution, view = metres of road drawn, plants = share of leaves and flowers kept
   { ratio: 0.7, shadow: 0, bloom: false, view: 260, plants: 0.15 },
   { ratio: 0.9, shadow: 0, bloom: false, view: 340, plants: 0.4 },
-  { ratio: 1.15, shadow: 1024, bloom: false, view: 500, plants: 0.7 },
-  { ratio: 1.35, shadow: 1024, bloom: true, view: 1000, plants: 1 }
+  { ratio: 1.2, shadow: 1024, bloom: true, view: 500, plants: 0.7 },
+  { ratio: 1.5, shadow: 2048, bloom: true, view: 1000, plants: 1 }
 ];
 const FIXED = { low: 1, medium: 2, high: 3 }, KEY = 'hr_perf';
 
