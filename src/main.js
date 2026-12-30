@@ -359,7 +359,7 @@ Promise.all([loadModels(), loadCar(GARAGE[save.car || 0]?.name), ...SHOW.map(x =
 const police = makePolice(scene, { makeCar, lanes: LANES, siren: sfx.siren, frame: z => trackFrame(z) });
 let restore = [];
 const replay = makeReplay({
-  scene, camera, trackX, trackY, player: () => player,
+  scene, camera, trackX, trackY, canvas: renderer.domElement, player: () => player,
   cars: () => [player, ...bots.map(b => b.mesh), ...traffic.map(t => t.mesh), ...[...remote.values()].map(r => r.mesh), ...police.meshes()],
   stage(p) { // keep road, sky and sunlight around the replayed car
     for (const t of tiles) {
