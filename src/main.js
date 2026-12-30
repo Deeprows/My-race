@@ -954,7 +954,8 @@ function updateMines(dt) {
     gun.burst(m.x, m.z, 1.5); sfx.explode(); return true;
   });
 }
-$('#swap').addEventListener('pointerdown', e => { e.preventDefault(); swapWeapon(); });
+const swapButton = $('#swap');
+if (swapButton) swapButton.addEventListener('pointerdown', e => { e.preventDefault(); swapWeapon(); });
 addEventListener('keydown', e => { if (e.code === 'KeyQ' && !e.repeat && G.mode === 'race') swapWeapon(); });
 $('#fire').addEventListener('pointerdown', e => { e.preventDefault(); fire(); });
 addEventListener('keydown', e => { if (e.code === 'KeyF' && !e.repeat) fire(); });
@@ -1064,7 +1065,7 @@ function update(dt) {
   if ($('#slipstreamHud')) { $('#slipstreamHud').hidden = !slipstream; }
   if ((hudWait -= dt) > 0) return; // text and layout changes are costly, so 15 a second
   hudWait = 1 / 15;
-  const w = weapon(); $('#fire').hidden = !w; $('#swap').hidden = owned(save).length < 2;
+  const w = weapon(); $('#fire').hidden = !w; if (swapButton) swapButton.hidden = owned(save).length < 2;
   if (w) { $('#fire').textContent = `${WEAPONS[w].icon} ${G.ammo}`; $('#fire').classList.toggle('empty-gun', G.ammo < WEAPONS[w].cost); }
   if (tvReceiverMode) parent.postMessage({ type: 'highway-rush-hud', hud: { weapons: owned(save), weapon: w || null, ammo: G.ammo, nitro: G.nitro, speed: Math.round(Math.abs(c.v) * 3.6) } }, location.origin);
   $('#coins').textContent = G.coins * 10; $('#time').textContent = fmt(G.T); $('#dist').textContent = (-c.z / 1000).toFixed(2);
