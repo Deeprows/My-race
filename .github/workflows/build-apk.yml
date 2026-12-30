@@ -10,7 +10,6 @@ on:
       - "android-res/**"
       - "android-signing/**"
       - "Upload files/My-race-updated-files.zip"
-      - "Upload files/My-race-visuals-update.zip"
       - "index.html"
       - "package.json"
       - "vite.config.js"
@@ -55,33 +54,6 @@ jobs:
             git push origin HEAD:main
           else
             echo "Supplied files are already applied."
-          fi
-
-      - name: Apply supplied visual update files to repository
-        run: |
-          set -euo pipefail
-          ARCHIVE="Upload files/My-race-visuals-update.zip"
-          test -f "$ARCHIVE"
-          TEMP_DIR="$(mktemp -d)"
-          unzip -q "$ARCHIVE" -d "$TEMP_DIR"
-          test -f "$TEMP_DIR/src/assets.js"
-          test -f "$TEMP_DIR/src/main.js"
-          test -f "$TEMP_DIR/src/models.js"
-          test -f "$TEMP_DIR/src/perf.js"
-          test -f "$TEMP_DIR/src/real.js"
-          cp "$TEMP_DIR/src/assets.js" src/assets.js
-          cp "$TEMP_DIR/src/main.js" src/main.js
-          cp "$TEMP_DIR/src/models.js" src/models.js
-          cp "$TEMP_DIR/src/perf.js" src/perf.js
-          cp "$TEMP_DIR/src/real.js" src/real.js
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- src/assets.js src/main.js src/models.js src/perf.js src/real.js
-          if ! git diff --cached --quiet; then
-            git commit -m "Apply supplied My-race visual update files"
-            git push origin HEAD:main
-          else
-            echo "Supplied visual files are already applied."
           fi
 
       - name: Set up Node.js
