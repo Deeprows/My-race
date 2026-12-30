@@ -343,15 +343,60 @@ try{if(sessionStorage.getItem('hr_booted'))document.querySelector('#boot-screen'
   <div class="gr-strip"><button id="prevCar" aria-label="Previous car">‹</button><div id="carList"></div><button id="nextCar" aria-label="Next car">›</button></div>
 </div>
 <div class="ov" id="armoury" hidden>
-  <header class="bar"><button id="armouryBack" class="back">‹ Garage</button><h2>ARMOURY &amp; SKILLS</h2><b id="armCash"></b></header>
-  <p class="arm-intro">Spend race coins to unlock equipment for your next run. Purchases are saved to your driver profile.</p>
+  <header class="bar">
+    <button id="armouryBack" class="back">‹ Garage</button>
+    <h2>ARMOURY &amp; SKILLS</h2>
+    <b id="armCash"></b>
+    <small id="armOwned"></small>
+  </header>
+  <p class="arm-intro">Build your race loadout. Unlock weapons, ammo and performance upgrades with GP.</p>
+  <nav class="arm-tabs" aria-label="Armoury categories">
+    <button type="button" data-show="weapons" aria-pressed="true">WEAPONS</button>
+    <button type="button" data-show="skills" aria-pressed="false">SKILLS &amp; UPGRADES</button>
+  </nav>
   <div class="arm-grid">
-    <article class="arm-item"><b>🔫 Twin-barrel blaster</b><p>Unlocks the in-game blaster. Hit rival cars in online races; collect red crates for ammo.</p><strong>1,200 coins</strong><button data-arm="gun">Unlock blaster</button></article>
-    <article class="arm-item"><b>📦 Ammo pack</b><p>Start each race with 3 shots instead of 1.</p><strong>2,200 coins</strong><button data-arm="extraAmmo">Buy ammo pack</button></article>
-    <article class="arm-item"><b>⚡ Nitro starter</b><p>Begin each race with a larger nitro reserve.</p><strong>1,800 coins</strong><button data-arm="nitroStart">Unlock nitro starter</button></article>
-    <article class="arm-item"><b>🪙 Coin multiplier</b><p>Earn 25% more cash from race rewards.</p><strong>3,000 coins</strong><button data-arm="coinBonus">Unlock coin magnet</button></article>
+    <article class="arm-item" data-tab="weapons" data-card="gun">
+      <div class="arm-art" aria-hidden="true"><span>🔫</span></div>
+      <h3>Twin-barrel blaster</h3><p>Fire at rival cars in races. Collect red ammo crates to reload.</p>
+      <strong>1,200 GP</strong><div class="arm-meter"><i></i></div><button data-arm="gun">Unlock blaster</button>
+    </article>
+    <article class="arm-item" data-tab="weapons" data-card="scatter">
+      <div class="arm-art" aria-hidden="true"><span>💥</span></div>
+      <h3>Scatter cannon</h3><p>Short-range blast for hitting rivals across nearby lanes.</p>
+      <strong>2,600 GP</strong><div class="arm-meter"><i></i></div><button data-arm="scatter">Unlock scatter</button>
+    </article>
+    <article class="arm-item" data-tab="weapons" data-card="mine">
+      <div class="arm-art" aria-hidden="true"><span>💣</span></div>
+      <h3>Road mines</h3><p>Drop hazards behind you to disrupt pursuing racers.</p>
+      <strong>2,000 GP</strong><div class="arm-meter"><i></i></div><button data-arm="mine">Unlock mines</button>
+    </article>
+    <article class="arm-item" data-tab="weapons" data-card="rocket">
+      <div class="arm-art" aria-hidden="true"><span>🚀</span></div>
+      <h3>Rocket launcher</h3><p>Launch a powerful projectile at a rival ahead.</p>
+      <strong>4,500 GP</strong><div class="arm-meter"><i></i></div><button data-arm="rocket">Unlock rockets</button>
+    </article>
+    <article class="arm-item" data-tab="weapons" data-card="emp">
+      <div class="arm-art" aria-hidden="true"><span>⚡</span></div>
+      <h3>EMP pulse</h3><p>Disrupt rival vehicles with an electromagnetic pulse.</p>
+      <strong>3,800 GP</strong><div class="arm-meter"><i></i></div><button data-arm="emp">Unlock EMP</button>
+    </article>
+    <article class="arm-item" data-tab="skills" data-card="extraAmmo">
+      <div class="arm-art" aria-hidden="true"><span>📦</span></div>
+      <h3>Ammo pack</h3><p>Start each race with three shots instead of one.</p>
+      <strong>2,200 GP</strong><div class="arm-meter"><i></i></div><button data-arm="extraAmmo">Buy ammo pack</button>
+    </article>
+    <article class="arm-item" data-tab="skills" data-card="nitroStart">
+      <div class="arm-art" aria-hidden="true"><span>🔥</span></div>
+      <h3>Nitro starter</h3><p>Increase your starting nitro reserve for each race.</p>
+      <strong>1,800 GP</strong><div class="arm-meter"><i></i></div><button data-arm="nitroStart">Unlock nitro</button>
+    </article>
+    <article class="arm-item" data-tab="skills" data-card="coinBonus">
+      <div class="arm-art" aria-hidden="true"><span>🪙</span></div>
+      <h3>GP multiplier</h3><p>Earn 25% more GP from race rewards.</p>
+      <strong>3,000 GP</strong><div class="arm-meter"><i></i></div><button data-arm="coinBonus">Unlock multiplier</button>
+    </article>
   </div>
-  <p id="armNote" role="status">Choose an upgrade to purchase it.</p>
+  <p id="armNote" role="status">Choose equipment to purchase. Owned items are saved to your driver profile.</p>
 </div>
 <div id="fx"></div>
 <div class="ov" id="leaderboard" hidden>
