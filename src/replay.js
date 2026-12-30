@@ -10,8 +10,31 @@ const AUTO = ['TV', 'Side', 'Chase', 'Front', 'Wheel', 'Heli'];
 const mix = (a, b, k) => a + (b - a) * k;
 const turn = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 
-export function makeReplay({ scene, camera, trackX, trackY, cars, player, stage, canvas, open: onOpen, close: onClose }) {
-  let frames = [], clock = 0, wait = 0, t = 0, speed = 1, playing = true, angle = 'Auto', saved = null;
+// The "Highway Rush" badge stamped on saved clips: slanted plate, speed stripes and a chequered flag.
+export function drawMark(g, w, h) {
+  const u = Math.min(w, h * 1.8) / 1000; // design units, so it looks the same on every screen
+  g.save();
+  g.translate(w - 318 * u, h - 112 * u); g.scale(u, u);
+  const slant = (x, y, width, height, lean) => {
+    g.beginPath(); g.moveTo(x + lean, y); g.lineTo(x + width + lean, y); g.lineTo(x + width, y + height); g.lineTo(x, y + height); g.closePath(); g.fill();
+  };
+  g.fillStyle = 'rgba(7,10,18,.78)'; slant(0, 0, 280, 86, 22);
+  g.fillStyle = '#ff5a1f'; slant(-16, 0, 8, 86, 22); slant(-34, 0, 8, 86, 22);
+  for (let col = 0; col < 3; col++) for (let row = 0; row < 6; row++) { // chequered flag
+    g.fillStyle = (row + col) % 2 ? '#10131c' : '#fff';
+    slant(240 + col * 12 + (5 - row) * 2.6, 16 + row * 9, 12, 9, 2.6);
+  }
+  g.textBaseline = 'alphabetic'; g.shadowColor = '#000a'; g.shadowBlur = 6 * u; g.shadowOffsetY = 2 * u;
+  const font = size => `italic 700 ${size}px "Chakra Petch", "Arial Black", sans-serif`;
+  g.fillStyle = '#fff'; g.font = font(24); g.fillText('H I G H W A Y', 34, 30, 196);
+  const gold = g.createLinearGradient(0, 34, 0, 78);
+  gold.addColorStop(0, '#fff3a6'); gold.addColorStop(0.5, '#ffc928'); gold.addColorStop(1, '#ff6b19');
+  g.fillStyle = gold; g.font = font(54); g.fillText('RUSH', 30, 76, 196);
+  g.restore();
+}
+
+export function makeReplay({ scene, camera, trackX, trackY, cars, player, stage, canvas, sfx, audioTrack, open: onOpen, close: onClose }) {
+  let sounds = [], frames = [], clock = 0, wait = 0, t = 0, speed = 1, playing = true, angle = 'Auto', saved = null;
   let recorder = null, recordingStream = null, composite = null, compositeCtx = null, recordingLimitTimer = null, chunks = [];
 
   const ui = document.createElement('div'); ui.id = 'replay'; ui.hidden = true;
@@ -39,7 +62,8 @@ export function makeReplay({ scene, camera, trackX, trackY, cars, player, stage,
     frames.push({ t: clock, items });
     if (frames.length > KEEP) frames.shift();
   }
-  function clear() { if (saved) close(); stopRecording(false); frames = []; clock = wait = 0; }
+  function sound(heavy) { sounds.push({ t: clock, heavy }); if (sounds.length > 60) sounds.shift(); }
+  function clear() { if (saved) close(); stopRecording(false); frames = []; sounds = []; clock = wait = 0; }
 
   function open() {
     if (frames.length < 10) return false;
@@ -63,11 +87,11 @@ export function makeReplay({ scene, camera, trackX, trackY, cars, player, stage,
       m.position.copy(s.p); m.rotation.copy(s.r); m.visible = s.visible;
       if (!s.attached) scene.remove(m);
     }
-    saved = null; ui.hidden = true; onClose();
+    saved = null; ui.hidden = true; sfx.quiet(); onClose();
   }
 
   function render(dt) {
-    const total = length();
+    const total = length(), before = t;
     if (playing) t = t >= total ? 0 : Math.min(total, t + dt * speed);
     const at = frames[0].t + t;
     let lo = 0, hi = frames.length - 1;
@@ -81,6 +105,13 @@ export function makeReplay({ scene, camera, trackX, trackY, cars, player, stage,
       m.position.set(mix(x[0], y[0], k), mix(x[1], y[1], k), mix(x[2], y[2], k));
       m.rotation.set(turn(x[3], y[3], k), turn(x[4], y[4], k), turn(x[5], y[5], k));
       if (playing && span && m.userData.wheels) spinCar(m, Math.hypot(y[0] - x[0], y[2] - x[2]) / span, dt * speed);
+    }
+    // Sound of the replay: the engine follows your car's speed and your crashes happen again.
+    const mine = a.items.get(player()), then = b.items.get(player()) || mine;
+    sfx.engine(playing && mine && span ? Math.min(100, Math.hypot(then[0] - mine[0], then[2] - mine[2]) / span) : 0);
+    if (playing && t > before) for (const s of sounds) {
+      const when = s.t - frames[0].t;
+      if (when > before && when <= t) sfx.crash(s.heavy);
     }
     const p = player().position;
     const view = angle === 'Auto' ? AUTO[Math.floor(t / 2.5) % AUTO.length] : angle;
@@ -109,15 +140,7 @@ export function makeReplay({ scene, camera, trackX, trackY, cars, player, stage,
     const w = canvas.width || 1280, h = canvas.height || 720;
     if (composite.width !== w || composite.height !== h) { composite.width = w; composite.height = h; }
     compositeCtx.drawImage(canvas, 0, 0, w, h);
-    const pad = Math.max(14, Math.round(w * 0.018));
-    const fontSize = Math.max(16, Math.round(w * 0.027));
-    compositeCtx.font = '900 ' + fontSize + 'px Arial, sans-serif';
-    const label = 'HIGHWAY RUSH', tw = compositeCtx.measureText(label).width;
-    const x = w - tw - pad * 2, y = h - pad * 1.2;
-    compositeCtx.fillStyle = 'rgba(0,0,0,.58)';
-    compositeCtx.fillRect(x - pad * .55, y - fontSize * 1.15, tw + pad * 1.1, fontSize * 1.65);
-    compositeCtx.fillStyle = '#ffd21f'; compositeCtx.shadowColor = '#000'; compositeCtx.shadowBlur = 5;
-    compositeCtx.fillText(label, x, y); compositeCtx.shadowBlur = 0;
+    drawMark(compositeCtx, w, h);
   }
   function stopRecording(download = true) {
     if (!recorder) return;
@@ -176,6 +199,8 @@ export function makeReplay({ scene, camera, trackX, trackY, cars, player, stage,
     compositeCtx = composite.getContext('2d');
     if (!compositeCtx) return;
     recordingStream = composite.captureStream(30);
+    const track = audioTrack?.(); // the music and effects you hear
+    if (track) recordingStream.addTrack(track);
     const mime = ['video/mp4','video/webm;codecs=vp8','video/webm;codecs=vp9','video/webm'].find(type => MediaRecorder.isTypeSupported(type));
     try { recorder = new MediaRecorder(recordingStream, mime ? { mimeType: mime } : undefined); }
     catch { recordBtn.textContent = 'Recording unavailable'; return; }
