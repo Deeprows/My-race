@@ -1,5 +1,8 @@
 // Instant replay: records where every car was, then plays it back from several camera angles.
 import { spinCar } from './assets.js';
+import { Capacitor } from '@capacitor/core';
+import { Filesystem, Directory } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
 
 const STEP = 0.05, KEEP = 400; // 20 samples a second, last 20 seconds
 const ANGLES = ['Auto', 'TV', 'Chase', 'Side', 'Front', 'Wheel', 'Heli'];
@@ -9,14 +12,15 @@ const turn = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 
 export function makeReplay({ scene, camera, trackX, trackY, cars, player, stage, canvas, open: onOpen, close: onClose }) {
   let frames = [], clock = 0, wait = 0, t = 0, speed = 1, playing = true, angle = 'Auto', saved = null;
-  let recorder = null, recordingStream = null, composite = null, compositeCtx = null, captureTimer = null, recordingLimitTimer = null, chunks = [];
+  let recorder = null, recordingStream = null, composite = null, compositeCtx = null, recordingLimitTimer = null, chunks = [];
 
   const ui = document.createElement('div'); ui.id = 'replay'; ui.hidden = true;
   ui.innerHTML = '<header><button class="navback" data-exit aria-label="Back">‹ Back</button><h2>Replay</h2><span class="rp-shot"></span></header>' +
-    '<footer><div class="rp-bar"><button data-play>Pause</button><input type="range" min="0" max="1000" value="0" aria-label="Replay position"><button data-speed>1×</button><button data-record>● Record clip</button></div>' +
+    '<footer><p class="rp-note" role="status" hidden></p><div class="rp-bar"><button data-play>Pause</button><input type="range" min="0" max="1000" value="0" aria-label="Replay position"><button data-speed>1×</button><button data-record>● Record clip</button></div>' +
     '<div class="rp-angles">' + ANGLES.map(a => '<button data-angle="' + a + '">' + a + '</button>').join('') + '</div></footer>';
   document.body.appendChild(ui);
-  const slider = ui.querySelector('input'), shot = ui.querySelector('.rp-shot'), playBtn = ui.querySelector('[data-play]'), recordBtn = ui.querySelector('[data-record]');
+  const slider = ui.querySelector('input'), shot = ui.querySelector('.rp-shot'), playBtn = ui.querySelector('[data-play]'), recordBtn = ui.querySelector('[data-record]'), note = ui.querySelector('.rp-note');
+  const tell = text => { note.textContent = text; note.hidden = !text; };
   const length = () => frames.length ? frames[frames.length - 1].t - frames[0].t : 0;
   const sync = () => {
     playBtn.textContent = playing ? 'Pause' : 'Play';
@@ -50,7 +54,7 @@ export function makeReplay({ scene, camera, trackX, trackY, cars, player, stage,
     ui.querySelector('[data-speed]').textContent = '1×';
     recordBtn.disabled = !canvas?.captureStream || !window.MediaRecorder;
     recordBtn.textContent = '● Record clip';
-    sync(); onOpen(); return true;
+    tell(''); sync(); onOpen(); return true;
   }
   function close() {
     if (!saved) return;
@@ -99,8 +103,9 @@ export function makeReplay({ scene, camera, trackX, trackY, cars, player, stage,
     if (shot.textContent !== label) shot.textContent = label;
   }
 
-  function paintWatermarkedFrame() {
-    if (!composite || !canvas) return;
+  // Called right after each 3D render: later than that the WebGL picture is already cleared.
+  function capture() {
+    if (!recorder || !composite) return;
     const w = canvas.width || 1280, h = canvas.height || 720;
     if (composite.width !== w || composite.height !== h) { composite.width = w; composite.height = h; }
     compositeCtx.drawImage(canvas, 0, 0, w, h);
@@ -117,25 +122,47 @@ export function makeReplay({ scene, camera, trackX, trackY, cars, player, stage,
   function stopRecording(download = true) {
     if (!recorder) return;
     const active = recorder; recorder = null;
-    clearInterval(captureTimer); captureTimer = null;
     clearTimeout(recordingLimitTimer); recordingLimitTimer = null;
     active.onstop = async () => {
-      if (download && chunks.length) {
-        const blob = new Blob(chunks, { type: active.mimeType || 'video/webm' });
-        const ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
-        const filename = 'highway-rush-replay-' + new Date().toISOString().replace(/[:.]/g, '-') + '.' + ext;
-        const file = new File([blob], filename, { type: blob.type });
-        // Mobile browsers can offer Save to Files/Downloads through the native share sheet.
-        if (navigator.canShare?.({ files: [file] }) && navigator.share) {
-          try { await navigator.share({ files: [file], title: 'Highway Rush replay' }); }
-          catch (e) { if (e?.name !== 'AbortError') downloadFile(blob, filename); }
-        } else downloadFile(blob, filename);
-      }
+      if (download && chunks.length) await saveClip(new Blob(chunks, { type: active.mimeType || 'video/webm' }));
+      else if (download) tell('Nothing was recorded. Let the replay play, then try again.');
       chunks = [];
     };
     try { if (active.state !== 'inactive') active.stop(); } catch {}
     if (recordingStream) recordingStream.getTracks().forEach(track => track.stop());
     recordingStream = null; recordBtn.textContent = '● Record clip';
+  }
+  async function saveClip(blob) {
+    const ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
+    const filename = 'highway-rush-replay-' + new Date().toISOString().replace(/[:.]/g, '-') + '.' + ext;
+    tell('Saving clip…');
+    if (Capacitor.isNativePlatform()) return saveNative(blob, filename);
+    const file = new File([blob], filename, { type: blob.type });
+    if (navigator.canShare?.({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: 'Highway Rush replay' }); return tell('Clip shared.'); }
+      catch (e) { if (e?.name === 'AbortError') return tell(''); }
+    }
+    downloadFile(blob, filename); tell('Clip downloaded: ' + filename);
+  }
+  // The Android app cannot use browser downloads, so the file is written by the phone itself.
+  async function saveNative(blob, filename) {
+    try {
+      const data = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result.slice(reader.result.lastIndexOf(',') + 1));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(blob);
+      });
+      let kept = false;
+      try { await Filesystem.writeFile({ path: 'HighwayRush/' + filename, data, directory: Directory.Documents, recursive: true }); kept = true; }
+      catch (e) { console.warn('Could not write to Documents', e); }
+      const { uri } = await Filesystem.writeFile({ path: filename, data, directory: Directory.Cache });
+      tell(kept ? 'Saved to Documents/HighwayRush' : 'Choose where to save your clip');
+      try { await Share.share({ title: 'Highway Rush replay', files: [uri] }); }
+      catch (e) { if (!kept) tell('Clip not saved. Record again and pick an app to keep it.'); }
+    } catch (e) {
+      console.warn('Saving the clip failed', e); tell('Could not save the clip: ' + (e?.message || e));
+    }
   }
   function downloadFile(blob, filename) {
     const href = URL.createObjectURL(blob), a = document.createElement('a');
@@ -149,14 +176,13 @@ export function makeReplay({ scene, camera, trackX, trackY, cars, player, stage,
     compositeCtx = composite.getContext('2d');
     if (!compositeCtx) return;
     recordingStream = composite.captureStream(30);
-    const mime = ['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm','video/mp4'].find(type => MediaRecorder.isTypeSupported(type));
+    const mime = ['video/mp4','video/webm;codecs=vp8','video/webm;codecs=vp9','video/webm'].find(type => MediaRecorder.isTypeSupported(type));
     try { recorder = new MediaRecorder(recordingStream, mime ? { mimeType: mime } : undefined); }
     catch { recordBtn.textContent = 'Recording unavailable'; return; }
     chunks = [];
     recorder.ondataavailable = e => { if (e.data?.size) chunks.push(e.data); };
     recorder.start(500);
-    paintWatermarkedFrame();
-    captureTimer = setInterval(paintWatermarkedFrame, 1000 / 30);
+    tell('Recording… (30 seconds at most)'); playing = true; sync();
     recordBtn.textContent = '■ Stop & save';
     recordingLimitTimer = setTimeout(() => { if (recorder) stopRecording(true); }, 30000);
   }
@@ -173,5 +199,5 @@ export function makeReplay({ scene, camera, trackX, trackY, cars, player, stage,
   slider.addEventListener('input', () => { t = slider.value / 1000 * length(); playing = false; sync(); });
   addEventListener('keydown', e => { if (saved && e.code === 'Escape') close(); });
 
-  return { record, clear, open, close, render, get active() { return !!saved; }, get ready() { return frames.length >= 10; } };
+  return { record, clear, open, close, render, capture, get active() { return !!saved; }, get ready() { return frames.length >= 10; } };
 }
