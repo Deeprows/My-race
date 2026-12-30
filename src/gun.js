@@ -15,7 +15,7 @@ export function addBarrels(car) { // twin barrels on the hood of an armed car
   }
 }
 
-export function makeGun(scene, goal, lanes) {
+export function makeGun(scene, goal, lanes, frame) {
   let crates = [], wrecks = [], flashes = [];
   const beam = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 1), beamMat); beam.visible = false; scene.add(beam);
   let beamTime = 0;
@@ -24,12 +24,12 @@ export function makeGun(scene, goal, lanes) {
     crates = []; wrecks = []; flashes = []; beam.visible = false;
     let s = (seed ^ 0x9e3779b9) >>> 0;
     const rnd = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
-    for (let z = -160; z > -goal + 150; z -= 260 + rnd() * 120) {
+    for (let z = -160; z > -goal + 150; z -= 200 + rnd() * 100) {
       const first = (rnd() * 4) | 0;
       for (const lane of [first, (first + 2) % 4]) {
         const mesh = new THREE.Group();
         mesh.add(new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.8, 1.2), crateMat), new THREE.Mesh(new THREE.BoxGeometry(1.26, 0.18, 1.26), bandMat));
-        mesh.position.set(lanes[lane], 0.9, z); scene.add(mesh); crates.push({ mesh, x: lanes[lane], z, got: false });
+        const f = frame(z); mesh.position.set(lanes[lane] + f.x, f.y + 0.9, z); scene.add(mesh); crates.push({ mesh, x: lanes[lane], z, got: false });
       }
     }
   }
@@ -38,10 +38,14 @@ export function makeGun(scene, goal, lanes) {
     if (k) { k.got = true; k.mesh.visible = false; }
     return !!k;
   }
-  function shoot(from, to) {
-    const a = new THREE.Vector3(from.x, 1, from.z - 2), b = new THREE.Vector3(to.x, 1, to.z);
+  function burst(x, z, size = 1) {
+    const f = frame(z), mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(size, 1), fireMat.clone());
+    mesh.position.set(x + f.x, f.y + 1, z); scene.add(mesh); flashes.push({ mesh, life: 0.4 });
+  }
+  function shoot(from, to, size = 1) {
+    const p = frame(from.z - 2), q = frame(to.z), a = new THREE.Vector3(from.x + p.x, p.y + 1, from.z - 2), b = new THREE.Vector3(to.x + q.x, q.y + 1, to.z);
     beam.position.copy(a).add(b).multiplyScalar(0.5); beam.scale.z = a.distanceTo(b); beam.lookAt(b); beam.visible = true; beamTime = 0.1;
-    const mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), fireMat.clone()); mesh.position.copy(b); scene.add(mesh); flashes.push({ mesh, life: 0.4 });
+    burst(to.x, to.z, size);
   }
   const wreck = (mesh, fromX) => wrecks.push({ mesh, life: 0.9, vx: (Math.sign(mesh.position.x - fromX) || 1) * 9, vy: 11 });
   function update(dt, time, carZ) {
@@ -50,5 +54,5 @@ export function makeGun(scene, goal, lanes) {
     flashes = flashes.filter(f => { f.life -= dt; f.mesh.scale.setScalar(1 + (0.4 - f.life) * 8); f.mesh.material.opacity = Math.max(0, f.life * 2.5); if (f.life > 0) return true; scene.remove(f.mesh); return false; });
     wrecks = wrecks.filter(w => { w.life -= dt; w.vy -= 22 * dt; w.mesh.position.x += w.vx * dt; w.mesh.position.y += w.vy * dt; w.mesh.rotation.x += 7 * dt; w.mesh.rotation.z += 5 * dt; if (w.life > 0) return true; scene.remove(w.mesh); return false; });
   }
-  return { reset, pickup, shoot, wreck, update };
+  return { reset, pickup, shoot, burst, wreck, update };
 }
