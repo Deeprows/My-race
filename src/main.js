@@ -283,9 +283,9 @@ function trafficCar(t) {
 let popTimer;
 function pop(text) { const p = $('#pop'); p.textContent = text; p.classList.remove('show'); void p.offsetWidth; p.classList.add('show'); clearTimeout(popTimer); popTimer = setTimeout(() => p.classList.remove('show'), 900); }
 const impacts = [];
-function collisionImpact(x, z, heavy = false) {
-  fx.spark(arguments[0], arguments[1]);
-  sfx.crash(heavy);
+function collisionImpact(x, z, heavy = false, loud = true) { // loud: only when a player's car is involved
+  fx.spark(x, z);
+  if (loud) sfx.crash(heavy);
   const group = new THREE.Group(); group.position.set(x, 0.9, z); scene.add(group);
   const sparks = new THREE.Group(); group.add(sparks);
   const sparkMat = new THREE.MeshBasicMaterial({ color: 0xffc34d, transparent: true });
@@ -560,10 +560,12 @@ function setupAudio() {
   musicSource.play().catch(() => {});
   syncAudioSettings();
 }
-// Browsers require a user gesture before audio can start; the first home-screen
-// interaction unlocks the soundtrack, which then continues through the menu.
-document.addEventListener('pointerdown', () => { if (!osc) initAudio(); }, { once: true });
-document.addEventListener('keydown', () => { if (!osc) initAudio(); }, { once: true });
+// Start the soundtrack as the app opens (the Android app allows it). A web browser
+// blocks autoplay, so there the first tap or key press starts it.
+initAudio();
+for (const type of ['pointerdown', 'keydown']) document.addEventListener(type, () => {
+  if (!osc || ac.state === 'suspended' || musicSource?.paused) { audioKey = ''; initAudio(); }
+});
 
 sfx.bindUi();
 // No sound or music while the app is in the background.
@@ -589,7 +591,7 @@ const RIVAL_LIVES = 6;
 function damage(b, by) {
   if (b.ghost || b.eliminated || (b.dmg = (b.dmg || 0) + 1) < RIVAL_LIVES) return;
   b.eliminated = b.wrecked = true; scene.remove(b.mesh);
-  collisionImpact(b.x, b.z, true); pop(`${by} WRECKED ${b.name}!`);
+  collisionImpact(b.x, b.z, true, by === 'YOU'); pop(`${by} WRECKED ${b.name}!`);
 }
 function rivalFights(dt) { // computer drivers attack whoever is alongside
   const live = bots.filter(b => !b.eliminated && !b.ghost && b.finishTime === null);
@@ -610,8 +612,7 @@ function rivalFights(dt) { // computer drivers attack whoever is alongside
       o.x = o.lane = clamp(o.x + side * 2.4, -8.7, 8.7); o.v *= 0.68; o.crash = 0.9; a.v *= 0.95;
       a.prey = null; a.wait = 3;
       const near = Math.abs(a.z - G.car.z);
-      if (near < 60) collisionImpact((a.x + o.x) / 2, (a.z + o.z) / 2, false);
-      if (near < 20) rumble(0.5);
+      if (near < 60) collisionImpact((a.x + o.x) / 2, (a.z + o.z) / 2, false, false); // computer vs computer: silent
       damage(o, a.name);
     }
   }
@@ -761,8 +762,7 @@ function drive(dt) {
         const z = tz(t), dx = t.x - b.x;
         if (Math.abs(dx) < 2.1 && Math.abs(z - b.z) < t.len / 2 + 2.1) {
           t.x = clamp(t.x + (Math.sign(dx) || 1) * 2.4, -8.7, 8.7); b.v *= t.dir > 0 ? 0.5 : 0.75; b.crash = 0.9;
-          if (Math.abs(b.z - c.z) < 60) collisionImpact((b.x + t.x) / 2, (b.z + z) / 2, false);
-          if (Math.abs(b.z - c.z) < 20) rumble(0.4);
+          if (Math.abs(b.z - c.z) < 60) collisionImpact((b.x + t.x) / 2, (b.z + z) / 2, false, false); // computer vs computer: silent
         }
       }
       const dx = c.x - b.x, dz = c.z - b.z;
@@ -1080,7 +1080,7 @@ const draw = () => { if (perf.now.bloom) composer.render(); else renderer.render
 let last = performance.now();
 renderer.setAnimationLoop(now => {
   const real = (now - last) / 1000; let dt = Math.min(real, 0.1); last = now;
-  if (replay.active) { sfx.quiet(); bend.value = 0; replay.render(Math.min(real, 0.1)); draw(); return; }
+  if (replay.active) { sfx.quiet(); bend.value = 0; replay.render(Math.min(real, 0.1)); draw(); replay.capture(); return; }
   perf.frame(real, G.mode === 'race');
   // Slow phones get two small steps instead of slow motion, so the race keeps real-time speed.
   if (G.mode === 'paused') sfx.quiet(); else if (dt > 0.05) { update(dt / 2); update(dt / 2); } else update(dt);
