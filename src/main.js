@@ -21,6 +21,7 @@ import { current, persist } from './account.js';
 import { initSocial } from './social.js';
 import { showAd, toast } from './ad.js';
 import { initGarage, carStats } from './garage.js';
+import { initArmoury } from './armoury.js';
 import { carThumb, clearThumbs } from './thumbs.js';
 import { initSettingsUI } from './settingsui.js';
 import { makePerf, isWeakGpu } from './perf.js';
@@ -254,8 +255,8 @@ function addRaceNumber(car) {
   const canvas = document.createElement('canvas'); canvas.width = 256; canvas.height = 256;
   const ctx = canvas.getContext('2d'); const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false, depthWrite: false });
-  const badge = new THREE.Sprite(material); badge.scale.set(1.05, 1.05, 1); badge.position.set(0, 3.15, 0);
+  const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: true, depthWrite: false });
+  const badge = new THREE.Sprite(material); badge.scale.set(0.56, 0.56, 1); badge.position.set(0, 1.92, 0);
   badge.renderOrder = 20; car.add(badge); car.userData.raceNumber = { canvas, ctx, texture, badge, value: null };
 }
 function setRaceNumber(car, number) {
@@ -382,7 +383,7 @@ for (const b of document.querySelectorAll('[data-replay]')) b.onclick = () => re
 function begin(seed, ids, th = 'desert', vsComputer = false, duel = null) {
   replay.clear();
   if (th !== theme) buildTiles(th);
-  buildWorld(seed); buildStuntCourse(seed); gun.reset(seed); powers.reset(rng(seed + 99), GOAL); G.stage = null; G.combo = G.comboT = G.slow = 0;
+  buildWorld(seed); if (ids.length > 1) traffic = []; buildStuntCourse(seed); gun.reset(seed); powers.reset(rng(seed + 99), GOAL); G.stage = null; G.combo = G.comboT = G.slow = 0;
   Object.assign(G, { ammo: save.gun ? (save.extraAmmo ? 3 : 1) : 0, reload: 0, immune: 0 }); // Ammo Pack adds starting shots
   for (const b of bots) scene.remove(b.mesh); bots = [];
   for (const id of [...remote.keys()]) dropRemote(id);
@@ -1057,9 +1058,10 @@ const garage = initGarage({
   getSave: () => save, persist,
   preview: i => setPlayer(G.idx, carStats(save, i), i),
   thumb: carThumb,
-  onClose: () => { $('#garage').hidden = true; setPlayer(G.idx); buildStudio(); showCarName(); social.home(); }
+  onClose: () => { $('#garage').hidden = true; $('#armoury').hidden = true; setPlayer(G.idx); buildStudio(); showCarName(); social.home(); }
 });
-$('#car').onclick = () => { $('#menu').hidden = $('#chip').hidden = true; $('#garage').hidden = false; garage.open(); };
+$('#car').onclick = () => { $('#menu').hidden = $('#chip').hidden = true; $('#garage').hidden = false; $('#armoury').hidden = true; garage.open(); };
+const armoury = initArmoury({ getSave: () => save, persist, onBack: () => { $('#armoury').hidden = true; $('#garage').hidden = false; garage.refresh(); } });
 showCarName();
 for (const r of document.querySelectorAll('[name=raceMode]')) r.onchange = () => { selectedMode = r.value; };
 $('#solo').onclick = () => { initAudio(); lockLandscape(); begin(Date.now() & 0xffffff, ['me'], pick, selectedMode !== 'timetrial'); };
