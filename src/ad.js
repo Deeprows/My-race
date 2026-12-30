@@ -47,7 +47,7 @@ export async function showAd(save, reward) {
     const beginCountdown = () => {
       if (loaded || settled) return;
       loaded = true; clearTimeout(timeout);
-      $('#adTitle').textContent = 'Advertisement · reward ' + reward + ' cash';
+      $('#adTitle').textContent = 'Advertisement · reward ' + reward + ' GP';
       const end = Date.now() + SKIP_AFTER * 1000;
       const tick = () => {
         const left = Math.ceil((end - Date.now()) / 1000);
