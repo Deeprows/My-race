@@ -328,7 +328,7 @@ try{if(sessionStorage.getItem('hr_booted'))document.querySelector('#boot-screen'
   <footer class="st-foot"><span>Saved on this device</span><button id="settingsReset">Reset defaults</button><button id="settingsDone">Done</button></footer>
 </div>
 <div class="ov" id="garage" hidden>
-  <header class="bar"><button id="gBack" class="back">Back</button><h2 id="carName"></h2><b id="gCash"></b></header>
+  <header class="bar"><button id="gBack" class="back">Back</button><button id="openArmoury" class="armoury-top">⚔ ARMOURY</button><h2 id="carName"></h2><b id="gCash"></b></header>
   <section class="gr-perf" aria-label="Performance"><div id="carStats"></div></section>
   <section class="gr-kit" aria-label="Paint and equipment">
     <div id="garagePaint" aria-label="Car paint colours"></div>
@@ -337,6 +337,17 @@ try{if(sessionStorage.getItem('hr_booted'))document.querySelector('#boot-screen'
   </section>
   <div class="gr-actions"><button id="gAd" hidden></button><button id="carDone"></button></div>
   <div class="gr-strip"><button id="prevCar" aria-label="Previous car">‹</button><div id="carList"></div><button id="nextCar" aria-label="Next car">›</button></div>
+</div>
+<div class="ov" id="armoury" hidden>
+  <header class="bar"><button id="armouryBack" class="back">‹ Garage</button><h2>ARMOURY &amp; SKILLS</h2><b id="armCash"></b></header>
+  <p class="arm-intro">Spend race coins to unlock equipment for your next run. Purchases are saved to your driver profile.</p>
+  <div class="arm-grid">
+    <article class="arm-item"><b>🔫 Twin-barrel blaster</b><p>Unlocks the in-game blaster. Hit rival cars in online races; collect red crates for ammo.</p><strong>1,200 coins</strong><button data-arm="gun">Unlock blaster</button></article>
+    <article class="arm-item"><b>📦 Ammo pack</b><p>Start each race with 3 shots instead of 1.</p><strong>2,200 coins</strong><button data-arm="extraAmmo">Buy ammo pack</button></article>
+    <article class="arm-item"><b>⚡ Nitro starter</b><p>Begin each race with a larger nitro reserve.</p><strong>1,800 coins</strong><button data-arm="nitroStart">Unlock nitro starter</button></article>
+    <article class="arm-item"><b>🧲 Coin magnet</b><p>Earn 25% more cash from race rewards.</p><strong>3,000 coins</strong><button data-arm="coinBonus">Unlock coin magnet</button></article>
+  </div>
+  <p id="armNote" role="status">Choose an upgrade to purchase it.</p>
 </div>
 <div id="fx"></div>
 <div class="ov" id="leaderboard" hidden>
