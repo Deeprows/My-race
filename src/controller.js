@@ -8,6 +8,8 @@ const portrait = matchMedia('(orientation:portrait)');
 let peer, conn, timeout;
 let seq = 0, tries = 0, path = '';
 const send = (msg = { t: 'input', input: { ...state }, n: ++seq }) => { if (conn?.open) conn.send(msg); };
+// The phone plays music until it is connected; from then on only the TV does.
+const music = pageMusic('controller', () => !conn?.open);
 const buzz = () => navigator.vibrate?.(15);
 // Button presses go twice with one id, so a dropped packet does not lose them.
 const command = cmd => { const m = { t: 'cmd', cmd, id: Math.random().toString(36).slice(2) }; send(m); setTimeout(() => send(m), 60); };
@@ -25,6 +27,7 @@ function drop(message) {
   release();
   $('#pad').hidden = true; $('#connect').hidden = false; $('#join').disabled = false;
   status(message);
+  music.sync();
 }
 
 function connect() {
@@ -35,7 +38,7 @@ function connect() {
   timeout = setTimeout(() => drop('TV not found. Check the code and try again.'), 12000);
   p.on('open', () => {
     conn = p.connect('hrtv-' + code.toLowerCase(), { reliable: false, serialization: 'json' }); // unordered: a late packet never blocks newer steering
-    conn.on('open', () => { clearTimeout(timeout); $('#connect').hidden = true; $('#pad').hidden = false; tries = 0; path = ''; driving = null; setMode(false); send(); navigator.wakeLock?.request('screen').catch(() => {}); });
+    conn.on('open', () => { clearTimeout(timeout); $('#connect').hidden = true; $('#pad').hidden = false; tries = 0; path = ''; driving = null; setMode(false); music.sync(); send(); navigator.wakeLock?.request('screen').catch(() => {}); });
     conn.on('data', d => { if (d?.t === 'state') { const auto = d.drive !== conn.tvDrive; conn.tvDrive = d.drive; if (auto) setMode(!!d.drive); $('#typed').hidden = d.text == null; if (d.text != null && document.activeElement !== $('#typed')) $('#typed').value = d.text; } if (d?.t === 'pong') $('#link').textContent = `● ${path || 'Connected'} · ${Math.round(performance.now() - d.at)} ms`; });
     conn.on('close', () => {
       if (p !== peer) return;
@@ -131,5 +134,3 @@ document.addEventListener('contextmenu', e => e.preventDefault());
 $('#code').value = new URLSearchParams(location.search).get('code') || '';
 if ($('#code').value) connect(); // arrived by QR code
 else if (new URLSearchParams(location.search).has('scan')) scan();
-
-pageMusic('controller');
