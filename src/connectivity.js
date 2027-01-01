@@ -28,4 +28,5 @@ $('#room').addEventListener('input', () => {
 const code = new URLSearchParams(location.search).get('room');
 if (code) $('#room').value = code.slice(0, 4).toUpperCase();
 
+
 pageMusic('connectivity');
