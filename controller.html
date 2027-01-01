@@ -34,11 +34,20 @@ header button{padding:8px 14px;border-radius:99px}
 #brake,#gas{font-size:17px;text-transform:uppercase;background:repeating-linear-gradient(#0000 0 12px,#0004 12px 17px),linear-gradient(160deg,#ff5d5d,#8c1717)}
 #brake{height:72%}
 #gas{height:100%;background:repeating-linear-gradient(#0000 0 12px,#0004 12px 17px),linear-gradient(160deg,#3ddc8c,#066c40)}
+#menu{display:grid;grid-template-columns:1fr 1fr;gap:16px;min-height:0}
+#dpad{display:grid;grid:repeat(3,minmax(0,1fr))/repeat(3,minmax(0,1fr));gap:6px;height:100%;aspect-ratio:1;max-width:100%;justify-self:center;font-size:26px;min-height:0}
+#side{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(0,1fr);gap:10px;min-height:0;font-size:18px}
+#side [data-nav=ok]{grid-column:1/-1;background:#ffd21f;color:#070a12;font-size:28px}
+#typed{grid-column:1/-1;width:100%;font-size:20px}
 </style></head><body>
 <section id="connect"><a href="./connectivity.html#controller">‹ Back</a><h1>Connect to your TV</h1><input id="code" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="TV CODE" aria-label="TV code"><button id="join">Connect gamepad</button><button id="scan">Scan TV QR code</button><div id="status" role="status">Enter the 6-character code</div></section>
 <main id="pad" hidden>
-<header><b id="link">● Connected</b><button data-cmd="start">▶ Start</button><button data-cmd="camera">🎥 View</button><button data-cmd="pause">Ⅱ Pause</button><button id="disconnect">✕ Exit</button></header>
-<section id="play">
+<header><b id="link">● Connected</b><button id="mode">🎮 Drive</button><button data-cmd="start">▶ Start</button><button data-cmd="camera">🎥 View</button><button data-cmd="pause">Ⅱ Pause</button><button id="disconnect">✕ Exit</button></header>
+<section id="menu">
+<div id="dpad"><span></span><button data-nav="up" aria-label="Up">▲</button><span></span><button data-nav="left" aria-label="Left">◀</button><span></span><button data-nav="right" aria-label="Right">▶</button><span></span><button data-nav="down" aria-label="Down">▼</button></div>
+<div id="side"><input id="typed" placeholder="Type for the TV" aria-label="Text for the TV" hidden><button data-nav="ok">OK</button><button data-cmd="back">↩ Back</button><button data-cmd="home">🏠 Home</button></div>
+</section>
+<section id="play" hidden>
 <div id="wheel" aria-label="Steering: slide left or right"><span>◀</span><span>▶</span><i id="knob"></i></div>
 <div id="actions"><button id="nitro">N₂O</button><button data-cmd="fire">🔫 Fire</button><button id="horn">📣 Horn</button></div>
 <div id="pedals"><button id="brake">Brake</button><button id="gas">Gas</button></div>
