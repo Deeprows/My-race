@@ -9,6 +9,15 @@ let peer, conn, timeout;
 let seq = 0, tries = 0, path = '';
 const send = (msg = { t: 'input', input: { ...state }, n: ++seq }) => { if (conn?.open) conn.send(msg); };
 const buzz = () => navigator.vibrate?.(15);
+// Button presses go twice with one id, so a dropped packet does not lose them.
+const command = cmd => { const m = { t: 'cmd', cmd, id: Math.random().toString(36).slice(2) }; send(m); setTimeout(() => send(m), 60); };
+let driving = null;
+function setMode(drive) {
+  if (drive === driving) return;
+  driving = drive; release();
+  $('#play').hidden = !drive; $('#menu').hidden = drive;
+  $('#mode').textContent = drive ? '☰ Menu' : '🎮 Drive';
+}
 
 function drop(message) {
   clearTimeout(timeout);
@@ -26,8 +35,8 @@ function connect() {
   timeout = setTimeout(() => drop('TV not found. Check the code and try again.'), 12000);
   p.on('open', () => {
     conn = p.connect('hrtv-' + code.toLowerCase(), { reliable: false, serialization: 'json' }); // unordered: a late packet never blocks newer steering
-    conn.on('open', () => { clearTimeout(timeout); $('#connect').hidden = true; $('#pad').hidden = false; tries = 0; path = ''; send(); navigator.wakeLock?.request('screen').catch(() => {}); });
-    conn.on('data', d => { if (d?.t === 'pong') $('#link').textContent = `● ${path || 'Connected'} · ${Math.round(performance.now() - d.at)} ms`; });
+    conn.on('open', () => { clearTimeout(timeout); $('#connect').hidden = true; $('#pad').hidden = false; tries = 0; path = ''; driving = null; setMode(false); send(); navigator.wakeLock?.request('screen').catch(() => {}); });
+    conn.on('data', d => { if (d?.t === 'state') { const auto = d.drive !== conn.tvDrive; conn.tvDrive = d.drive; if (auto) setMode(!!d.drive); $('#typed').hidden = d.text == null; if (d.text != null && document.activeElement !== $('#typed')) $('#typed').value = d.text; } if (d?.t === 'pong') $('#link').textContent = `● ${path || 'Connected'} · ${Math.round(performance.now() - d.at)} ms`; });
     conn.on('close', () => {
       if (p !== peer) return;
       drop('Connection lost. Reconnecting…');
@@ -60,7 +69,14 @@ const steer = e => {
 };
 hold(wheel, steer, () => { state.steer = 0; knob.style.left = '50%'; }, steer);
 
-document.querySelectorAll('[data-cmd]').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); buzz(); send({ t: 'cmd', cmd: b.dataset.cmd }); }));
+document.querySelectorAll('[data-cmd]').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); buzz(); command(b.dataset.cmd); }));
+document.querySelectorAll('[data-nav]').forEach(b => {
+  let wait, again;
+  hold(b, () => { command(b.dataset.nav); if (b.dataset.nav !== 'ok') wait = setTimeout(() => (again = setInterval(() => command(b.dataset.nav), 160)), 400); },
+    () => { clearTimeout(wait); clearInterval(again); });
+});
+$('#mode').onclick = () => setMode(!driving);
+$('#typed').oninput = e => command('text:' + e.target.value);
 setInterval(() => send(), 150); // heartbeat: the TV releases the car if this stops
 
 $('#join').onclick = async () => {
@@ -109,6 +125,8 @@ async function scan() {
 }
 $('#scan').onclick = scan;
 document.addEventListener('visibilitychange', () => { if (document.hidden) { release(); send(); } });
+// The page ignores touches for steering, so the text box has to take focus itself.
+$('#typed').addEventListener('pointerup', e => e.target.focus());
 document.addEventListener('contextmenu', e => e.preventDefault());
 $('#code').value = new URLSearchParams(location.search).get('code') || '';
 if ($('#code').value) connect(); // arrived by QR code
