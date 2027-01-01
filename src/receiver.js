@@ -7,6 +7,11 @@ const background = receiverBackground($('#bg'));
 let peer, connection, last = 0, newest = 0, url = '', openTimer, retryTimer, attempts = 0;
 const status = s => { $('#status').textContent = s; };
 const toGame = data => $('#game').contentWindow.postMessage({ type: 'highway-rush-gamepad', ...data }, location.origin);
+addEventListener('message', e => {
+  if (e.origin !== location.origin || e.data?.type !== 'highway-rush-state' || !connection?.open) return;
+  connection.send({ t: 'state', drive: e.data.drive, text: e.data.text });
+});
+const seen = new Set();
 const music = pageMusic('receiver', () => !$('#pair').hidden);
 const panel = open => {
   $('#pair').hidden = !open; music.sync(); $('#chip').hidden = open;
@@ -76,7 +81,7 @@ function start() {
       if (c !== connection || !d) return;
       if (d.t === 'ping') c.send({ t: 'pong', at: d.at });
       if (d.t === 'input' && !(d.n <= newest)) { newest = d.n || newest; last = Date.now(); toGame({ input: d.input }); }
-      if (d.t === 'cmd') toGame({ cmd: d.cmd });
+      if (d.t === 'cmd' && typeof d.cmd === 'string' && !seen.has(d.id)) { if (d.id) { seen.add(d.id); if (seen.size > 200) seen.delete(seen.values().next().value); } toGame({ cmd: d.cmd }); }
     });
     c.on('close', () => {
       if (c !== connection) return;
