@@ -344,3 +344,6 @@ body #pfFace{display:grid;place-items:center;flex:none;width:64px;height:64px;bo
 .pe-card input{height:36px;border-radius:10px;border:1px solid #8ea2ff55;background:#0a0e20;color:#fff;padding:0 10px;font:inherit}
 .pe-row{display:flex;gap:8px}.pe-row button{flex:1;height:40px}.pe-err{margin:0;color:#ff8098;font-size:12px}
 #replay .rp-note{margin:0;text-align:center;font-size:12px;text-shadow:0 1px 4px #000}
+
+/* highlight moved by the phone D-pad */
+body.tv-receiver-mode .tv-focus, body.tv-receiver-mode label:has(> .tv-focus) { outline: 4px solid #4fdcff !important; outline-offset: 3px; box-shadow: 0 0 24px #4fdcffaa !important; }
