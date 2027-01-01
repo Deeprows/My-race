@@ -1,3 +1,4 @@
+import { nav, back, ensureFocus, clearFocus, textField, typeText } from './tvnav.js';
 import { bootShown } from './boot.js';
 import * as THREE from 'three';
 import { dressCoast, makeSky, makeMountains } from './coast.js';
@@ -536,19 +537,35 @@ if (tvReceiverMode) document.body.classList.add('tv-receiver-mode');
 // Commands from the paired phone gamepad.
 function padCommand(cmd) {
   if (!osc) initAudio();
-  if (replay.active) { if (cmd === 'pause' || cmd === 'start') replay.close(); return; }
+  if (cmd.startsWith('text:')) return typeText(cmd.slice(5));
+  if (['up', 'down', 'left', 'right', 'ok'].includes(cmd)) return isDriving() ? undefined : nav(cmd);
+  if (replay.active) { if (['pause', 'start', 'back', 'home'].includes(cmd)) replay.close(); return; }
+  if (cmd === 'back') { if (isDriving()) $('#pbtn').click(); else nav('back'); return; }
+  if (cmd === 'home') return goHome();
   const paused = !$('#pause').hidden;
   if (cmd === 'fire') fire();
   else if (cmd === 'swap') swapWeapon();
   else if (cmd.startsWith('weapon:')) { const k = cmd.slice(7); if (owned(save).includes(k)) { save.weapon = k; persist(); hudWait = 0; } }
   else if (cmd === 'camera') nextCam();
-  else if (cmd === 'pause') $(paused ? '#resume' : '#pbtn').click();
+  else if (cmd === 'pause') { if (paused) $('#resume').click(); else if (isDriving()) $('#pbtn').click(); }
   else if (cmd === 'start') {
     if (paused) $('#resume').click();
     else if (!$('#end').hidden) $('#retry').click();
     else if (G.mode === 'menu') $('#solo').click();
   }
 }
+const isDriving = () => (G.mode === 'race' || G.mode === 'count') && $('#pause').hidden && $('#end').hidden && !replay.active;
+function goHome() {
+  if (!$('#end').hidden) $('#menu2').click();
+  else if (G.mode !== 'menu') { if ($('#pause').hidden) $('#pbtn').click(); $('#quit').click(); }
+  else for (let i = 0; i < 5 && back(); i++);
+  setTimeout(ensureFocus, 150);
+}
+if (tvReceiverMode) setInterval(() => { // tell the phone which pad to show
+  const drive = isDriving();
+  if (drive) clearFocus(); else ensureFocus();
+  parent.postMessage({ type: 'highway-rush-state', drive, text: drive ? null : textField()?.value ?? null }, location.origin);
+}, 300);
 const readInput = () => ({
   gas: touch.gas || castInput.gas || keys.ArrowUp || keys.KeyW,
   brake: touch.brake || castInput.brake || keys.ArrowDown || keys.KeyS || keys.Space,
